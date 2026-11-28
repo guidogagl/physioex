@@ -28,7 +28,18 @@ mkdir -p $RUN
 EVAL_ONLY=(alzheimers_ad alzheimers_hc ccshs dcsm dreams hmc hpap lsec parkinsons_nap_hoa parkinsons_nap_pd
            parkinsons_night_hoa parkinsons_night_pd)
 done_() { [ -f "$1/run.json" ] && grep -q '"final"' "$1/run.json"; }
+suspended_() { [ -f "$1/run.json" ] && grep -q '"suspended"' "$1/run.json"; }
 log() { echo "[$(date +%F' '%T)] $NAME: $*"; }
+# Walltime: every training step saves last.pt and exits before the job limit (--suspend-minutes), the job resubmits
+# itself and the next one resumes (--resume). Margins cover the final test of a step that ends normally.
+T_START=$(date +%s); WALL_MIN=${WALL_MIN:-$((48 * 60))}          # = --time above (override: tests only)
+left() { echo $(( WALL_MIN - ($(date +%s) - T_START) / 60 )); }
+resubmit() {
+  if [ "${RESUB:-0}" -ge 6 ]; then log "resubmission cap reached"; exit 1; fi
+  j=$(cd $CODE && sbatch --parsable --job-name=$SLURM_JOB_NAME --export=ALL,RESUB=$(( ${RESUB:-0} + 1 )) \
+      $CODE/examples/pretrained/zoo/member.sbatch)
+  log "$1: resubmitted as job $j"; exit 0
+}
 
 if [ "$TRAIN" = mass ]; then
   DATA=(--root $CACHE --datasets mass_ss01 mass_ss02 mass_ss03 mass_ss04 mass_ss05
@@ -62,24 +73,33 @@ for M in EEG EOG EMG; do
   EXTRA=()
   [ "$TRAIN" = shhs ] && EXTRA=(--local-dir $LOCAL/$M)
   python -m physioex.train.bin.train_channelnet --arch zoo --epoch-enc $EPOCH --seq-enc $SEQ --modality $M \
-    --seed $SEED "${DATA[@]}" "${BR_ARGS[@]}" "${EXTRA[@]}" --issue $ISSUE --out $RUN/$M > $RUN/train_$M.log 2>&1 &
+    --seed $SEED "${DATA[@]}" "${BR_ARGS[@]}" "${EXTRA[@]}" --issue $ISSUE --out $RUN/$M \
+    --resume --suspend-minutes $(( $(left) - 120 )) >> $RUN/train_$M.log 2>&1 &
   pids+=($!)
 done
 for p in "${pids[@]}"; do wait $p; done
+for M in EEG EOG EMG; do suspended_ $RUN/$M && ! done_ $RUN/$M && resubmit "branch $M suspended"; done
 for M in EEG EOG EMG; do done_ $RUN/$M || { log "branch $M FAILED (see $RUN/train_$M.log)"; exit 1; }; done
 log "branches done"
 
 # 2-3. fusion, then joint fine-tuning -----------------------------------------------------------------------------
 MM="python -m physioex.train.bin.train_channelnet_mm --branches $RUN --points F --seed $SEED ${DATA[*]} ${MM_ARGS[*]}
     --issue $ISSUE"
-done_ $RUN/S2_F || $MM --stage S2 "${S2_ARGS[@]}" --out $RUN/S2_F || { log "S2 FAILED"; exit 1; }
-done_ $RUN/S3_F || $MM --stage S3 --init $RUN/S2_F "${S3_ARGS[@]}" --out $RUN/S3_F || { log "S3 FAILED"; exit 1; }
+for ST in S2 S3; do
+  done_ $RUN/${ST}_F && continue
+  INIT=(); [ $ST = S3 ] && INIT=(--init $RUN/S2_F)
+  ARGS=("${S2_ARGS[@]}"); [ $ST = S3 ] && ARGS=("${S3_ARGS[@]}")
+  $MM --stage $ST "${INIT[@]}" "${ARGS[@]}" --out $RUN/${ST}_F --resume --suspend-minutes $(( $(left) - 180 )) \
+    || { log "$ST FAILED"; exit 1; }
+  done_ $RUN/${ST}_F || { suspended_ $RUN/${ST}_F && resubmit "$ST suspended"; log "$ST FAILED"; exit 1; }
+done
 log "framework done"
 
 # 4. evaluation ---------------------------------------------------------------------------------------------------
 EV="python examples/pretrained/channelnet-mass/eval_ood.py --models $NAME=$RUN/S3_F --root $CACHE --max-nights 300
     --issue $ISSUE"
 mkdir -p $RUN/eval
+[ "$(left)" -ge 480 ] || resubmit "less than 8 h left for the evaluation"
 [ -f $RUN/eval/indomain/.done ] || { $EV --datasets ${INDOMAIN[*]} --split-file $SPLIT --split-part test \
     --max-nights 0 --out $RUN/eval/indomain && touch $RUN/eval/indomain/.done; }
 [ -f $RUN/eval/eval_only/.done ] || { $EV --datasets ${EVAL_ONLY[*]} --out $RUN/eval/eval_only \

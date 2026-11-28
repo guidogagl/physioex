@@ -161,6 +161,15 @@ def voting_evaluate(model, nights, device, L, bs=64):
     return res
 
 
+def save_suspended(out, run, state, log):
+    """Write last.pt (training state) and mark run.json as suspended: the next --resume continues from there."""
+    torch.save(state, out / "last.tmp")
+    (out / "last.tmp").replace(out / "last.pt")
+    run["suspended"] = {"step": state["step"], "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    (out / "run.json").write_text(json.dumps(run, indent=2))
+    log(f"suspended at step {state['step']} ({state['minutes']:.0f} min in total): resume with --resume")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--modality", required=True, choices=["EEG", "EOG", "EMG"])
@@ -189,6 +198,9 @@ def main():
     ap.add_argument("--select", choices=["loss", "kappa"])
     ap.add_argument("--steps", type=int, help="step budget (overrides --max-passes)")
     ap.add_argument("--minutes", type=float, default=1e9)
+    ap.add_argument("--suspend-minutes", type=float, default=None,
+                    help="after this many minutes in this process, save last.pt and exit without a final result")
+    ap.add_argument("--resume", action="store_true", help="continue from <out>/last.pt when it exists")
     ap.add_argument("--val-every", type=int, default=200, help="steps between validations (proof protocol)")
     ap.add_argument("--patience", type=int, default=5, help="validations without improvement")
     ap.add_argument("--overfit", type=int, default=0)
@@ -286,13 +298,24 @@ def main():
 
     better = (lambda a, b: a < b) if P["select"] == "loss" else (lambda a, b: a > b)
     t0, step, best, bad, stop, n_vals = time.time(), 0, None, 0, False, 0
-    improved, bad_passes = False, 0
+    improved, bad_passes, ep0, t_job = False, 0, 0, time.time()
     probe = next(iter(DataLoader(SequenceDataset(data.nights["valid"] or train_n, L), batch_size=16)))
     mf = open(out / "metrics.jsonl", "a")
-    sat0 = sat(probe)
-    log(f"saturation at init {sat0}")
     run_loss = []
-    for ep in range(max_passes):
+    if args.resume and (out / "last.pt").exists():
+        ck = torch.load(out / "last.pt", map_location=device, weights_only=False)
+        model.load_state_dict(ck["model"])
+        opt.load_state_dict(ck["opt"])
+        sched.load_state_dict(ck["sched"])
+        step, best, bad, n_vals, bad_passes, improved = (ck[k] for k in ("step", "best", "bad", "n_vals",
+                                                                          "bad_passes", "improved"))
+        curve, run_loss, ep0, sat0 = ck["curve"], ck["run_loss"], ck["ep"], ck["sat0"]
+        t0 -= ck["minutes"] * 60
+        log(f"resumed from last.pt at step {step} (pass {ep0}, {n_vals} validations, best {best})")
+    else:
+        sat0 = sat(probe)
+        log(f"saturation at init {sat0}")
+    for ep in range(ep0, max_passes):
         if random_sampler and ep > 0:
             train_ds.set_epoch(ep)
             dl = loader()
@@ -340,6 +363,14 @@ def main():
                 if timeout or (not per_pass and patience_on and bad >= args.patience) or step >= total_steps:
                     stop = True
                     break
+                if args.suspend_minutes is not None and time.time() - t_job > args.suspend_minutes * 60:
+                    mf.close()
+                    save_suspended(out, run, {
+                        "model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
+                        "step": step, "best": best, "bad": bad, "n_vals": n_vals, "bad_passes": bad_passes,
+                        "improved": improved, "curve": curve, "run_loss": run_loss[-10 * val_every:], "ep": ep,
+                        "sat0": sat0, "minutes": (time.time() - t0) / 60}, log)
+                    return
             if step >= total_steps:
                 stop = True
                 break

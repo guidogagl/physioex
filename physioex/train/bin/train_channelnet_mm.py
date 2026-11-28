@@ -151,6 +151,15 @@ def tiled_eval(model, nights, device, L, crit, bs=64):
             "alone_kappa": {m: float(cohen_kappa_score(yt, np.concatenate(v))) for m, v in alone.items()}}
 
 
+def save_suspended(out, run, state, log):
+    """Write last.pt (training state) and mark run.json as suspended: the next --resume continues from there."""
+    torch.save(state, out / "last.tmp")
+    (out / "last.tmp").replace(out / "last.pt")
+    run["suspended"] = {"step": state["step"], "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    (out / "run.json").write_text(json.dumps(run, indent=2))
+    log(f"suspended at step {state['step']} ({state['minutes']:.0f} min in total): resume with --resume")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--arch", default="mm", choices=["mm", "ssn3ch", "st3ch"],
@@ -192,6 +201,9 @@ def main():
     ap.add_argument("--passes", type=int, default=10)
     ap.add_argument("--val-ratio", type=float, default=0.1)
     ap.add_argument("--minutes", type=float, default=1e9)
+    ap.add_argument("--suspend-minutes", type=float, default=None,
+                    help="after this many minutes in this process, save last.pt and exit without a final result")
+    ap.add_argument("--resume", action="store_true", help="continue from <out>/last.pt when it exists")
     ap.add_argument("--num-workers", type=int, default=2)
     ap.add_argument("--skip-test-extras", action="store_true", help="only the full-modality test (smoke runs)")
     ap.add_argument("--issue", default="xmai-lab/sleep-mechinterp#19")
@@ -293,20 +305,31 @@ def main():
     log(f"stage {args.stage}, sites {model.sites}, {n_train} trainable params, {len(train_ds)} windows, "
         f"{len(dl)} steps/pass, validation every {val_every}, occlusion {probs}")
 
-    v0 = tiled_eval(model, data.nights["valid"], device, L, crit)
-    ref_alone = v0["alone_kappa"]
-    log(f"init valid: loss {v0['loss']:.4f} κ {v0['kappa']:.4f} alone {ref_alone}")
-    mf = open(out / "metrics.jsonl", "a")
-    mf.write(json.dumps({"step": 0, "valid": v0, "gates": model.gates()}) + "\n")
-
     def score_of(v):         # higher is better
         return v["kappa"] if args.select == "kappa" else -v["loss"]
 
     t0, step, best, stop, run_loss, bad, curve, n_vals = time.time(), 0, None, False, [], 0, [], 0
-    if args.init:            # S3: the starting checkpoint competes for best.pt, so fine-tuning can never end worse
-        best = score_of(v0)
-        torch.save(model.state_dict(), out / "best.pt")
-    for ep in range(n_passes):
+    ep0, t_job = 0, time.time()
+    mf = open(out / "metrics.jsonl", "a")
+    if args.resume and (out / "last.pt").exists():
+        ck = torch.load(out / "last.pt", map_location=device, weights_only=False)
+        model.load_state_dict(ck["model"])
+        opt.load_state_dict(ck["opt"])
+        sched.load_state_dict(ck["sched"])
+        step, best, bad, n_vals, curve, run_loss, ep0 = (ck[k] for k in ("step", "best", "bad", "n_vals", "curve",
+                                                                         "run_loss", "ep"))
+        ref_alone = ck["ref_alone"]
+        t0 -= ck["minutes"] * 60
+        log(f"resumed from last.pt at step {step} (pass {ep0}, {n_vals} validations, best {best})")
+    else:
+        v0 = tiled_eval(model, data.nights["valid"], device, L, crit)
+        ref_alone = v0["alone_kappa"]
+        log(f"init valid: loss {v0['loss']:.4f} κ {v0['kappa']:.4f} alone {ref_alone}")
+        mf.write(json.dumps({"step": 0, "valid": v0, "gates": model.gates()}) + "\n")
+        if args.init:        # S3: the starting checkpoint competes for best.pt, so fine-tuning can never end worse
+            best = score_of(v0)
+            torch.save(model.state_dict(), out / "best.pt")
+    for ep in range(ep0, n_passes):
         if random_sampler and ep > 0:
             train_ds.set_epoch(ep)
             dl = loader()
@@ -350,6 +373,14 @@ def main():
                 if timeout or (n_vals >= args.min_vals and bad >= args.patience):
                     stop = True
                     break
+                if args.suspend_minutes is not None and time.time() - t_job > args.suspend_minutes * 60:
+                    mf.close()
+                    save_suspended(out, run, {
+                        "model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
+                        "step": step, "best": best, "bad": bad, "n_vals": n_vals, "curve": curve,
+                        "run_loss": run_loss[-10 * val_every:], "ep": ep, "ref_alone": ref_alone,
+                        "minutes": (time.time() - t0) / 60}, log)
+                    return
             if step >= steps_total:
                 stop = True
                 break
