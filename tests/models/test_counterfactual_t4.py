@@ -38,6 +38,29 @@ def test_median_codes_is_the_lower_median_of_every_level():
     np.testing.assert_array_equal(scf.median_codes(c[:1], 9, 4), c[0])
 
 
+def test_typical_block_is_the_valid_block_nearest_to_the_mean_of_the_valid_blocks():
+    rng = np.random.default_rng(3)
+    P, D, n_p = 40, 3, 3
+    F = np.repeat(rng.standard_normal((P, D)), scf.TPP, 0)  # one feature per patch, on its 4 tokens
+    F[17 * scf.TPP + 1] = np.nan  # an unscored token: no block over patch 17
+    free = np.ones(P, bool)
+    free[[5, 6, 25]] = False
+    stage = np.where(np.arange(P) < 30, 2, 3)
+    avoid = (10, 16)
+
+    def valid(f):
+        return (f + n_p <= avoid[0] or f >= avoid[1]) and free[f:f + n_p].all() and (stage[f:f + n_p] == 2).all() \
+            and np.isfinite(F[f * scf.TPP:(f + n_p) * scf.TPP]).all()
+
+    ok = [f for f in range(P - n_p + 1) if valid(f)]
+    M = np.array([F[f * scf.TPP:(f + n_p) * scf.TPP].mean(0) for f in ok])
+    want = ok[int(np.argmin(((M - M.mean(0)) ** 2).sum(1)))]
+    got = scf.typical_block(scf.block_prep(F), free, stage, n_p, 2, avoid)
+    assert got == want and valid(got)
+    assert set(range(15, 18)).isdisjoint(ok) and 17 not in range(got, got + n_p)  # NaN token excluded
+    assert scf.typical_block(scf.block_prep(F), free, stage, 12, 3, (0, 0)) is None  # N3 has 10 patches only
+
+
 def _judge(C):
     cj = scf.CJudge.__new__(scf.CJudge)  # no prototypes from disk
     cj.codec, cj.fn, cj.levels, cj.dev = C, sg.feature_fns(C)["latent"], int(C.vq_levels), CPU

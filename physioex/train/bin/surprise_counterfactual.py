@@ -64,6 +64,18 @@ the codes of the learned tokenizer A (FSQ) and its decoder as signal model, no n
 * windows are decoded with the codec's receptive field + 1 patch of margin, so that they equal the decode of the
   whole night (S6 used 2 patches); the edit of a span reaches the signal up to the receptive field around it.
 
+T4b (rules registered on the issue before the launch, 28.11.2026): the median of V4 repeats one synthetic patch over
+the span. ``--editor cblock`` puts real background there instead, chosen by a guide encoder (``--guide-codec``, C):
+
+* candidates: the blocks of the night with the span's length whose patches are all free (no reference or rule
+  token) and of the event's stage, outside the decoder's reach of the edited span (receptive field + 1 patch);
+* each candidate is described by the mean over its tokens of the guide's token features on x̂ (as the C judge); the
+  fill is the codes of the candidate nearest to the mean of all candidates, the most typical background
+  (:func:`typical_block`). Deterministic, one sample; no candidate: ``no_free``. Control (a): the same rule on the
+  silent span; control (b) and the insertions as above;
+* the guide chose the fill, so the check judge of the registered realism is another encoder (``--check-codec`` B,
+  ``--check-name B``); C as check judge is reported only.
+
 Writes ``OUT.json``: aggregate numbers only.
 """
 from __future__ import annotations
@@ -242,6 +254,33 @@ def median_codes(codes, levels, group):
     return (np.sort(d, 0)[(len(d) - 1) // 2] * radix).sum(-1)
 
 
+def block_prep(F):
+    """Running sums of the token features ``F (tokens, D)`` (NaN = not scored) for :func:`typical_block`."""
+    fin = np.isfinite(F).all(1)
+    S = np.concatenate([np.zeros((1, F.shape[1])), np.cumsum(np.where(fin[:, None], F, 0.0), 0, dtype=np.float64)])
+    return S, np.concatenate([[0], np.cumsum(fin)])
+
+
+def typical_block(prep, patch_free, patch_stage, n_p, st, avoid):
+    """T4b: start of the block of ``n_p`` patches, all free and of stage ``st``, outside the patches
+    ``avoid = (lo, hi)`` and with every token scored, whose mean token feature is nearest to the mean over all such
+    blocks (``prep`` from :func:`block_prep`); ``None`` when there is none."""
+    S, n_fin = prep
+    f = np.arange(0, len(patch_free) - n_p + 1)
+    cf = np.concatenate([[0], np.cumsum(patch_free)])
+    cs = np.concatenate([[0], np.cumsum(np.asarray(patch_stage) == st)])
+    t0, t1 = f * TPP, (f + n_p) * TPP
+    ok = (cf[f + n_p] - cf[f] == n_p) & (cs[f + n_p] - cs[f] == n_p) & ((f + n_p <= avoid[0]) | (f >= avoid[1]))
+    ok &= t1 < len(S)
+    f, t0, t1 = f[ok], t0[ok], t1[ok]
+    full = n_fin[t1] - n_fin[t0] == t1 - t0
+    f, t0, t1 = f[full], t0[full], t1[full]
+    if not len(f):
+        return None
+    M = (S[t1] - S[t0]) / (n_p * TPP)
+    return int(f[np.argmin(((M - M.mean(0)) ** 2).sum(1))])
+
+
 def pool_prototypes(scan, dump, fn, max_nights=0):
     """The T2 prototypes of one codec (pass 1 of :mod:`physioex.train.bin.semantic_gates`): the mean centred token
     feature over the sleep tokens of each class and of the background, on the pool test nights of the scan.
@@ -294,14 +333,15 @@ def pool_prototypes(scan, dump, fn, max_nights=0):
 class CJudge:
     """Second judge of T4 (#29): the spectral twin C on the decoded signal (rules in the module docstring)."""
 
-    def __init__(self, run, dump, scan, dev, feature="latent", max_nights=0):
+    def __init__(self, run, dump, scan, dev, feature="latent", max_nights=0, protos=True):
         from physioex.train.bin.patch_codec import load_codec
         from physioex.train.bin.semantic_gates import feature_fns
 
         _, self.codec = load_codec(run, dev)
         self.fn = feature_fns(self.codec)[feature]
         self.levels, self.dev = int(self.codec.vq_levels), dev
-        self.P, self.info = pool_prototypes(scan, dump, self.feats, max_nights)
+        # the guide of T4b needs only the features: no prototypes
+        self.P, self.info = pool_prototypes(scan, dump, self.feats, max_nights) if protos else (None, None)
         self.F = self.mu = None
 
     def feats(self, c):
@@ -382,7 +422,7 @@ def span_of(ta, tb, n_tok):
 
 
 # ---------------------------------------------------------------------------- one night
-def night(a, nd, name, ref_key, stages, judge, model, codec, stager, dev, rng, gen, fs, surp, cj=None):
+def night(a, nd, name, ref_key, stages, judge, model, codec, stager, dev, rng, gen, fs, surp, cj=None, cg=None):
     import torch
 
     from physioex.explain import concept_refs as CRF
@@ -456,12 +496,23 @@ def night(a, nd, name, ref_key, stages, judge, model, codec, stager, dev, rng, g
         v = Sv[max(0, ta_ - t0):tb_ - t0]
         return float(np.nanmean(v)) if np.isfinite(v).any() else None
 
-    ccls, tau, s_hat = C_CLASS[judge], None, None
+    ccls, tau, s_hat, gprep = C_CLASS[judge], None, None, None
+    xh = decode_signal(codec, torch.from_numpy(codes).to(dev)) if cj is not None or cg is not None else None
+    if cg is not None:  # T4b guide: its features of x̂ over the night
+        if cg is not cj:
+            cg.set_night(xh, nd["n_ep"], stage)
     if cj is not None:  # C on the decode of the whole night: centring mean and the night's threshold
-        cj.set_night(decode_signal(codec, torch.from_numpy(codes).to(dev)), nd["n_ep"], stage)
+        cj.set_night(xh, nd["n_ep"], stage)
         s_hat = cj.score(cj.F, ccls)
         ok = np.isin(stage, stages) & ~union & np.isfinite(s_hat)
         tau = float(np.quantile(s_hat[ok], C_Q)) if ok.sum() >= 100 else None
+    if cg is not None:
+        gprep = block_prep(cg.F)
+    reach = getattr(codec, "receptive_patches", 1) + 1  # T4b: candidates stay outside the edit's reach
+
+    def block_fill(lo, hi, st):
+        f = typical_block(gprep, patch_free, patch_stage, hi - lo, st, (lo - reach, hi + reach))
+        return None if f is None else codes[f:f + hi - lo].copy()
 
     key = "kc" if judge == "kc" else "arousal"
     evs = kc_events(nd, ref, stages) if judge == "kc" else arousal_events(nd, ref, stages)
@@ -497,6 +548,13 @@ def night(a, nd, name, ref_key, stages, judge, model, codec, stager, dev, rng, g
                 n_seen["no_free"] += 1
                 continue
             fills = [median_fill(free_p, n_p)]
+        elif a.editor == "cblock":  # T4b: the most typical event-free block of the night for the guide
+            st_ev = int(stage[ta])
+            fill = block_fill(pa, pb, st_ev)
+            if fill is None:
+                n_seen["no_free"] += 1
+                continue
+            fills = [fill]
         else:
             fills = infill(pa, pb, n)
         # control (a): silent span of equal length (same epoch / after the arousal)
@@ -509,6 +567,9 @@ def night(a, nd, name, ref_key, stages, judge, model, codec, stager, dev, rng, g
         elif a.editor == "median":  # the same edit: median of the free patches outside the silent span
             fa = [p for p in free_p if not q <= p < q + n_p]
             fills_a = [median_fill(fa, n_p)] if fa else []
+        elif a.editor == "cblock":  # the same rule around the silent span
+            fa = block_fill(q, q + n_p, st_ev)
+            fills_a = [fa] if fa is not None else []
         else:
             fills_a = infill(q, q + n_p, n)
         # control (b): codes of a random span of the night, no FIM
@@ -738,11 +799,15 @@ def main(argv=None):
     ap.add_argument("--codec", required=True, help="patch codec run")
     ap.add_argument("--ar", default=None, help="next-token model run (on the codec's codes); needed by --editor fim, "
                     "by the realism by surprise and by the closure rule")
-    ap.add_argument("--editor", choices=("fim", "median"), default="fim",
-                    help="fim: FIM of the next-token model; median: V4, deterministic (T4)")
+    ap.add_argument("--editor", choices=("fim", "median", "cblock"), default="fim",
+                    help="fim: FIM of the next-token model; median: V4, deterministic (T4); cblock: the most typical "
+                    "event-free block for the guide encoder (T4b)")
     ap.add_argument("--check-codec", default=None, help="T4: codec run of the spectral twin C, the second judge")
     ap.add_argument("--check-codes", default=None, help="T4: codes dump of C (pool test nights: the prototypes)")
     ap.add_argument("--check-feature", default="latent", help="T4: C feature of the judge (semantic_gates)")
+    ap.add_argument("--check-name", default="C", help="name of the check judge in the output (T4b: B or C)")
+    ap.add_argument("--guide-codec", default=None, help="T4b: codec run of the guide of --editor cblock (C)")
+    ap.add_argument("--guide-feature", default="latent", help="T4b: guide feature (semantic_gates)")
     ap.add_argument("--proto-max-nights", type=int, default=0,
                     help="T4: pool test nights per unit for the C prototypes (0 = all; smoke tests)")
     ap.add_argument("--codes", required=True, help="codes dump of the codec (eval nights)")
@@ -770,11 +835,18 @@ def main(argv=None):
         a.window, L = None, int(codec.vq_levels)
     if a.editor == "median":
         assert getattr(codec, "quantizer", None) == "fsq", "surprise_counterfactual: --editor median needs FSQ codes"
+    if a.editor in ("median", "cblock"):
         a.n_samples = 1  # deterministic
-    cj = None
+    cj = cg = None
     if a.check_codec:
         cj = CJudge(a.check_codec, a.check_codes, a.scan, dev, a.check_feature, a.proto_max_nights)
-        print(f"[cf-ar] C judge: prototypes {json.dumps(cj.info)} ({(time.time() - t0) / 60:.1f} min)", flush=True)
+        print(f"[cf-ar] {a.check_name} judge: prototypes {json.dumps(cj.info)} ({(time.time() - t0) / 60:.1f} min)",
+              flush=True)
+    if a.editor == "cblock":
+        assert a.guide_codec, "surprise_counterfactual: --editor cblock needs --guide-codec"
+        same = cj is not None and os.path.abspath(a.guide_codec) == os.path.abspath(a.check_codec) \
+            and a.guide_feature == a.check_feature
+        cg = cj if same else CJudge(a.guide_codec, None, a.scan, dev, a.guide_feature, protos=False)
     stager, stager_err = None, None
     if a.stager:
         try:
@@ -793,10 +865,14 @@ def main(argv=None):
                      "editor": a.editor, "decode_margin": getattr(codec, "receptive_patches", 1) + 1},
            "codec": os.path.abspath(a.codec), "ar": os.path.abspath(a.ar) if a.ar else None,
            "scan": os.path.abspath(a.scan), "sets": {}}
-    if cj is not None:
-        res["rules"]["c_judge"] = {"run": os.path.abspath(a.check_codec), "codes": os.path.abspath(a.check_codes),
-                                   "feature": a.check_feature, "quantile": C_Q, "margin": C_MARGIN,
-                                   "classes": C_CLASS, "prototypes": cj.info}
+    if cj is not None:  # the check judge (key c_judge also when it is B)
+        res["rules"]["c_judge"] = {"name": a.check_name, "run": os.path.abspath(a.check_codec),
+                                   "codes": os.path.abspath(a.check_codes), "feature": a.check_feature,
+                                   "quantile": C_Q, "margin": C_MARGIN, "classes": C_CLASS, "prototypes": cj.info}
+    if cg is not None:
+        res["rules"]["guide"] = {"run": os.path.abspath(a.guide_codec), "feature": a.guide_feature,
+                                 "is_check_judge": cg is cj,
+                                 "reach_patches": getattr(codec, "receptive_patches", 1) + 1}
     if stager is not None:
         res["rules"]["stager"] = {"half": stager.half, "seq": stager.seq, "ctx_epochs": stager.ctx}
     if stager_err:
@@ -824,7 +900,7 @@ def main(argv=None):
                 sp = os.path.join(surp_dir, unit, f"{sid}.npz") if surp_dir else None
                 surp = np.load(sp) if sp and name == "dreams_kc" and os.path.exists(sp) else None
                 r, ad, cl, ns = night(a, nd, name, ref_key, stages, judge, model, codec, stager, dev, rng, gen,
-                                      fs, surp, cj)
+                                      fs, surp, cj, cg)
                 rows += r
                 adds += ad
                 closures += cl
@@ -849,7 +925,7 @@ def main(argv=None):
               "insert": checks["insert"] is not None and checks["insert"] >= GATE["insert"]}
     res["gate"] = {"values": checks, "pass_each": passed, "pass": all(passed.values()),
                    "realism_source": "AR surprise" if model is not None else
-                   ("C judge, no AR (T4)" if cj is not None else "not measurable")}
+                   (f"{a.check_name} judge, no AR" if cj is not None else "not measurable")}
     if cj is not None:  # the same thresholds with the C judge (reported)
         cv = {"remove": (cg.get("remove") or {}).get("efficacy"), "ctrl_silent": (cg.get("remove") or {}).get("ctrl_silent"),
               "insert": (cg.get("insert") or {}).get("efficacy")}
