@@ -822,7 +822,7 @@ def main(argv=None):
     ap.add_argument("--stager", action="store_true")
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args(argv)
-    assert a.ar or a.editor == "median", "surprise_counterfactual: --editor fim needs --ar"
+    assert a.ar or a.editor in ("median", "cblock"), "surprise_counterfactual: --editor fim needs --ar"
     assert not a.check_codec or a.check_codes, "surprise_counterfactual: --check-codec needs --check-codes"
     t0 = time.time()
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
