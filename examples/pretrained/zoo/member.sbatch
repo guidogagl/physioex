@@ -67,6 +67,8 @@ fi
 ISSUE=${ISSUE:-xmai-lab/sleep-mechinterp#41}
 
 # 1. branches -----------------------------------------------------------------------------------------------------
+# 3 processes share the 24 CPUs: torch's default (24 intra-op threads each) oversubscribes them, 20x slower on SHHS
+export OMP_NUM_THREADS=6
 pids=()
 for M in EEG EOG EMG; do
   if done_ $RUN/$M; then log "branch $M done"; continue; fi
@@ -83,6 +85,7 @@ for M in EEG EOG EMG; do done_ $RUN/$M || { log "branch $M FAILED (see $RUN/trai
 log "branches done"
 
 # 2-3. fusion, then joint fine-tuning -----------------------------------------------------------------------------
+export OMP_NUM_THREADS=16                          # one process from here on
 MM="python -m physioex.train.bin.train_channelnet_mm --branches $RUN --points F --seed $SEED ${DATA[*]} ${MM_ARGS[*]}
     --issue $ISSUE"
 for ST in S2 S3; do
