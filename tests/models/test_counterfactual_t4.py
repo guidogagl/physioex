@@ -143,3 +143,26 @@ def test_pool_prototypes_equal_those_of_semantic_gates(tmp_path, monkeypatch):
     one, _ = scf.pool_prototypes(str(tmp_path / "scan"), str(tmp_path / "dumps" / "C"),
                                  lambda c: fsq.lookup(c).float().numpy(), max_nights=1)
     assert set(one) <= set(protos)
+
+
+def test_examples_store_is_capped_per_set_and_kind_and_saved_apart(tmp_path):
+    from types import SimpleNamespace
+
+    a = SimpleNamespace(examples=1, example_store=[])
+    assert scf._want_example(a, "dreams_kc", "remove")
+    a.example_store.append({"set": "dreams_kc", "kind": "remove", "q": None,
+                            "row": {"kept": [np.bool_(True)], "x": np.float32(1.5)}, "x_hat": np.zeros(30, np.float32)})
+    assert not scf._want_example(a, "dreams_kc", "remove") and scf._want_example(a, "dreams_kc", "insert")
+    assert not scf._want_example(SimpleNamespace(examples=0, example_store=None), "dreams_kc", "remove")
+    z = np.load(scf.save_examples(a.example_store, str(tmp_path / "cf.json")))
+    meta = json.load(open(tmp_path / "cf_examples.json"))
+    assert z.files == ["e0_x_hat"] and meta[0]["row"] == {"kept": [True], "x": 1.5} and meta[0]["q"] is None
+
+
+def test_raw_window_cuts_the_scan_epochs_in_uv_and_leaves_nan_outside():
+    E = scf.EPP * scf.SPP
+    nd = {"x_scan": np.stack([np.full(E, 1.0), np.full(E, 2.0)]), "ep_scan": np.array([1, 2])}
+    w = scf._raw_window(nd, scf.EPP - 2, 2 * scf.EPP + 3, 10.0)  # end of epoch 0 (absent), epoch 1, start of epoch 2
+    assert w.shape == ((scf.EPP + 5) * scf.SPP,)
+    assert np.isnan(w[: 2 * scf.SPP]).all() and (w[2 * scf.SPP: 2 * scf.SPP + E] == 10).all() and (w[-3 * scf.SPP:] == 20).all()
+    assert scf._raw_window({"x_scan": None}, 0, 1, 1.0) is None

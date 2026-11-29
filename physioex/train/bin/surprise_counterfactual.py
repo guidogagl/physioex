@@ -76,7 +76,10 @@ the span. ``--editor cblock`` puts real background there instead, chosen by a gu
 * the guide chose the fill, so the check judge of the registered realism is another encoder (``--check-codec`` B,
   ``--check-name B``); C as check judge is reported only.
 
-Writes ``OUT.json``: aggregate numbers only.
+Writes ``OUT.json``: aggregate numbers only. ``--examples N`` (demo, sleep-lens#17) also keeps the decoded windows
+of the first N events and N insertions per set, with the judge masks and the codes, in ``OUT_examples.npz`` and
+``OUT_examples.json``; it draws no random numbers, so the results do not change. Those files hold signal: private
+pages only, never in a repository or an issue.
 """
 from __future__ import annotations
 
@@ -623,6 +626,16 @@ def night(a, nd, name, ref_key, stages, judge, model, codec, stager, dev, rng, g
                 names = ["remove"] + (["ctrl_silent"] if len(fills_a) else []) + ["ctrl_random"]
                 row.update({f"dM_{k}": v for k, v in zip(names, dm["dM"])})
                 row.update({f"flip_{k}": v for k, v in zip(names, dm["flip"])})
+        if _want_example(a, name, "remove"):  # demo (--examples): the decoded windows of this event, signal
+            sl = slice(lo_p * TPP, hi_p * TPP)
+            a.example_store.append({
+                "set": name, "kind": "remove", "night": nd["key"], "editor": a.editor, "lo_p": int(lo_p), "hi_p": int(hi_p),
+                "pa": int(pa), "pb": int(pb), "q": None if q is None else int(q), "r": int(r), "ev": [int(ev.start), int(ev.stop)],
+                "n_remove": len(fills), "n_silent": len(fills_a), "scale_uv": float(uv), "row": row,
+                "x_hat": np.asarray(U0, np.float32), "x_edit": np.asarray(U, np.float32),
+                "det_hat": np.asarray(det0[key], bool), "det_edit": np.stack([np.asarray(d[key], bool) for d in det]),
+                "ref": np.asarray(ref[sl], bool), "union": np.asarray(union[sl], bool), "stage": np.asarray(stage[sl], np.int8),
+                "codes": np.asarray(codes[lo_p:hi_p], np.int16), "x_raw": _raw_window(nd, lo_p, hi_p, uv)})
         rows.append(row)
         if judge == "kc":
             donors.append((pa, pb, ta, tb, jj))
@@ -643,7 +656,7 @@ def night(a, nd, name, ref_key, stages, judge, model, codec, stager, dev, rng, g
             sil = [p for p in range(EPP) if quiet[p * TPP:(p + 1) * TPP].all()]
             edits = [[]] + [[(s, codes[pa:pb])]] + ([[(s, codes[jd * EPP + np.array(sorted(rng.choice(
                 sil, n_p, replace=False)))])]] if len(sil) >= n_p else [])
-            det, _ = judge_window(jr * EPP, (jr + 1) * EPP, edits)
+            det, Ui = judge_window(jr * EPP, (jr + 1) * EPP, edits)
             if det[0]["kc"].any():  # V4: recipients without a K-complex in x̂
                 continue
             row = {"night": nd["key"], "stage": int(stage[jr * T]), "n_patches": n_p,
@@ -663,6 +676,17 @@ def night(a, nd, name, ref_key, stages, judge, model, codec, stager, dev, rng, g
                 dm = stager.delta(codec, nd, int(jr), int(stage[jr * T]), edits, dev)
                 if dm is not None:
                     row.update({f"dM_{k}": v for k, v in zip(("add", "ctrl_add"), dm["dM"])})
+            if _want_example(a, name, "insert"):  # demo (--examples): recipient epoch before and after, signal
+                sl = slice(jr * T, (jr + 1) * T)
+                a.example_store.append({
+                    "set": name, "kind": "insert", "night": nd["key"], "editor": "transplant", "lo_p": int(jr * EPP),
+                    "hi_p": int((jr + 1) * EPP), "pa": int(s), "pb": int(s + n_p), "donor": [int(pa), int(pb)],
+                    "ev": [int(m.start), int(m.stop)], "scale_uv": float(uv), "row": row,
+                    "x_hat": np.asarray(Ui[0], np.float32), "x_edit": np.asarray(Ui[1:], np.float32),
+                    "det_hat": np.asarray(det[0]["kc"], bool), "det_edit": np.stack([np.asarray(d["kc"], bool) for d in det[1:]]),
+                    "ref": np.asarray(ref[sl], bool), "union": np.asarray(union[sl], bool),
+                    "stage": np.asarray(stage[sl], np.int8), "codes": np.asarray(codes[jr * EPP:(jr + 1) * EPP], np.int16),
+                    "x_raw": _raw_window(nd, jr * EPP, (jr + 1) * EPP, uv)})
             adds.append(row)
 
     closures = []
@@ -693,6 +717,41 @@ def night(a, nd, name, ref_key, stages, judge, model, codec, stager, dev, rng, g
                             row["removes_expert_kc"] = not det[1]["kc"][ev].any()
                 closures.append(row)
     return rows, adds, closures, n_seen
+
+
+def _want_example(a, name, kind) -> bool:
+    """``--examples``: room left for one more example of this set and kind."""
+    store = getattr(a, "example_store", None)
+    return bool(getattr(a, "examples", 0)) and store is not None and \
+        sum(e["set"] == name and e["kind"] == kind for e in store) < a.examples
+
+
+def _raw_window(nd, lo_p: int, hi_p: int, uv: float):
+    """``--examples``: the ``concept_scan`` signal (uV) of the patches ``lo_p .. hi_p - 1``, NaN outside its epochs."""
+    if nd["x_scan"] is None:
+        return None
+    out = np.full((hi_p - lo_p) * SPP, np.nan, np.float32)
+    pos = {int(j): i for i, j in enumerate(nd["ep_scan"])}
+    for jj in range(lo_p // EPP, -(-hi_p // EPP)):
+        if jj not in pos:
+            continue
+        s0 = jj * EPP * SPP
+        a0, a1 = max(s0, lo_p * SPP), min(s0 + EPP * SPP, hi_p * SPP)
+        out[a0 - lo_p * SPP:a1 - lo_p * SPP] = np.asarray(nd["x_scan"][pos[jj]], np.float32)[a0 - s0:a1 - s0] * uv
+    return out
+
+
+def save_examples(store, out: str):
+    """Demo windows (``--examples``) next to ``out``: arrays in ``<out>_examples.npz`` (keys ``e<i>_<name>``),
+    the rest in ``<out>_examples.json``. They hold signal: private pages only, never in a repository or an issue."""
+    base = os.path.splitext(out)[0]
+    arr, meta = {}, []
+    for i, ex in enumerate(store):
+        meta.append({k: v for k, v in ex.items() if not isinstance(v, np.ndarray)})
+        arr.update({f"e{i}_{k}": v for k, v in ex.items() if isinstance(v, np.ndarray)})
+    np.savez_compressed(base + "_examples.npz", **arr)
+    json.dump(meta, open(base + "_examples.json", "w"), indent=1, default=lambda v: v.item() if hasattr(v, "item") else str(v))
+    return base + "_examples.npz"
 
 
 # ---------------------------------------------------------------------------- summary
@@ -821,7 +880,11 @@ def main(argv=None):
     ap.add_argument("--max-starts", type=int, default=8, help="closure rule: surprise peaks per DREAMS night")
     ap.add_argument("--stager", action="store_true")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--examples", type=int, default=0,
+                    help="demo: decoded windows of the first N events (and N insertions) per set into "
+                         "OUT_examples.npz/.json; they hold signal, never in a repository")
     a = ap.parse_args(argv)
+    a.example_store = [] if a.examples else None
     assert a.ar or a.editor in ("median", "cblock"), "surprise_counterfactual: --editor fim needs --ar"
     assert not a.check_codec or a.check_codes, "surprise_counterfactual: --check-codec needs --check-codes"
     t0 = time.time()
@@ -938,6 +1001,8 @@ def main(argv=None):
     res["minutes"] = (time.time() - t0) / 60
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     json.dump(res, open(a.out, "w"), indent=1)
+    if a.example_store:
+        print(f"[cf-ar] {len(a.example_store)} examples -> {save_examples(a.example_store, a.out)}", flush=True)
     print(f"[cf-ar] gate {res['gate']} -> {a.out}", flush=True)
     print("[cf-ar] DONE", flush=True)
 
