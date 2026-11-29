@@ -424,6 +424,55 @@ def build_from_args(a: dict):
                  heads=a["heads"], dropout=a.get("dropout", 0.0))
 
 
+# ---------------------------------------------------------------------------- FSQ codes (T3, sleep-lens#28)
+def fsq_unpack(codes, group: int, levels: int) -> np.ndarray:
+    """Packed FSQ codes ``(..., G)`` -> level indices ``(..., G * group)`` in ``0 .. levels - 1``: dimension
+    ``g * group + j`` is digit ``j`` of code ``g`` in base ``levels``, as in
+    :meth:`physioex.models.patch_codec.FSQ.codes_of`."""
+    c = np.asarray(codes, np.int64)
+    d = (c[..., None] // levels ** np.arange(group)) % levels
+    return d.reshape(*c.shape[:-1], c.shape[-1] * group).astype(np.int16)
+
+
+def fsq_pack(digits, group: int, levels: int) -> np.ndarray:
+    """Inverse of :func:`fsq_unpack`: level indices ``(..., G * group)`` -> codes ``(..., G)`` (int64)."""
+    d = np.asarray(digits, np.int64)
+    d = d.reshape(*d.shape[:-1], d.shape[-1] // group, group)
+    return (d * levels ** np.arange(group)).sum(-1)
+
+
+class FSQPatchAR(nn.Module):
+    """A :class:`PatchAR` with one level per FSQ dimension, called with the codec's packed codes ``(..., groups)``.
+
+    Windows are unpacked (:func:`fsq_unpack`) before the model and sampled patches packed back
+    (:func:`fsq_pack`), so dumps, edits and the decoder keep the codec's codes. ``levels`` is the number of
+    packed codes per patch (what callers slice from a dump), ``dims`` the model's levels; ``score_windows``
+    returns the ``nll`` and entropy of every dimension ``(B, W, dims)``."""
+
+    def __init__(self, model: PatchAR, group: int, levels: int):
+        super().__init__()
+        assert model.levels % group == 0 and set(model.sizes) == {levels}, "FSQPatchAR: one vocabulary of levels"
+        self.model, self.group, self.fsq_levels = model, int(group), int(levels)
+        self.dims = model.levels
+        self.levels = self.dims // self.group
+
+    def unpack(self, codes) -> np.ndarray:
+        return fsq_unpack(codes, self.group, self.fsq_levels)
+
+    def score_windows(self, windows, device=None) -> Tuple[np.ndarray, np.ndarray]:
+        return self.model.score_windows([self.unpack(w) for w in windows], device)
+
+    def patch_states(self, windows, device=None) -> np.ndarray:
+        return self.model.patch_states([self.unpack(w) for w in windows], device)
+
+    def infill(self, codes, a: int, b: int, n_samples: int = 8, temperature: float = 1.0,
+               generator: Optional[torch.Generator] = None) -> torch.Tensor:
+        """As :meth:`PatchAR.infill`, on packed codes ``(W, levels)`` -> packed ``(n_samples, b - a, levels)``."""
+        c = codes.cpu().numpy() if torch.is_tensor(codes) else np.asarray(codes)
+        f = self.model.infill(torch.from_numpy(self.unpack(c)), a, b, n_samples, temperature, generator)
+        return torch.from_numpy(fsq_pack(f.cpu().numpy(), self.group, self.fsq_levels))
+
+
 def _device(model) -> torch.device:
     return next(model.parameters()).device
 

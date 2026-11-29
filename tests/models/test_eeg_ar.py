@@ -215,12 +215,12 @@ def test_surprise_eval_on_synthetic_nights(tmp_path):
             d.mkdir(parents=True, exist_ok=True)
         np.savez(dirs["dump"] / f"{sid}.npz", ts=ts, y=y)
         np.savez(dirs["dump/refs"] / f"{sid}.npz", **_packed(k_complex_vis1=ref, k_complex_vis2=np.roll(ref, 1),
-                                                             k_complex_rule=np.roll(ref, 2)))
+                                                             k_complex_rule=np.roll(ref, 2), slow_wave=np.roll(ref, 9)))
         np.savez(dirs["dump/m1"] / f"{sid}.npz", **_packed(kc_m1=ref & (rng.random(len(ref)) < 0.5)))
         e0 = 5  # the surprise starts 5 epochs before the first dumped epoch
         s = rng.standard_normal((n + 5) * 60)
         s[5 * 60:][ref] += 3.0
-        np.savez(dirs["s"] / f"{sid}.npz", s=s, e0=e0)
+        np.savez(dirs["s"] / f"{sid}.npz", s=s, s_sem=s, s_det=-s, e0=e0)
         np.savez(dirs["t"] / f"{sid}.npz", s=rng.standard_normal((n + 5) * 60), e0=e0)
     out = tmp_path / "res.json"
     surprise_eval.main(["--dump", str(tmp_path / "dump"), "--surprise", str(tmp_path / "s"), "--twin",
@@ -232,6 +232,14 @@ def test_surprise_eval_on_synthetic_nights(tmp_path):
     assert r["gate"]["sets"]["dreams_kc"]["pass"] and not r["gate"]["pass"]  # no spindle set: the gate is incomplete
     ev = r["sets"]["dreams_kc"]["events"]
     assert ev["codes"]["recall"] > ev["twin"]["recall"] and ev["codes"]["explained"] > ev["codes"]["explained_shifted"]
+    ks = r["kc_vs_slow_wave"]  # all epochs are N2: rule KC events counted, no N3 slow waves
+    assert ks["nights"] == 6 and ks["codes"]["kc"]["n"] > 0 and ks["codes"]["sw"]["n"] == 0
+    assert ks["codes"]["kc"]["share"] > ks["twin"]["kc"]["share"]
+    for key, better in (("s_sem", True), ("s_det", False)):  # the score key picks the part of a split surprise
+        surprise_eval.main(["--dump", str(tmp_path / "dump"), "--surprise", str(tmp_path / "s"), "--twin",
+                            str(tmp_path / "t"), "--out", str(out), "--n-boot", "50", "--key", key])
+        o2 = json.load(open(out))["sets"]["dreams_kc"]["token_stratum"]
+        assert (o2["ap_codes"] > o2["ap_twin"]) == better
 
 
 # ---------------------------------------------------------------------------- PatchAR (S3 rev. 2, codec 3)

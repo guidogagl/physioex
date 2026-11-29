@@ -26,6 +26,11 @@ Rules fixed before the first result (27.11.2026):
 * **recall by density**: expert events grouped by how many events of the same reference start within
   +-10 s (0, 1, >= 2), recall of the surprise events in each group.
 
+``--key`` / ``--twin-key`` pick the token score of each folder (``s``, or ``s_sem`` / ``s_det`` of a surprise
+split by part, T3 sleep-lens#28). Also reported (T3): **KC against slow waves in context**, the share of the
+``k_complex_rule`` events in N2 and of the ``slow_wave`` events in N3 that overlap a surprise event, over every
+night with both rule masks.
+
 Writes ``OUT.json``: aggregate numbers only.
 """
 from __future__ import annotations
@@ -50,9 +55,9 @@ GATE_SETS, GATE_DELTA = ("dreams_kc", "dreams_spindle"), 0.05
 Z_EVENT, DENSITY_S = 2.0, 10.0
 
 
-def aligned_scores(surp: dict, ts: np.ndarray) -> np.ndarray:
-    """Token scores of the dumped epochs ``ts`` (``(len(ts) * T,)``, NaN without a score)."""
-    s, e0 = np.asarray(surp["s"], np.float64), int(surp["e0"])
+def aligned_scores(surp: dict, ts: np.ndarray, key: str = "s") -> np.ndarray:
+    """Token scores ``key`` of the dumped epochs ``ts`` (``(len(ts) * T,)``, NaN without a score)."""
+    s, e0 = np.asarray(surp[key], np.float64), int(surp["e0"])
     idx = (np.asarray(ts, np.int64)[:, None] - e0) * T + np.arange(T)[None]
     ok = (idx >= 0) & (idx < len(s))
     out = np.full(idx.shape, np.nan)
@@ -123,6 +128,8 @@ def main(argv=None):
     ap_.add_argument("--n-boot-other", type=int, default=200,
                      help="night resamples of the other sets (pooled AP over millions of tokens)")
     ap_.add_argument("--seed", type=int, default=0)
+    ap_.add_argument("--key", default="s", help="token score of the --surprise files (s, s_sem, s_det)")
+    ap_.add_argument("--twin-key", default="s", help="token score of the --twin files")
     a = ap_.parse_args(argv)
     from physioex.train.bin.concept_refs_eval import IOU, bootstrap, events, night_counts, prf
     from physioex.train.bin.concept_scan import load_refs  # refs/ and m1/ masks are bit-packed
@@ -131,7 +138,8 @@ def main(argv=None):
     rng = np.random.default_rng(a.seed)
     res = {"rules": {"z_event": Z_EVENT, "iou": IOU, "gate_delta": GATE_DELTA, "density_s": DENSITY_S},
            "surprise": os.path.abspath(a.surprise), "twin": os.path.abspath(a.twin), "dump": os.path.abspath(a.dump),
-           "sets": {}}
+           "key": a.key, "twin_key": a.twin_key, "sets": {}}
+    kc_sw = {"codes": {"kc": [0, 0], "sw": [0, 0]}, "twin": {"kc": [0, 0], "sw": [0, 0]}, "nights": 0}
     for name, (units, ref_key, alt_key, rules, stages) in SETS.items():
         nights = []  # per night: dict of aligned arrays
         for unit in units:
@@ -151,7 +159,7 @@ def main(argv=None):
                 m1p = os.path.join(a.dump, "m1", unit, f)
                 m1 = load_refs(m1p) if os.path.exists(m1p) else None
                 ts, y = d["ts"], np.repeat(np.asarray(d["y"]), T)
-                sc, tw = aligned_scores(np.load(ps), ts), aligned_scores(np.load(pt), ts)
+                sc, tw = aligned_scores(np.load(ps), ts, a.key), aligned_scores(np.load(pt), ts, a.twin_key)
                 ok = np.isfinite(sc) & np.isfinite(tw)
                 masks = {k: v for k, v in refs.items()
                          if not k.startswith("_") and not k.endswith("_epoch") and v.shape == sc.shape}
@@ -167,10 +175,24 @@ def main(argv=None):
                 nights.append({"sid": f"{unit}/{sid}", "z": zscore(np.where(ok, sc, np.nan)),
                                "zt": zscore(np.where(ok, tw, np.nan)), "ok": ok, "ref": masks[ref_key],
                                "alt": masks.get(alt_key) if alt_key else None, "rule": rule,
-                               "stratum": np.isin(y, stages) & ok,
+                               "stratum": np.isin(y, stages) & ok, "masks": masks, "y": y,
                                "union": np.any(np.stack(list(masks.values())), 0) if masks else np.zeros_like(ok)})
         if not nights:
             continue
+        for n in nights:  # KC against slow waves in context (T3): rule events overlapping a surprise event
+            if n["sid"] in kc_sw.setdefault("seen", set()):
+                continue
+            kc, sw = n["masks"].get("k_complex_rule"), n["masks"].get("slow_wave")
+            if kc is None or sw is None:
+                continue
+            kc_sw["seen"].add(n["sid"])
+            kc_sw["nights"] += 1
+            for tag, key in (("codes", "z"), ("twin", "zt")):
+                det = np.nan_to_num(n[key], nan=-np.inf) > Z_EVENT
+                for cls, m, st in (("kc", kc, 2), ("sw", sw, 3)):
+                    for s0, s1 in events(m & n["ok"] & (n["y"] == st)):
+                        kc_sw[tag][cls][0] += int(det[s0:s1].any())
+                        kc_sw[tag][cls][1] += 1
         out = {"n_nights": len(nights), "reference": ref_key, "stratum": list(stages)}
         for scope in ("stratum", "all"):
             keep = [n["stratum"] if scope == "stratum" else n["ok"] for n in nights]
@@ -237,6 +259,9 @@ def main(argv=None):
             gate[g] = {"delta": o["delta"], "ci_delta": o["ci_delta"],
                        "pass": bool(o["delta"] >= GATE_DELTA and o["ci_delta"][0] > 0)}
     res["gate"] = {"sets": gate, "pass": bool(gate) and all(v["pass"] for v in gate.values()) and len(gate) == len(GATE_SETS)}
+    res["kc_vs_slow_wave"] = {"nights": kc_sw["nights"], "z_event": Z_EVENT,
+                              **{tag: {cls: {"flagged": v[0], "n": v[1], "share": v[0] / v[1] if v[1] else None}
+                                       for cls, v in kc_sw[tag].items()} for tag in ("codes", "twin")}}
     res["minutes"] = (time.time() - t0) / 60
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     json.dump(res, open(a.out, "w"), indent=1)

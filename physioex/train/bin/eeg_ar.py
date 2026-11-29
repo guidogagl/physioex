@@ -21,6 +21,15 @@ run of equal vocabularies (``(P, runs)``: the gains, then the coefficients), to 
 ``--model``: ``flat`` (:class:`~physioex.models.eeg_ar.EEGAR`, one token per code) or ``patch``
 (:class:`~physioex.models.eeg_ar.PatchAR`, one place per patch, a softmax per level); ``auto`` takes ``patch``
 when the dump records one vocabulary per level (``level_sizes``, the transform codec), else ``flat``.
+
+FSQ codes (learned tokenizer, T3 sleep-lens#28): a dump of FSQ codes (``groups`` codes of ``levels ** group``
+values per patch) is unpacked to one level per FSQ dimension (``groups * group`` levels of ``levels`` values,
+:func:`~physioex.models.eeg_ar.fsq_unpack`) and the patch model predicts each dimension with its own softmax.
+With a semantic group (``sem_dims`` of the codec) the levels are split into the parts ``sem`` (the first
+``sem_dims`` dimensions, ``g_s``) and ``det`` (the rest): ``fit`` reports the NLL per part, ``score`` stores
+``nll<o>``/``ent<o>`` per part and the token scores ``s_sem`` and ``s_det`` next to ``s`` (all parts).
+:func:`load_model` returns the model wrapped in :class:`~physioex.models.eeg_ar.FSQPatchAR`, which takes the
+dump's packed codes.
 """
 from __future__ import annotations
 
@@ -36,7 +45,7 @@ import time
 import numpy as np
 import torch
 
-from physioex.models.eeg_ar import EEGAR, PatchAR, build_from_args, score_codes, token_scores
+from physioex.models.eeg_ar import EEGAR, FSQPatchAR, PatchAR, build_from_args, fsq_unpack, score_codes, token_scores
 
 GRIDS = ("c0", "c50", "c100", "c150")
 
@@ -104,9 +113,9 @@ def split_train_val(meta: dict, every: int = 40):
     return [k for i, k in enumerate(tr) if i % every], [k for i, k in enumerate(tr) if not i % every]
 
 
-def sample_items(rng, nights: dict, keys, n: int, window: int, fim: float, max_span: int):
+def sample_items(rng, nights: dict, keys, n: int, window: int, fim: float, max_span: int, view=None):
     """``n`` windows ``(codes (window, L), span or None)``: night, grid and start uniform, ``fim`` of them with
-    a FIM middle of 1 to ``max_span`` patches."""
+    a FIM middle of 1 to ``max_span`` patches. ``view``: applied to each window (FSQ unpacking)."""
     out = []
     for _ in range(n):
         arr = nights[keys[rng.integers(len(keys))]][rng.integers(len(GRIDS))]
@@ -116,12 +125,13 @@ def sample_items(rng, nights: dict, keys, n: int, window: int, fim: float, max_s
             ln = int(rng.integers(1, max_span + 1))
             a = int(rng.integers(1, window - ln))
             span = (a, a + ln)
-        out.append((arr[s: s + window], span))
+        w = arr[s: s + window]
+        out.append((view(w) if view is not None else w, span))
     return out
 
 
 @torch.no_grad()
-def evaluate(model, items, batch: int, device):
+def evaluate(model, items, batch: int, device, parts=None):
     """NLL per level (plain targets) and mean NLL of FIM middle codes over a fixed list of items. With one
     vocabulary per level, also the NLL per patch and per run of levels (gains, coefficients)."""
     model.eval()
@@ -144,7 +154,32 @@ def evaluate(model, items, batch: int, device):
         out["nll_patch"] = float(per.sum())
         out["nll_runs"] = [float(per[l0:l0 + n].sum()) for l0, n, _ in model.runs]
         out["log_v_runs"] = [float(n * np.log(v)) for _, n, v in model.runs]  # uniform prediction, for scale
+    if parts:
+        out["nll_parts"] = {name: float(per[l0:l1].sum()) for name, l0, l1 in parts}
     return out
+
+
+def fsq_layout(meta: dict):
+    """FSQ layout of the dump's codec (``group``, ``levels``, ``groups``, ``dims``, ``sem_dims``): from
+    ``meta["fsq"]`` or from the codec run; ``None`` for other codecs."""
+    if meta.get("fsq"):
+        return {k: int(v) for k, v in meta["fsq"].items()}
+    if not (meta.get("run") and os.path.exists(os.path.join(meta["run"], "run.json"))):
+        return None
+    from physioex.train.bin.patch_codec import load_codec
+
+    _, codec = load_codec(meta["run"], torch.device("cpu"))
+    if getattr(codec, "quantizer", None) != "fsq":
+        return None
+    f = codec.fsq
+    return {"group": int(f.group), "levels": int(f.levels), "groups": int(f.groups), "dims": int(f.dims),
+            "sem_dims": int(getattr(codec, "sem_dims", 0) or 0)}
+
+
+def fsq_parts(fsq: dict):
+    """``[(name, first level, end)]``: ``sem`` (``g_s``) and ``det``, or ``None`` without a semantic group."""
+    s = fsq["sem_dims"]
+    return [("sem", 0, s), ("det", s, fsq["dims"])] if s else None
 
 
 def level_sizes(meta: dict):
@@ -171,20 +206,29 @@ def _fit(a):
     n_codes = int(meta["n_codes"])
     levels = a.levels or int(meta["levels"])
     sizes = level_sizes(meta) if a.model in ("auto", "patch") else None
+    fsq = fsq_layout(meta) if not sizes and a.model in ("auto", "patch") else None
+    read, view, parts = levels, None, None  # packed levels read from the dump, unpacking of a window
+    if fsq:
+        assert int(meta["levels"]) == fsq["groups"] and not a.levels, "FSQ: all groups of the dump, no --levels"
+        sizes, levels = [fsq["levels"]] * fsq["dims"], fsq["dims"]
+        parts = fsq_parts(fsq)
+
+        def view(w):
+            return fsq_unpack(w, fsq["group"], fsq["levels"])
     kind = "patch" if (a.model == "patch" or (a.model == "auto" and sizes)) else "flat"
     if kind == "patch":
         assert sizes and levels == len(sizes), "the patch model needs one vocabulary per level, all levels"
     tr, va = split_train_val(meta)
     if a.max_nights:
         tr, va = tr[: a.max_nights], va[: max(1, a.max_nights // 10)]
-    nights = load_nights(a.dump, tr + va, levels)
+    nights = load_nights(a.dump, tr + va, read)
     tr = [k for k in tr if min(len(x) for x in nights[k]) >= a.window]
     va = [k for k in va if min(len(x) for x in nights[k]) >= a.window]
     print(f"[eeg_ar] {len(tr)} train / {len(va)} validation nights, {levels} levels x {n_codes} codes "
           f"({(time.time() - t0) / 60:.1f} min)", flush=True)
     vrng = np.random.default_rng(12345)
-    val = (sample_items(vrng, nights, va, a.val_windows // 2, a.window, 0.0, a.max_span)
-           + sample_items(vrng, nights, va, a.val_windows // 2, a.window, 1.0, a.max_span))
+    val = (sample_items(vrng, nights, va, a.val_windows // 2, a.window, 0.0, a.max_span, view)
+           + sample_items(vrng, nights, va, a.val_windows // 2, a.window, 1.0, a.max_span, view))
     if kind == "patch":
         model = PatchAR(sizes, d_model=a.d_model, layers=a.layers, heads=a.heads, dropout=a.dropout).to(device)
     else:
@@ -199,6 +243,8 @@ def _fit(a):
     args.update({"n_codes": n_codes, "levels": levels, "model": "patch_ar" if kind == "patch" else "eeg_ar"})
     if kind == "patch":
         args["sizes"] = sizes
+    if fsq:
+        args.update({"fsq": [fsq["group"], fsq["levels"]], "parts": parts, "dump_levels": read})
     run = {"issue": f"xmai-lab/sleep-lens#{a.issue}", "args": args, "git_sha": _git("rev-parse", "HEAD"),
            "host": socket.gethostname(), "job_id": os.environ.get("SLURM_JOB_ID"), "n_params": n_par,
            "dump": os.path.abspath(a.dump), "dump_run": meta.get("run"), "dump_git_sha": meta.get("git_sha"),
@@ -221,7 +267,7 @@ def _fit(a):
     while step < total:
         for g in opt.param_groups:
             g["lr"] = lr_at(step)
-        it = sample_items(rng, nights, tr, a.batch, a.window, a.fim, a.max_span)
+        it = sample_items(rng, nights, tr, a.batch, a.window, a.fim, a.max_span, view)
         b = {k: v.to(device, non_blocking=True) for k, v in model.make_batch(it).items()}
         with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
             loss, _ = model(b)
@@ -238,7 +284,7 @@ def _fit(a):
             run["args"]["steps_auto"] = total
             json.dump(run, open(os.path.join(a.out, "run.json"), "w"), indent=1)
         if step % a.eval_every == 0 or step == total:
-            ev = evaluate(model, val, a.batch, device)
+            ev = evaluate(model, val, a.batch, device, parts)
             rec = {"step": step, "train_loss": run_loss / max(run_n, 1), "lr": lr_at(step - 1),
                    "minutes": (time.time() - t0) / 60, **ev}
             run_loss, run_n = 0.0, 0
@@ -250,6 +296,7 @@ def _fit(a):
             log.flush()
             extra = (f" patch {ev['nll_patch']:.2f} runs " + "/".join(f"{v:.2f}" for v in ev["nll_runs"])
                      if "nll_patch" in ev else "")
+            extra += "".join(f" {k} {v:.2f}" for k, v in (ev.get("nll_parts") or {}).items())
             print(f"[eeg_ar] step {step}/{total} train {rec['train_loss']:.4f} val {ev['nll']:.4f} "
                   f"fim-mid {ev['nll_fim_middle']:.4f}{extra} ({rec['minutes']:.1f} min)"
                   f"{' *' if rec.get('best') else ''}", flush=True)
@@ -268,18 +315,18 @@ def _fit(a):
     for k in ho:
         by_unit.setdefault(k.split("/", 1)[0], []).append(k)
     for unit, keys in sorted(by_unit.items()):
-        hn = load_nights(a.dump, keys, levels)
+        hn = load_nights(a.dump, keys, read)
         keys = [k for k in keys if min(len(x) for x in hn[k]) >= a.window]
         if not keys:
             continue
-        ex = sample_items(hrng, hn, keys, a.heldout_per_night * len(keys), a.window, 0.0, a.max_span)
-        ev = evaluate(model, ex, a.batch, device)
+        ex = sample_items(hrng, hn, keys, a.heldout_per_night * len(keys), a.window, 0.0, a.max_span, view)
+        ev = evaluate(model, ex, a.batch, device, parts)
         res[unit] = {"nights": len(keys), "nll": ev["nll"], "ppl": float(np.exp(ev["nll"])),
                      "nll_per_level": ev["nll_per_level"]}
-        for k in ("nll_patch", "nll_runs"):
+        for k in ("nll_patch", "nll_runs", "nll_parts"):
             if k in ev:
                 res[unit][k] = ev[k]
-    final = {"best_val_nll": best, "val": evaluate(model, val, a.batch, device), "heldout": res,
+    final = {"best_val_nll": best, "val": evaluate(model, val, a.batch, device, parts), "heldout": res,
              "steps": step, "minutes": (time.time() - t0) / 60, "log_k": math.log(n_codes)}
     json.dump(final, open(os.path.join(a.out, "eval.json"), "w"), indent=1)
     print(f"[eeg_ar] best val NLL {best:.4f} (log K = {math.log(n_codes):.3f}); held-out "
@@ -292,6 +339,8 @@ def load_model(run_dir: str, device):
     run = json.load(open(os.path.join(run_dir, "run.json")))
     model = build_from_args(run["args"])
     model.load_state_dict(torch.load(os.path.join(run_dir, "model.pt"), map_location="cpu"))
+    if run["args"].get("fsq"):  # takes the dump's packed FSQ codes
+        model = FSQPatchAR(model, *run["args"]["fsq"])
     return run, model.to(device).eval()
 
 
@@ -311,24 +360,34 @@ def _score(a):
     om = json.load(open(mp)) if os.path.exists(mp) else {"nights": {}}
     om.update({"run": os.path.abspath(a.run), "dump": os.path.abspath(dump), "git_sha": _git("rev-parse", "HEAD"),
                "levels": model.levels, "window": run["args"]["window"], "hop": a.hop, "offsets": meta["offsets"]})
-    if isinstance(model, PatchAR):
+    parts = run["args"].get("parts")
+    if parts:
+        om["nll_ent_parts"] = [list(p) for p in parts]
+    elif isinstance(model, PatchAR):
         om["nll_ent_runs"] = [list(r) for r in model.runs]
-    W, L = run["args"]["window"], model.levels
+    W, L = run["args"]["window"], model.levels  # FSQ: the packed codes of the dump
     for i, k in enumerate(keys):
         path = os.path.join(out, f"{k}.npz")
         if k in om["nights"] and os.path.exists(path):
             continue
         unit, sid = k.split("/", 1)
         z = np.load(os.path.join(dump, unit, f"{sid}.npz"))
-        arr, per_grid = {}, {}
+        arr, per_grid, per_part = {}, {}, {p[0]: {} for p in parts or []}
         for g, o in zip(GRIDS, meta["offsets"]):
             nll, ent = score_codes(model, np.ascontiguousarray(z[g][:, :L]), W, a.hop, a.batch, device)
             per_grid[o] = (nll - ent).sum(1)
-            if isinstance(model, PatchAR):  # sums per run of levels (gains, coefficients)
+            if parts:  # sums per part of the levels (g_s, the rest)
+                for name, l0, l1 in parts:
+                    per_part[name][o] = (nll[:, l0:l1] - ent[:, l0:l1]).sum(1)
+                nll = np.stack([nll[:, l0:l1].sum(1) for _, l0, l1 in parts], 1)
+                ent = np.stack([ent[:, l0:l1].sum(1) for _, l0, l1 in parts], 1)
+            elif isinstance(model, PatchAR):  # sums per run of levels (gains, coefficients)
                 nll = np.stack([nll[:, l0:l0 + n].sum(1) for l0, n, _ in model.runs], 1)
                 ent = np.stack([ent[:, l0:l0 + n].sum(1) for l0, n, _ in model.runs], 1)
             arr[f"nll{o}"], arr[f"ent{o}"], arr[f"S{o}"] = nll.astype(np.float16), ent.astype(np.float16), per_grid[o]
         s = token_scores(per_grid, int(z["n"]), meta["patch"], 50).astype(np.float32)
+        for name, pg in per_part.items():
+            arr[f"s_{name}"] = token_scores(pg, int(z["n"]), meta["patch"], 50).astype(np.float32)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         np.savez(path, s=s, e0=z["e0"], n=z["n"], y=z["y"], **arr)
         om["nights"][k] = {**meta["nights"][k], "n_tokens": len(s)}
