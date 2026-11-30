@@ -34,6 +34,21 @@ log() { echo "[$(date +%F' '%T)] $NAME: $*"; }
 # itself and the next one resumes (--resume). Margins cover the final test of a step that ends normally.
 T_START=$(date +%s); WALL_MIN=${WALL_MIN:-$((48 * 60))}          # = --time above (override: tests only)
 left() { echo $(( WALL_MIN - ($(date +%s) - T_START) / 60 )); }
+# Planned downtime (MAINT="<start> <end>"): a job never runs into it, since a power-off loses everything after the
+# last last.pt. Less than 4 h before the start (or during it) the job resubmits itself to begin 30 min after the end
+# (RESUB unchanged); earlier, the budget is cut so every step suspends 30 min before the start.
+MAINT=${MAINT:-"2026-12-02T06:00 2026-12-04T19:00"}                 # Sofia data-centre maintenance (vsc-status)
+if [ -n "$MAINT" ]; then
+  ms=$(date -d "${MAINT% *}" +%s); me=$(date -d "${MAINT#* }" +%s); now=$(date +%s)
+  if [ $now -lt $me ] && [ $(( (ms - now) / 60 )) -lt 240 ]; then
+    j=$(cd $CODE && sbatch --parsable --job-name=$SLURM_JOB_NAME --begin=$(date -d @$(( me + 1800 )) +%Y-%m-%dT%H:%M) \
+        --export=ALL,RESUB=${RESUB:-0} $CODE/examples/pretrained/zoo/member.sbatch)
+    log "maintenance ahead: deferred as job $j"; exit 0
+  fi
+  if [ $now -lt $ms ] && [ $(( (ms - now) / 60 - 30 )) -lt $WALL_MIN ]; then
+    WALL_MIN=$(( (ms - now) / 60 - 30 )); log "maintenance at ${MAINT% *}: budget cut to $WALL_MIN min"
+  fi
+fi
 resubmit() {
   if [ "${RESUB:-0}" -ge 6 ]; then log "resubmission cap reached"; exit 1; fi
   j=$(cd $CODE && sbatch --parsable --job-name=$SLURM_JOB_NAME --export=ALL,RESUB=$(( ${RESUB:-0} + 1 )) \
