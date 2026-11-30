@@ -442,6 +442,50 @@ class PatchAR(nn.Module):
             ent[:, t] = torch.cat(e, 1)
         return buf[:, W - 1:], ent
 
+    def bank(self, codes) -> Dict[str, torch.Tensor]:
+        """A bank of real patches ``codes (B, L)`` for :meth:`rollout_bank`: the codes on the model's device and
+        the one-hot ``(sum(sizes), B)`` float32 matrix ``M`` with ``M[offsets[l] + codes[b, l], b] = 1``, so that
+        the flattened log-probabilities of the head times ``M`` are the exact log-probability of every bank
+        patch (the head and :meth:`log_probs` lay the levels out in the order of ``offsets``)."""
+        dev = self.emb.weight.device
+        b = codes.to(dev).long() if torch.is_tensor(codes) else torch.as_tensor(np.asarray(codes), dtype=torch.long,
+                                                                                device=dev)
+        B, L = b.shape
+        assert L == self.levels, (L, self.levels)
+        M = torch.zeros(sum(self.sizes), B, device=dev)
+        M[(b + self.offsets).reshape(-1), torch.arange(B, device=dev).repeat_interleave(L)] = 1.0
+        return {"codes": b, "M": M}
+
+    @torch.no_grad()
+    def rollout_bank(self, context: torch.Tensor, bank: Dict[str, torch.Tensor], n_steps: int, W: int,
+                     n_samples: int = 8, temperature: float = 1.0, generator: Optional[torch.Generator] = None):
+        """As :meth:`rollout`, but every step is a real patch of ``bank`` (from :meth:`bank`): the head gives the
+        exact log-probability of every bank patch, ``score(b) = sum_l log p_l(codes[b, l])``, and the next patch
+        is drawn with ``p(b) ∝ exp(score(b) / temperature)`` and fed back. Returns the codes
+        ``(n_samples, n_steps, L)``, the entropy of the head as :meth:`rollout` ``(n_samples, n_steps, L)``, the
+        entropy (nats) of the draw over the bank ``(n_samples, n_steps)`` and the drawn bank indices
+        ``(n_samples, n_steps)``."""
+        C, L = context.shape
+        assert C >= W - 1, (C, W)
+        dev = self.emb.weight.device
+        codes, M = bank["codes"], bank["M"]
+        ex = {k: v[:, :W].to(dev).repeat(n_samples, 1) for k, v in collate([patch_example(W)]).items()}
+        buf = torch.zeros(n_samples, W - 1 + n_steps, L, dtype=torch.long, device=dev)
+        buf[:, :W - 1] = context[C - W + 1:].to(dev).long()
+        ent = torch.zeros(n_samples, n_steps, L, device=dev)
+        hb = torch.zeros(n_samples, n_steps, device=dev)
+        idx = torch.zeros(n_samples, n_steps, dtype=torch.long, device=dev)
+        for t in range(n_steps):
+            h = self.hidden(buf[:, t:t + W - 1], ex["kind"], ex["src"], ex["pos"])[:, W - 1]  # targets patch W - 1
+            lps = self.log_probs(h)
+            ent[:, t] = torch.cat([-(lp.exp() * lp).sum(-1) for lp in lps], 1)
+            score = torch.cat([lp.reshape(n_samples, -1) for lp in lps], 1) @ M  # (n_samples, B)
+            lq = torch.log_softmax(score / temperature, -1)
+            hb[:, t] = -(lq.exp() * lq).sum(-1)
+            k = torch.multinomial(lq.exp(), 1, generator=generator)[:, 0]
+            idx[:, t], buf[:, W - 1 + t] = k, codes[k]
+        return buf[:, W - 1:], ent, hb, idx
+
 
 def build_from_args(a: dict):
     if a.get("model") == "patch_ar":
@@ -506,6 +550,21 @@ class FSQPatchAR(nn.Module):
         c = context.cpu().numpy() if torch.is_tensor(context) else np.asarray(context)
         f, ent = self.model.rollout(torch.from_numpy(self.unpack(c)), n_steps, W, n_samples, temperature, generator)
         return torch.from_numpy(fsq_pack(f.cpu().numpy(), self.group, self.fsq_levels)), ent
+
+    def bank(self, codes) -> Dict[str, torch.Tensor]:
+        """:meth:`PatchAR.bank` of packed codes ``(B, levels)``."""
+        c = codes.cpu().numpy() if torch.is_tensor(codes) else np.asarray(codes)
+        return self.model.bank(self.unpack(c))
+
+    def rollout_bank(self, context, bank: Dict[str, torch.Tensor], n_steps: int, W: int, n_samples: int = 8,
+                     temperature: float = 1.0, generator: Optional[torch.Generator] = None):
+        """As :meth:`PatchAR.rollout_bank`, on packed codes ``(C, levels)`` and a bank from :meth:`bank` -> packed
+        ``(n_samples, n_steps, levels)``, the entropy of every dimension, the entropy of the draw and the bank
+        indices."""
+        c = context.cpu().numpy() if torch.is_tensor(context) else np.asarray(context)
+        f, ent, hb, idx = self.model.rollout_bank(torch.from_numpy(self.unpack(c)), bank, n_steps, W, n_samples,
+                                                  temperature, generator)
+        return torch.from_numpy(fsq_pack(f.cpu().numpy(), self.group, self.fsq_levels)), ent, hb, idx
 
 
 def _device(model) -> torch.device:

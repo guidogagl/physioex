@@ -18,6 +18,14 @@ window, minus the rise of the N2 controls at the same distance, is at least half
 controls do at the same distance. The horizon is the largest such ``g``. If the N2 controls drift by half of the
 true rise or more within that distance, the start is not assessable (degraded samples), not a "no".
 
+``--sampler bank`` (sleep-lens#34): every step is a real patch. A bank of ``--bank-patches`` patches is drawn once
+from the other nights of ``--bank-units`` (same picks in the dumps of A and C); at each step the head gives the
+exact log-probability of every bank patch and the next one is drawn with ``p ∝ exp(score / T)``
+(:meth:`physioex.models.eeg_ar.PatchAR.rollout_bank`). The decision temperature is then the lowest of ``--temps``
+whose median number of effective candidates ``exp(H)`` over the steps of the N2 controls of A is at least 2 (the
+highest when none is). Reported besides: the effective candidates, the repetition of picks and the share of picks
+from N3 epochs of their source night (a readout only: the sampler never sees stages).
+
     python -m physioex.train.bin.ar_rollout --codec A --codes A/dump --ar AR_A --twin-codec C --twin-codes C/dump \\
         --twin-ar AR_C --scan SCAN --units mass_ss03 --out OUT.npz
 
@@ -166,6 +174,95 @@ def true_entropy(m, codes, lo: int, hi: int, W: int, dev, batch: int = 32) -> np
     return np.concatenate(out)
 
 
+def load_bank(codes_dir: str, twin_dir: str, units, exclude: str, n: int, seed: int, L: int):
+    """``n`` real patches drawn uniformly (seed ``seed``) from the shift ``c0`` of every night of ``units`` in the
+    dumps of A (``codes_dir``) and C (``twin_dir``) except ``exclude`` (``unit/sid``), among patches of epochs
+    scored W, N1, N2, N3 or R; the same (night, patch) picks in both dumps. Returns the codes of A and C
+    ``(n, L)``, the stage of the epoch of every pick, its night index and the night keys."""
+    keys, ca, cc, st = [], [], [], []
+    for u in units:
+        for f in sorted(os.listdir(os.path.join(codes_dir, u))):
+            key = f"{u}/{f[:-4]}"
+            if not f.endswith(".npz") or key == exclude or not os.path.exists(os.path.join(twin_dir, u, f)):
+                continue
+            za, zc = np.load(os.path.join(codes_dir, u, f)), np.load(os.path.join(twin_dir, u, f))
+            a_, c_ = za["c0"][:, :L], zc["c0"][:, :L]
+            if len(a_) != len(c_) or int(za["e0"]) != int(zc["e0"]):
+                continue
+            s = np.full(len(a_), -1, np.int8)
+            y = np.repeat(np.asarray(za["y"], np.int8), EPP)[:len(a_)]
+            s[:len(y)] = y
+            keys.append(key)
+            ca.append(a_)
+            cc.append(c_)
+            st.append(s)
+    assert keys, "ar_rollout: empty bank"
+    stage = np.concatenate(st)
+    night = np.concatenate([np.full(len(s), i, np.int16) for i, s in enumerate(st)])
+    ok = np.flatnonzero((stage >= 0) & (stage <= 4))
+    pick = np.sort(np.random.default_rng(seed).choice(ok, size=min(n, len(ok)), replace=False))
+    return np.concatenate(ca)[pick], np.concatenate(cc)[pick], stage[pick], night[pick], keys
+
+
+def bank_summary(starts, bent, bidx, bank_stage, step, W):
+    """Draws over the bank of one AR and temperature: effective candidates ``exp(H)`` over the steps of the N2
+    controls and of the starts of the transition; repetition (share of picks already drawn in the previous
+    ``W - 1`` steps of the same rollout); share of picks from N3 epochs of their source night, per start of the
+    transition before the change and over the readout window, against the N2 controls at the same steps."""
+    ctl = [i for i, s in enumerate(starts) if s[0] == "N2"]
+    trn = [i for i, s in enumerate(starts) if s[0] == "T"]
+
+    def eff(ii):
+        if not ii:
+            return None
+        v = np.exp(np.concatenate([bent[i, :, :starts[i][3]].ravel() for i in ii]))
+        return {q: round(float(np.quantile(v, p)), 3) for q, p in (("q10", 0.1), ("median", 0.5), ("q90", 0.9))}
+
+    def rep(ii):
+        hit = tot = 0
+        for i in ii:
+            n = starts[i][3]
+            t = np.arange(n)
+            d = t[:, None] - t[None, :]
+            seq = bidx[i, :, :n]
+            hit += int((((seq[:, :, None] == seq[:, None, :]) & (d > 0) & (d <= W - 1)).any(-1)).sum())
+            tot += seq.size
+        return round(hit / tot, 4) if tot else None
+
+    n3 = {i: bank_stage[np.maximum(bidx[i], 0)] == 3 for i in ctl + trn}  # (samples, steps)
+    rows = []
+    for i in trn:
+        _, off, c, n = starts[i]
+        r0 = max(step, c + 1)
+        a0 = r0 - c - 1  # step that draws patch r0
+        row = {"off": off, "gap": step - c,
+               "n3_pre": round(float(n3[i][:, :a0].mean()), 3) if a0 > 0 else None,
+               "n3_post": round(float(n3[i][:, a0:a0 + WIN].mean()), 3)}
+        cv = [n3[k][:, a0:a0 + WIN].mean() for k in ctl if starts[k][3] >= a0 + WIN]
+        row["n3_ctrl_post"] = round(float(np.mean(cv)), 3) if cv else None
+        rows.append(row)
+    bins = {}
+    for a0, b0 in ((0, WIN // 2), (WIN // 2, WIN), (WIN, 2 * WIN), (2 * WIN, 3 * WIN)):
+        v = [n3[k][:, a0:b0].mean() for k in ctl if starts[k][3] >= b0]
+        bins[f"N2ctrl_{a0 + 1}_{b0}"] = round(float(np.mean(v)), 3) if v else None
+    return {"eff_N2": eff(ctl), "eff_T": eff(trn), "repeat_N2": rep(ctl), "repeat_T": rep(trn),
+            "n3_share": rows, "n3_share_ctrl": bins}
+
+
+def decision_temperature(summ, temps, sampler: str, model: str = "A"):
+    """The temperature of the decision rule: the first one for the free sampler; for the bank sampler the lowest
+    with a median of at least 2 effective candidates over the steps of the N2 controls (the highest if none)."""
+    if sampler != "bank":
+        return {"temp": temps[0], "key": f"{model}_t0", "near_deterministic": None, "rule": "first temperature"}
+    eff = {i: summ[f"{model}_t{i}"]["bank"]["eff_N2"]["median"] for i in range(len(temps))}
+    order = sorted(range(len(temps)), key=lambda i: temps[i])
+    ok = [i for i in order if eff[i] >= 2]
+    di = ok[0] if ok else order[-1]
+    return {"temp": temps[di], "key": f"{model}_t{di}", "near_deterministic": not ok,
+            "eff_N2_median": {str(temps[i]): eff[i] for i in order},
+            "rule": "lowest temperature with median exp(H) >= 2 over the steps of the N2 controls; else the highest"}
+
+
 def main(argv=None):
     import torch
 
@@ -190,8 +287,15 @@ def main(argv=None):
     ap.add_argument("--samples", type=int, default=32, help="rollouts per start")
     ap.add_argument("--temps", default="1.0,0.7", help="sampling temperatures; the first one is the primary")
     ap.add_argument("--controls", type=int, default=4, help="starts in stable N2 (half as many in stable N3)")
-    ap.add_argument("--keep-waves", type=int, default=2, help="rollouts of A at the first temperature kept as waves")
+    ap.add_argument("--keep-waves", type=int, default=2,
+                    help="rollouts of A kept as waves, per start of the transition and temperature")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--sampler", choices=("free", "bank"), default="free",
+                    help="free: every code sampled from its softmax (#33); bank: real patches drawn by the AR (#34)")
+    ap.add_argument("--bank-units", default="mass_ss03", help="units whose other nights make the bank")
+    ap.add_argument("--bank-patches", type=int, default=300000, help="patches in the bank")
+    ap.add_argument("--bank-seed", type=int, default=0)
+    ap.add_argument("--issue", default="xmai-lab/sleep-lens#33")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     t0 = time.time()
@@ -226,6 +330,15 @@ def main(argv=None):
     zc, za = np.load(os.path.join(a.twin_codes, unit, f"{sid}.npz")), np.load(os.path.join(a.codes, unit, f"{sid}.npz"))
     assert int(zc["e0"]) == int(za["e0"]) and len(zc["c0"]) == nd["P"], "ar_rollout: A and C dumps disagree"
     codes = {"A": nd["codes"], "C": np.ascontiguousarray(zc["c0"][:, :L]).astype(np.int64)}
+    bank = b_stage = None
+    if a.sampler == "bank":
+        ba, bc, b_stage, b_night, b_keys = load_bank(a.codes, a.twin_codes, a.bank_units.split(","), nd["key"],
+                                                     a.bank_patches, a.bank_seed, L)
+        bank = {"A": runs["A"]["model"].bank(ba), "C": runs["C"]["model"].bank(bc)}
+        b_share = {s: round(float((b_stage == v).mean()), 4) for s, v in (("W", 0), ("N1", 1), ("N2", 2), ("N3", 3),
+                                                                          ("R", 4))}
+        print(f"[rollout] bank: {len(b_stage)} patches from {len(b_keys)} nights; stages {b_share} "
+              f"({(time.time() - t0) / 60:.1f} min)", flush=True)
     P, pb, sc = nd["P"], j * EPP, nd["scale"]
     stage_p = np.full(P, -1, np.int64)
     sp = nd["stage"].reshape(-1, TPP)[:, 0]
@@ -257,6 +370,8 @@ def main(argv=None):
             "starts_kind": np.array([s[0] for s in starts]), "starts_c": np.array([s[2] for s in starts]),
             "starts_n": np.array([s[3] for s in starts]), "x_raw": _raw_window(nd, lo_all, E, sc),
             "stage": stage_p[lo_all:E]}
+    if bank is not None:
+        save["bank_stage"], save["bank_night"] = b_stage, b_night
     gen = torch.Generator(device=dev)
     rng = np.random.default_rng(a.seed)
     summ = {}
@@ -281,11 +396,17 @@ def main(argv=None):
             dl = np.full((nS, a.samples, WIN + n_max), np.nan, np.float32)
             bb = np.full_like(dl, np.nan)
             ent = np.full((nS, a.samples, n_max, 2), np.nan, np.float32)
+            bent = np.full((nS, a.samples, n_max), np.nan, np.float32)
+            bidx = np.full((nS, a.samples, n_max), -1, np.int32)
             pst, pep = [], []
             waves = []
             for si_, (kind, off, c, n) in enumerate(starts):
                 ctx = torch.from_numpy(codes[name][c - W + 2:c + 1])
-                g, e = m.rollout(ctx, n + mrg, W, a.samples, temp, gen)  # mrg more patches: no edge in the decode
+                if bank is None:  # mrg more patches: no edge in the decode
+                    g, e = m.rollout(ctx, n + mrg, W, a.samples, temp, gen)
+                else:
+                    g, e, hb, bi = m.rollout_bank(ctx, bank[name], n + mrg, W, a.samples, temp, gen)
+                    bent[si_, :, :n], bidx[si_, :, :n] = hb[:, :n].cpu().numpy(), bi[:, :n].cpu().numpy()
                 g, e = g.numpy(), e.float().cpu().numpy()
                 lo = c - WIN + 1
                 seq = np.concatenate([np.repeat(codes[name][lo - mrg:c + 1][None], a.samples, 0), g], 1)
@@ -296,7 +417,7 @@ def main(argv=None):
                 p, ep = stage_probs(codec, seq[:, mrg:mrg + WIN + n], lo, dev)
                 pst.append(p)
                 pep.append(ep)
-                if name == "A" and ti == 0 and kind == "T":
+                if name == "A" and kind == "T":
                     waves.append(wave[:a.keep_waves, WIN * SPP:].astype(np.float16))
             key = f"{name}_t{ti}"
             save[f"{key}_delta"], save[f"{key}_bb"], save[f"{key}_ent"] = dl, bb, ent
@@ -315,16 +436,25 @@ def main(argv=None):
             summ[key] = summarize(starts, dl, ctrue, pst, pep, ent, step, E, rng, save.get(f"{name}_true_pst"),
                                   save.get("true_epochs"), save[f"{name}_true_ent"], lo_all, stage_p)
             s0 = summ[key]
+            if bank is not None:
+                save[f"{key}_bank_ent"], save[f"{key}_bank_idx"] = bent, bidx
+                s0["bank"] = bank_summary(starts, bent, bidx, b_stage, step, W)
             print(f"[rollout] {key} (T={temp}): horizon {s0['horizon']} patches; "
                   f"{[(x['off'], x['f'], x['timing']['on_time']) for x in s0['starts'] if x['kind'] == 'T']} "
-                  f"({(time.time() - t0) / 60:.1f} min)", flush=True)
+                  + (f"drift N2 {s0['ctrl_drift']}; eff {s0['bank']['eff_N2']}, repeat {s0['bank']['repeat_N2']} "
+                     if bank is not None else "") + f"({(time.time() - t0) / 60:.1f} min)", flush=True)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     np.savez_compressed(a.out, **save)
-    info = {"issue": "xmai-lab/sleep-lens#33", "night": nd["key"], "stages": [first, second], "boundary_epoch": int(j),
+    info = {"issue": a.issue, "sampler": a.sampler, "night": nd["key"], "stages": [first, second],
+            "boundary_epoch": int(j),
             "boundary_patch": int(pb), "step_patch": int(step), "step_rel_s": (step - pb) * 2, "step_r2": round(r2, 4),
             "window": W, "after": a.after, "samples": a.samples, "temps": temps, "scale": sc,
-            "controls": {"N2": c_n2, "N3": c_n3}, "summary": summ, "host": socket.gethostname(),
+            "controls": {"N2": c_n2, "N3": c_n3}, "summary": summ,
+            "decision": decision_temperature(summ, temps, a.sampler), "host": socket.gethostname(),
             "minutes": round((time.time() - t0) / 60, 2), "args": vars(a)}
+    if bank is not None:
+        info["bank"] = {"units": a.bank_units, "patches": int(len(b_stage)), "nights": b_keys, "seed": a.bank_seed,
+                        "stage_share": b_share}
     json.dump(info, open(os.path.splitext(a.out)[0] + ".json", "w"), indent=1)
     print(f"[rollout] -> {a.out} ({info['minutes']} min)", flush=True)
 
