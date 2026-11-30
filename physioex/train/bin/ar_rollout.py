@@ -174,11 +174,13 @@ def true_entropy(m, codes, lo: int, hi: int, W: int, dev, batch: int = 32) -> np
     return np.concatenate(out)
 
 
-def load_bank(codes_dir: str, twin_dir: str, units, exclude: str, n: int, seed: int, L: int):
+def load_bank(codes_dir: str, twin_dir: str, units, exclude: str, n: int, seed: int, L: int, dedup: bool = False):
     """``n`` real patches drawn uniformly (seed ``seed``) from the shift ``c0`` of every night of ``units`` in the
     dumps of A (``codes_dir``) and C (``twin_dir``) except ``exclude`` (``unit/sid``), among patches of epochs
     scored W, N1, N2, N3 or R; the same (night, patch) picks in both dumps. Returns the codes of A and C
-    ``(n, L)``, the stage of the epoch of every pick, its night index and the night keys."""
+    ``(n, L)``, the stage of the epoch of every pick, its night index and the night keys. ``dedup`` (sleep-lens#35)
+    then drops every pick whose code row of A occurs more than once among the picks: real EEG does not repeat an
+    exact code, identical rows come from constant (flat) stretches."""
     keys, ca, cc, st = [], [], [], []
     for u in units:
         for f in sorted(os.listdir(os.path.join(codes_dir, u))):
@@ -201,7 +203,12 @@ def load_bank(codes_dir: str, twin_dir: str, units, exclude: str, n: int, seed: 
     night = np.concatenate([np.full(len(s), i, np.int16) for i, s in enumerate(st)])
     ok = np.flatnonzero((stage >= 0) & (stage <= 4))
     pick = np.sort(np.random.default_rng(seed).choice(ok, size=min(n, len(ok)), replace=False))
-    return np.concatenate(ca)[pick], np.concatenate(cc)[pick], stage[pick], night[pick], keys
+    A, C = np.concatenate(ca)[pick], np.concatenate(cc)[pick]
+    if dedup:
+        _, inv, cnt = np.unique(A, axis=0, return_inverse=True, return_counts=True)
+        one = cnt[inv.ravel()] == 1
+        A, C, pick = A[one], C[one], pick[one]
+    return A, C, stage[pick], night[pick], keys
 
 
 def bank_summary(starts, bent, bidx, bank_stage, step, W):
@@ -295,6 +302,7 @@ def main(argv=None):
     ap.add_argument("--bank-units", default="mass_ss03", help="units whose other nights make the bank")
     ap.add_argument("--bank-patches", type=int, default=300000, help="patches in the bank")
     ap.add_argument("--bank-seed", type=int, default=0)
+    ap.add_argument("--bank-dedup", action="store_true", help="drop bank patches whose code row of A repeats (#35)")
     ap.add_argument("--issue", default="xmai-lab/sleep-lens#33")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
@@ -333,7 +341,7 @@ def main(argv=None):
     bank = b_stage = None
     if a.sampler == "bank":
         ba, bc, b_stage, b_night, b_keys = load_bank(a.codes, a.twin_codes, a.bank_units.split(","), nd["key"],
-                                                     a.bank_patches, a.bank_seed, L)
+                                                     a.bank_patches, a.bank_seed, L, a.bank_dedup)
         bank = {"A": runs["A"]["model"].bank(ba), "C": runs["C"]["model"].bank(bc)}
         b_share = {s: round(float((b_stage == v).mean()), 4) for s, v in (("W", 0), ("N1", 1), ("N2", 2), ("N3", 3),
                                                                           ("R", 4))}
@@ -454,6 +462,7 @@ def main(argv=None):
             "minutes": round((time.time() - t0) / 60, 2), "args": vars(a)}
     if bank is not None:
         info["bank"] = {"units": a.bank_units, "patches": int(len(b_stage)), "nights": b_keys, "seed": a.bank_seed,
+                        "dedup": a.bank_dedup,
                         "stage_share": b_share}
     json.dump(info, open(os.path.splitext(a.out)[0] + ".json", "w"), indent=1)
     print(f"[rollout] -> {a.out} ({info['minutes']} min)", flush=True)

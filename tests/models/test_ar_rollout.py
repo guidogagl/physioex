@@ -148,3 +148,13 @@ def test_bank_summary_and_decision_temperature():
     summ["A_t1"]["bank"]["eff_N2"]["median"] = summ["A_t2"]["bank"]["eff_N2"]["median"] = 1.5
     d = decision_temperature(summ, [1.0, 2.0, 4.0], "bank")
     assert d["temp"] == 4.0 and d["near_deterministic"]
+
+
+def test_load_bank_dedup_drops_repeated_rows(tmp_path):
+    for d in ("A", "C"):
+        (tmp_path / d / "u").mkdir(parents=True)
+        c0 = np.stack([np.arange(2 * EPP), np.zeros(2 * EPP, int)], 1).astype(np.int16)
+        c0[:5] = 7  # five identical (flat) patches
+        np.savez(tmp_path / d / "u" / "n1.npz", c0=c0, y=np.array([2, 2], np.int8), e0=np.int64(0))
+    ba, bc, st, ni, _ = load_bank(str(tmp_path / "A"), str(tmp_path / "C"), ["u"], "u/x", 999, 0, 2, dedup=True)
+    assert len(ba) == 2 * EPP - 5 and len(st) == len(ni) == len(bc) and not (ba == 7).all(1).any()
