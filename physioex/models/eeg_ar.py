@@ -415,6 +415,33 @@ class PatchAR(nn.Module):
             cw[:, a + t] = torch.cat(new, 1)
         return cw[:, a:b]
 
+    @torch.no_grad()
+    def rollout(self, context: torch.Tensor, n_steps: int, W: int, n_samples: int = 8, temperature: float = 1.0,
+                generator: Optional[torch.Generator] = None) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Sample ``n_steps`` patches after ``context (C, L)`` (``C >= W - 1``) in the plain layout, feeding every
+        sampled patch back as context: patch t comes from the place that targets the last patch of a window of
+        ``W`` (as ``score_windows``), with the ``W - 1`` patches before it, true ones first and then the sampled
+        ones; every code of a patch from its own softmax. Returns the codes ``(n_samples, n_steps, L)`` and the
+        entropy (nats, temperature 1) of each code's distribution ``(n_samples, n_steps, L)``. One forward per
+        sampled patch (no cache)."""
+        C, L = context.shape
+        assert C >= W - 1, (C, W)
+        dev = self.emb.weight.device
+        ex = {k: v[:, :W].to(dev).repeat(n_samples, 1) for k, v in collate([patch_example(W)]).items()}
+        buf = torch.zeros(n_samples, W - 1 + n_steps, L, dtype=torch.long, device=dev)
+        buf[:, :W - 1] = context[C - W + 1:].to(dev).long()
+        ent = torch.zeros(n_samples, n_steps, L, device=dev)
+        for t in range(n_steps):
+            h = self.hidden(buf[:, t:t + W - 1], ex["kind"], ex["src"], ex["pos"])[:, W - 1]  # targets patch W - 1
+            new, e = [], []
+            for lp in self.log_probs(h):  # (n_samples, levels of the run, vocabulary)
+                e.append(-(lp.exp() * lp).sum(-1))
+                p = torch.softmax(lp / temperature, -1)
+                new.append(torch.multinomial(p.reshape(-1, p.shape[-1]), 1, generator=generator).view(p.shape[:-1]))
+            buf[:, W - 1 + t] = torch.cat(new, 1)
+            ent[:, t] = torch.cat(e, 1)
+        return buf[:, W - 1:], ent
+
 
 def build_from_args(a: dict):
     if a.get("model") == "patch_ar":
@@ -471,6 +498,14 @@ class FSQPatchAR(nn.Module):
         c = codes.cpu().numpy() if torch.is_tensor(codes) else np.asarray(codes)
         f = self.model.infill(torch.from_numpy(self.unpack(c)), a, b, n_samples, temperature, generator)
         return torch.from_numpy(fsq_pack(f.cpu().numpy(), self.group, self.fsq_levels))
+
+    def rollout(self, context, n_steps: int, W: int, n_samples: int = 8, temperature: float = 1.0,
+                generator: Optional[torch.Generator] = None) -> Tuple[torch.Tensor, torch.Tensor]:
+        """As :meth:`PatchAR.rollout`, on packed codes ``(C, levels)`` -> packed ``(n_samples, n_steps, levels)``
+        and the entropy of every dimension ``(n_samples, n_steps, dims)``."""
+        c = context.cpu().numpy() if torch.is_tensor(context) else np.asarray(context)
+        f, ent = self.model.rollout(torch.from_numpy(self.unpack(c)), n_steps, W, n_samples, temperature, generator)
+        return torch.from_numpy(fsq_pack(f.cpu().numpy(), self.group, self.fsq_levels)), ent
 
 
 def _device(model) -> torch.device:
