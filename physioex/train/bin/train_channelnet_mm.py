@@ -329,6 +329,7 @@ def main():
         if args.init:        # S3: the starting checkpoint competes for best.pt, so fine-tuning can never end worse
             best = score_of(v0)
             torch.save(model.state_dict(), out / "best.pt")
+    n_skip = 0
     for ep in range(ep0, n_passes):
         if random_sampler and ep > 0:
             train_ds.set_epoch(ep)
@@ -346,6 +347,13 @@ def main():
                                               for n, p in model.branches.named_parameters())
             opt.zero_grad(set_to_none=True)
             loss.backward()
+            gn = torch.nn.utils.clip_grad_norm_(model.parameters(), float("inf"))  # exact no-op: measures only
+            if not torch.isfinite(gn):                     # skip the update: one NaN step poisons Adam for good (#42)
+                n_skip += 1
+                if n_skip <= 10 or n_skip % 1000 == 0:
+                    log(f"non-finite gradient at step {step}: update skipped ({n_skip} so far)")
+                opt.zero_grad(set_to_none=True)
+                continue
             opt.step()
             sched.step()
             step += 1
@@ -419,6 +427,7 @@ def main():
         final["test_alone"] = {m: voting(model, test, device, L, disabled=model.sites, head=m)["kappa"] for m in mods}
         final["test_forgetting"] = {m: final["test_alone"][m] - kappa[m] for m in mods}
         log(f"alone {final['test_alone']} forgetting {final['test_forgetting']}")
+    final["skipped_nonfinite"] = n_skip
     run["final"] = final
     run["finished"] = time.strftime("%Y-%m-%dT%H:%M:%S")
     (out / "run.json").write_text(json.dumps(run, indent=2))

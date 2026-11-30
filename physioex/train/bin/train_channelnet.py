@@ -315,6 +315,7 @@ def main():
     else:
         sat0 = sat(probe)
         log(f"saturation at init {sat0}")
+    n_skip = 0
     for ep in range(ep0, max_passes):
         if random_sampler and ep > 0:
             train_ds.set_epoch(ep)
@@ -325,8 +326,14 @@ def main():
             loss = crit(logits.reshape(-1, 5), y.to(device).reshape(-1))
             opt.zero_grad(set_to_none=True)
             loss.backward()
-            if args.protocol == "proof":
-                torch.nn.utils.clip_grad_norm_(model.parameters(), 5.0)
+            # max_norm inf = exact no-op (grads * 1.0); it only measures the norm for the non-finite guard
+            gn = torch.nn.utils.clip_grad_norm_(model.parameters(), 5.0 if args.protocol == "proof" else float("inf"))
+            if not torch.isfinite(gn):                     # skip the update: one NaN step poisons Adam for good (#42)
+                n_skip += 1
+                if n_skip <= 10 or n_skip % 1000 == 0:
+                    log(f"non-finite gradient at step {step}: update skipped ({n_skip} so far)")
+                opt.zero_grad(set_to_none=True)
+                continue
             opt.step()
             sched.step()
             step += 1
@@ -399,6 +406,7 @@ def main():
         final["test_voting"] = voting_evaluate(model, data.nights["test"], device, L)
         final["test"] = final["test_voting"]
         final["sat_best"] = sat(probe)
+    final["skipped_nonfinite"] = n_skip
     run["final"] = final
     run["finished"] = time.strftime("%Y-%m-%dT%H:%M:%S")
     (out / "run.json").write_text(json.dumps(run, indent=2))

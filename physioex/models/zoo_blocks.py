@@ -216,7 +216,10 @@ def mlstm_parallel(q, k, v, i_pre, f_pre, eps: float = 1e-6):
     m = logD.amax(-1, keepdim=True)
     D = torch.exp(logD - m)
     C = (q @ (k / math.sqrt(Dh)).transpose(-2, -1)) * D
-    norm = torch.maximum(C.sum(-1, keepdim=True).abs(), torch.exp(-m))
+    # exp(-m) overflows to inf once every log-gate of a row is below ~-88 (input gate drifted negative): the forward
+    # survives (C / inf = 0) but the backward gives -inf * 0 = NaN (xmai-lab/sleep-mechinterp#42, SHHS). The clamp
+    # changes nothing while |sum C| << e^80, i.e. always outside that regime.
+    norm = torch.maximum(C.sum(-1, keepdim=True).abs(), torch.exp(torch.clamp(-m, max=80.0)))
     return (C / (norm + eps)) @ v
 
 

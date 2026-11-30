@@ -157,3 +157,20 @@ def test_band_limited_raw_input():
     x = (torch.sin(2 * torch.pi * 10 * t) + 3 + torch.sin(2 * torch.pi * 40 * t) + torch.sin(2 * torch.pi * 0.1 * t))
     xb = torch.fft.irfft(torch.fft.rfft(x.view(1, 1, -1), dim=-1) * m.band_mask, n=3000, dim=-1).flatten()
     torch.testing.assert_close(xb, torch.sin(2 * torch.pi * 10 * t), atol=1e-3, rtol=0)   # DC, 0.1 Hz, 40 Hz removed (fp32 FFT)
+
+
+def test_mlstm_parallel_finite_gradient_with_very_negative_input_gate():
+    """i_pre << -88 made exp(-m) overflow: forward finite, backward NaN (xmai-lab/sleep-mechinterp#42)."""
+    from physioex.models.zoo_blocks import mlstm_parallel, mlstm_recurrent
+    torch.manual_seed(0)
+    q, k, v = (torch.randn(2, 4, 29, 16, requires_grad=True) for _ in range(3))
+    f_pre = torch.randn(2, 4, 29, 1)
+    i_pre = torch.full((2, 4, 29, 1), -200.0, requires_grad=True)
+    h = mlstm_parallel(q, k, v, i_pre, f_pre)
+    h.sum().backward()
+    assert torch.isfinite(h).all()
+    assert all(torch.isfinite(t.grad).all() for t in (q, k, v, i_pre))
+    # normal regime unchanged: parallel == recurrent
+    i_n = torch.randn(2, 4, 29, 1)
+    torch.testing.assert_close(mlstm_parallel(q, k, v, i_n, f_pre), mlstm_recurrent(q, k, v, i_n, f_pre),
+                               atol=1e-4, rtol=1e-4)
