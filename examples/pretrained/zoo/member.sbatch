@@ -37,7 +37,7 @@ left() { echo $(( WALL_MIN - ($(date +%s) - T_START) / 60 )); }
 # Planned downtime (MAINT="<start> <end>"): a job never runs into it, since a power-off loses everything after the
 # last last.pt. Less than 4 h before the start (or during it) the job resubmits itself to begin 30 min after the end
 # (RESUB unchanged); earlier, the budget is cut so every step suspends 30 min before the start.
-MAINT=${MAINT:-"2026-12-02T06:00 2026-12-04T19:00"}                 # Sofia data-centre maintenance (vsc-status)
+MAINT=${MAINT:-"2026-12-02T06:00 2026-12-03T09:00"}                 # Sofia data-centre maintenance (vsc-status, end moved 01.12)
 if [ -n "$MAINT" ]; then
   ms=$(date -d "${MAINT% *}" +%s); me=$(date -d "${MAINT#* }" +%s); now=$(date +%s)
   if [ $now -lt $me ] && [ $(( (ms - now) / 60 )) -lt 240 ]; then
