@@ -49,6 +49,13 @@ if [ -n "$MAINT" ]; then
     WALL_MIN=$(( (ms - now) / 60 - 30 )); log "maintenance at ${MAINT% *}: budget cut to $WALL_MIN min"
   fi
 fi
+# A node whose GPU is broken (seen on acc005 after the 12.2026 maintenance) makes torch fall back to the CPU, 10x
+# slower without any error: such a job resubmits itself excluding this node (RESUB unchanged).
+if ! python -c "import sys, torch; sys.exit(0 if torch.cuda.is_available() else 1)" 2>/dev/null; then
+  j=$(cd $CODE && sbatch --parsable --job-name=$SLURM_JOB_NAME --exclude=${SBATCH_EXCLUDE:+$SBATCH_EXCLUDE,}$SLURMD_NODENAME \
+      --export=ALL,RESUB=${RESUB:-0} $CODE/examples/pretrained/zoo/member.sbatch)
+  log "no usable GPU on $SLURMD_NODENAME: resubmitted as job $j excluding it"; exit 0
+fi
 resubmit() {
   if [ "${RESUB:-0}" -ge 6 ]; then log "resubmission cap reached"; exit 1; fi
   j=$(cd $CODE && sbatch --parsable --job-name=$SLURM_JOB_NAME --export=ALL,RESUB=$(( ${RESUB:-0} + 1 )) \
