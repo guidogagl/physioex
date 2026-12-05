@@ -161,7 +161,7 @@ def test_challenge_registry():
 from physioex.data.datasets.hsp_pediatric import HSPPediatricDataset  # noqa: E402
 
 FS = 256
-STAGES = ["UNSCORED", "UNSCORED", "WAKE", "N1", "N2", "N3", "N4", "REM", "N2", "N2", "N2"]
+STAGES = ["UNSCORED", "UNSCORED", "WAKE", "N1", "N2", "N3", "N4", "REM", "MOVEMENT", "UNSCORABLE", "N2"]
 
 
 def _make_night(root: Path, pid: str, ses: int, dur_sec: int = 300, s0: int = 1000):
@@ -250,7 +250,7 @@ def test_i0003_labels_events_signal(i0003_root, tmp_path):
     spec = next(s for s in ds._subjects if s.subject_id == "sub-I0003000000002_ses-1")
     labels = ds._read_subject_labels(spec)
     # 11 scored epochs, signal has 10: the last one is dropped
-    assert labels.tolist() == [-1, -1, 0, 1, 2, 3, 3, 4, 2, 2]
+    assert labels.tolist() == [-1, -1, 0, 1, 2, 3, 3, 4, -1, -1]
     ev = ds._read_subject_events(spec)
     assert [(e.type, e.concept, e.onset_sec, e.duration_sec) for e in ev] == [
         ("arousal", "Arousal", 65.0, 3.0),

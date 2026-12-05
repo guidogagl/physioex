@@ -70,6 +70,8 @@ STAGE_MAP: Dict[str, int] = {
     "REM": 4,
     "R": 4,
     "UNSCORED": -1,
+    "UNSCORABLE": -1,
+    "MOVEMENT": -1,  # R&K movement time: not a sleep stage
 }
 
 HSP_ZARR_CHANNEL_PREFERENCES: Dict[str, List] = {
@@ -364,13 +366,14 @@ class HSPPediatricDataset(BasePhysioDataset):
         night = self._night(spec)
         names = sorted(night.channels)
         meta = spec.external_meta
-        dur = night.recording_duration_sec() or night.signal_duration_sec()
+        # Same duration the labels are truncated to, so header and label epochs agree.
+        dur = night.signal_duration_sec() or (night.recording_duration_sec() or 0.0)
         return EDFHeader(
             available_channels=names,
             channel_fs={n: night.channels[n]["fs"] for n in names},
             channel_units={n: night.channels[n]["unit"] for n in names},
             patient_meta={
-                "age": None if meta.get("age") is None else str(meta["age"]),
+                "age": meta.get("age"),
                 "sex": meta.get("sex"),
                 "patient_code": meta.get("patient_id"),
                 "birthdate": None,
