@@ -63,6 +63,8 @@ classDiagram
     BasePhysioDataset <|-- STAGESDataset
     BasePhysioDataset <|-- AlzheimersDataset
     BasePhysioDataset <|-- ParkinsonsDataset
+    BasePhysioDataset <|-- HSPChallengeDataset
+    BasePhysioDataset <|-- HSPPediatricDataset
     _NSRRBaseDataset <|-- MESADataset
     _NSRRBaseDataset <|-- MrOSDataset
     _NSRRBaseDataset <|-- SHHSDataset
@@ -72,9 +74,9 @@ classDiagram
     BasePhysioDataset ..> SubjectSpec : yields
 ```
 
-The 13 concrete datasets are resolved by name from a **string registry** in
+The 17 concrete datasets are resolved by name from a **string registry** in
 `physioex/data/datasets/__init__.py` — `get_dataset(name)` / `available_datasets()`;
-keys: `hmc, sleepedf, dcsm, mesa, mros, hpap, ccshs, wsc, mass, alzheimers, parkinsons, shhs, stages`.
+keys: `hmc, sleepedf, dcsm, mesa, mros, hpap, ccshs, cfs, chat, wsc, mass, alzheimers, parkinsons, shhs, stages, hsp_challenge, hsp_i0003`.
 
 ### Legacy (deprecated)
 
@@ -200,7 +202,9 @@ classDiagram
   `CHANNEL_PREFERENCES`, `DEFAULT_EPOCH_LENGTH_SEC`, and constructor extras where
   relevant: `MASSDataset(cohort)`, `SHHSDataset(visit)`, `WSCDataset(visit)`,
   `STAGESDataset(site, recording)`, `AlzheimersDataset(subset)`,
-  `ParkinsonsDataset(recording, group)`, `HPAPDataset(subset)`. The four NSRR
+  `ParkinsonsDataset(recording, group)`, `HPAPDataset(subset)`,
+  `HSPChallengeDataset(group, site, annotations, min_followup_years)`,
+  `HSPPediatricDataset(cohort, min_scored_fraction)`. The four NSRR
   datasets subclass `_NSRRBaseDataset` (shared XML annotation handling).
 - **`MultiDataset` (`multi.py`)** — concatenates N `BasePhysioDataset` into one
   flat index with coordinated `split(fold)` (returns `(dataset_idx, subject_id)`
