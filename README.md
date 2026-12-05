@@ -217,6 +217,8 @@ documentation.
 | `mass` | [Montreal Archive of Sleep Studies](http://ceams-carsm.ca/mass/) | CEAMS | 200 recordings |
 | `alzheimers` | Alzheimer's disease dataset | UZ Leuven | 69 participants |
 | `parkinsons` | Parkinson's disease dataset | UZ Leuven | 87 participants, up to 157 recordings |
+| `hsp_challenge` | [Human Sleep Project](https://bdsp.io/content/hsp/), Moody Challenge 2026 release | BDSP / Kaggle | 6,600 nights from 3 sites, cognitive impairment labels |
+| `hsp_i0003` | [Human Sleep Project](https://bdsp.io/content/hsp/), site I0003 (Zarr, needs `physioex[hsp]`) | BDSP | 8,533 nights, mostly pediatric |
 
 ## Citation
 
