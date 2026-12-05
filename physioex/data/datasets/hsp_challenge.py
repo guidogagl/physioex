@@ -173,6 +173,10 @@ class HSPChallengeDataset(BasePhysioDataset):
         root: Optional[str] = None,
         **kwargs,
     ):
+        if kwargs.get("epoch_length_sec") not in (None, 30, 30.0):
+            raise ValueError(
+                f"HSP stage files are scored in 30-s epochs; got epoch_length_sec={kwargs['epoch_length_sec']!r}"
+            )
         if group is not None and group not in GROUPS:
             raise ValueError(f"group must be 'CI', 'NCI', or None; got {group!r}")
         if site is not None and site not in SITES:
@@ -280,15 +284,27 @@ class HSPChallengeDataset(BasePhysioDataset):
                         dropped["bad_name"] += 1
                         continue
                     meta = {"site": s, "patient_id": pid, "session": ses, "group": None}
+                    dropped["no_demographics" if self.group else "kept_without_demographics"] += 1
+                    if self.group is not None:
+                        continue
                 if self.group is not None and meta.get("group") != self.group:
+                    if meta.get("group") is None:
+                        dropped["no_ci_label"] += 1
                     continue
                 ann = self._annotation_path(edf)
                 if not ann.exists():
                     dropped["no_annotations"] += 1
                     continue
-                if min_sec > 0 and edf_duration_sec(edf) < min_sec:
-                    dropped["short"] += 1
-                    continue
+                if min_sec > 0:
+                    try:
+                        too_short = edf_duration_sec(edf) < min_sec
+                    except (OSError, ValueError) as exc:
+                        logger.warning("[%s] unreadable EDF header %s: %s", self.DATASET_NAME, edf.name, exc)
+                        dropped["bad_header"] += 1
+                        continue
+                    if too_short:
+                        dropped["short"] += 1
+                        continue
                 meta["icd_codes"] = self._icd.get(meta.get("patient_id"), [])
                 subjects.append(
                     SubjectSpec(
@@ -329,10 +345,21 @@ class HSPChallengeDataset(BasePhysioDataset):
         got = self._read_annotation_channel(spec, "stage")
         if got is None:
             raise ValueError(f"no stage_{self.annotations} channel in {spec.label_path}")
-        codes = np.rint(got[0]).astype(np.int64)
+        samples, fs = got
+        if abs(fs * 30.0 - 1.0) > 1e-3:
+            raise ValueError(
+                f"{spec.subject_id}: stage channel at {fs} Hz, expected one sample per 30-s epoch"
+            )
+        samples = np.nan_to_num(np.asarray(samples, dtype=np.float64), nan=-1.0)
+        codes = np.rint(samples).astype(np.int64)
         labels = np.full(codes.shape[0], -1, dtype=np.int16)
         for code, stage in STAGE_MAP.items():
             labels[codes == code] = stage
+        unknown = sorted(set(np.unique(codes).tolist()) - set(STAGE_MAP) - {0, 9, -1})
+        if unknown:
+            logger.warning(
+                "[%s] %s: unknown stage codes set to -1: %s", self.DATASET_NAME, spec.subject_id, unknown
+            )
         n_signal = int(edf_duration_sec(spec.edf_path) // self.epoch_length_sec)
         return labels[:n_signal]
 

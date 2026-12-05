@@ -53,9 +53,12 @@ from physioex.data.datasets._hsp import (
     standard_event,
 )
 from physioex.data.events import SleepEvent
-from physioex.data.readers.edf import EDFHeader, ResolvedChannel
+from physioex.data.readers.edf import EDFHeader, ResolvedChannel, _unit_scale_to_uv
 
 logger = logging.getLogger("physioex.data")
+
+# Bump when the per-night stats (duration, scored fraction) are computed differently.
+_STATS_VERSION = 2
 
 # Threads used to index the per-night zips (I/O bound on network storage).
 _INDEX_WORKERS = int(os.environ.get("PHYSIOEX_HSP_INDEX_WORKERS", "16"))
@@ -75,18 +78,14 @@ STAGE_MAP: Dict[str, int] = {
 }
 
 HSP_ZARR_CHANNEL_PREFERENCES: Dict[str, List] = {
+    # EEG is re-referenced from the monopolar electrodes. Part of I0003 also
+    # stores "c4-m1", "f3-m2", ... groups, but those hold only NaN.
     "EEG": [
-        "c4-m1",
         ("c4", "m1"),
-        "c3-m2",
         ("c3", "m2"),
-        "f4-m1",
         ("f4", "m1"),
-        "f3-m2",
         ("f3", "m2"),
-        "o2-m1",
         ("o2", "m1"),
-        "o1-m2",
         ("o1", "m2"),
     ],
     "EOG": ["e1-m2", ("e1", "m2"), "e2-m1", ("e2", "m1")],
@@ -219,6 +218,12 @@ class HSPPediatricDataset(BasePhysioDataset):
         root: Optional[str] = None,
         **kwargs,
     ):
+        if kwargs.get("epoch_length_sec") not in (None, 30, 30.0):
+            raise ValueError(
+                f"HSP stage files are scored in 30-s epochs; got epoch_length_sec={kwargs['epoch_length_sec']!r}"
+            )
+        # Fail now, not in a DataLoader worker after a long init.
+        _import_zarr()
         if age_range is not None and len(age_range) != 2:
             raise ValueError(f"age_range must be (min, max); got {age_range!r}")
         if root is None:
@@ -287,13 +292,16 @@ class HSPPediatricDataset(BasePhysioDataset):
                     memo = json.loads(memo_path.read_text())
                 except Exception:
                     memo = {}
+                if memo.get("_version") != _STATS_VERSION:
+                    memo = {}
+        memo["_version"] = _STATS_VERSION
         out: Dict[str, Dict[str, Optional[float]]] = {}
         todo: List[Tuple[Path, float]] = []
         for z in zips:
             mtime = os.path.getmtime(z)
             hit = memo.get(z.stem)
-            if hit is not None and hit.get("mtime") == mtime:
-                out[z.stem] = {k: hit.get(k) for k in ("duration", "scored_fraction")}
+            if hit is not None and hit.get("mtime") == mtime and not hit.get("error"):
+                out[z.stem] = {k: hit.get(k) for k in ("duration", "scored_fraction", "error")}
             else:
                 todo.append((z, mtime))
 
@@ -311,7 +319,7 @@ class HSPPediatricDataset(BasePhysioDataset):
                 night = _NightZip(z)
             except Exception as exc:
                 logger.warning("[%s] cannot index %s: %s", self.DATASET_NAME, z.name, exc)
-                return {"duration": None, "scored_fraction": None}
+                return {"duration": None, "scored_fraction": None, "error": str(exc)}
             self._nights[z.stem] = night
             return {
                 "duration": night.recording_duration_sec(),
@@ -330,7 +338,7 @@ class HSPPediatricDataset(BasePhysioDataset):
                         stats = fut.result()
                     except Exception as exc:
                         logger.warning("[%s] cannot index %s: %s", self.DATASET_NAME, z.name, exc)
-                        stats = {"duration": None, "scored_fraction": None}
+                        stats = {"duration": None, "scored_fraction": None, "error": str(exc)}
                     out[z.stem] = stats
                     memo[z.stem] = {"mtime": mtime, **stats}
                     if i % 500 == 0:
@@ -357,7 +365,7 @@ class HSPPediatricDataset(BasePhysioDataset):
         need_stats = min_sec > 0 or self.min_scored_fraction > 0
         stats = self._night_stats([z for z, *_ in parsed]) if need_stats else {}
         subjects: List[SubjectSpec] = []
-        n_short = n_unscored = n_age = 0
+        n_short = n_unscored = n_age = n_bad = 0
         for z, site, pid, ses in parsed:
             meta = {
                 "site": site,
@@ -367,6 +375,10 @@ class HSPPediatricDataset(BasePhysioDataset):
                 **self._metadata.get(z.stem, {}),
             }
             st = stats.get(z.stem, {})
+            if st.get("error"):
+                # Retried on the next instantiation (failures are not trusted from the memo).
+                n_bad += 1
+                continue
             dur = st.get("duration")
             if min_sec > 0 and dur is not None and dur < min_sec:
                 n_short += 1
@@ -386,7 +398,7 @@ class HSPPediatricDataset(BasePhysioDataset):
             )
         logger.info(
             "[%s] %d nights; left out: %d shorter than %.1f h, %d scored < %.0f%%, "
-            "%d outside age_range",
+            "%d outside age_range, %d unreadable",
             self.DATASET_NAME,
             len(subjects),
             n_short,
@@ -394,6 +406,7 @@ class HSPPediatricDataset(BasePhysioDataset):
             n_unscored,
             100 * self.min_scored_fraction,
             n_age,
+            n_bad,
         )
         return subjects
 
@@ -436,7 +449,19 @@ class HSPPediatricDataset(BasePhysioDataset):
             out = []
             for name in names:
                 ch = night.channels[by_upper.get(str(name).upper(), name)]
-                out.append((np.asarray(group[f"{ch['group']}/raw"][:], dtype=np.float32), ch["fs"]))
+                x = np.asarray(group[f"{ch['group']}/raw"][:], dtype=np.float32)
+                scale = _unit_scale_to_uv(ch["unit"])
+                if scale != 1.0:
+                    x = x * np.float32(scale)
+                bad = ~np.isfinite(x)
+                if bad.any():
+                    # NaN would spread through every filter downstream: zero it and say so.
+                    logger.warning(
+                        "[%s] %s: channel %r is %.1f%% non-finite; set to 0",
+                        self.DATASET_NAME, spec.subject_id, name, 100.0 * bad.mean(),
+                    )
+                    x[bad] = 0.0
+                out.append((x, ch["fs"]))
             return out
         finally:
             store.close()
@@ -461,7 +486,9 @@ class HSPPediatricDataset(BasePhysioDataset):
             name = str(self._physical_names(resolved)[0]).upper()
             chans = self._night(spec).channels
             key = next(k for k in chans if k.upper() == name)
-            return {"physical_dimension": chans[key]["unit"]}
+            # Signals are returned in microvolts when the unit is a voltage.
+            unit = chans[key]["unit"]
+            return {"physical_dimension": "uV" if _unit_scale_to_uv(unit) != 1.0 else unit}
         except Exception:
             return {}
 
@@ -472,20 +499,31 @@ class HSPPediatricDataset(BasePhysioDataset):
     def _time_base(self, spec: SubjectSpec, rows: List[Dict[str, str]]) -> Tuple[float, float]:
         """``(s0, rate)``: stamp of signal sample 0 and the stamp clock rate.
 
-        The clock rate is the channel rate closest to the stamp span divided
-        by the signal duration (it equals the EEG rate of the night).
+        Every stage row spans one 30-s epoch, so the median row length in
+        stamps / 30 is the clock rate whatever the scoring coverage. It is
+        snapped to the nearest channel rate (it equals the EEG rate; checked
+        on 300 nights).
         """
         night = self._night(spec)
         s0 = float(rows[0]["sample_stamp_start"])
-        span = float(rows[-1]["sample_stamp_end"]) - s0 + 1.0
-        dur = night.signal_duration_sec() or (night.recording_duration_sec() or 0.0)
         rates = sorted({c["fs"] for c in night.channels.values() if c["fs"] >= 100})
         if not rates:
             raise ValueError(f"{spec.subject_id}: no channel at >= 100 Hz")
-        if dur <= 0:
-            return s0, rates[-1]
-        est = span / dur
-        return s0, min(rates, key=lambda r: abs(r - est))
+        lengths = []
+        for r in rows:
+            try:
+                lengths.append(float(r["sample_stamp_end"]) - float(r["sample_stamp_start"]) + 1.0)
+            except (TypeError, ValueError, KeyError):
+                continue
+        if not lengths:
+            raise ValueError(f"{spec.subject_id}: no usable stage stamps")
+        est = float(np.median(lengths)) / 30.0
+        rate = min(rates, key=lambda r: abs(r - est))
+        if abs(rate - est) > 0.02 * rate:
+            raise ValueError(
+                f"{spec.subject_id}: stage clock {est:.1f} Hz matches no channel rate {rates}"
+            )
+        return s0, rate
 
     def _stage_rows(self, spec: SubjectSpec) -> List[Dict[str, str]]:
         txt = self._night(spec).read_text("stages")
@@ -500,24 +538,46 @@ class HSPPediatricDataset(BasePhysioDataset):
         rows = self._stage_rows(spec)
         s0, rate = self._time_base(spec, rows)
         epoch_samples = rate * self.epoch_length_sec
-        idx = []
-        for r in rows:
-            stage = str(r["sleep_stage"]).strip().upper()
-            if stage not in STAGE_MAP:
-                raise ValueError(f"{spec.subject_id}: unknown sleep_stage {stage!r}")
-            idx.append((int(round((float(r["sample_stamp_start"]) - s0) / epoch_samples)), STAGE_MAP[stage]))
-        labels = np.full(max(i for i, _ in idx) + 1, -1, dtype=np.int16)
-        for i, stage in idx:
-            if i >= 0:
-                labels[i] = stage
         n_signal = int(self._night(spec).signal_duration_sec() // self.epoch_length_sec)
-        return labels[:n_signal] if n_signal > 0 else labels
+        unknown: Dict[str, int] = {}
+        idx = []
+        n_out = 0
+        for r in rows:
+            stage = str(r.get("sleep_stage", "")).strip().upper()
+            if stage not in STAGE_MAP:
+                unknown[stage] = unknown.get(stage, 0) + 1
+            try:
+                i = int(round((float(r["sample_stamp_start"]) - s0) / epoch_samples))
+            except (TypeError, ValueError, KeyError):
+                n_out += 1
+                continue
+            # Rows outside the signal (scoring past the end, corrupt stamps) are dropped.
+            if i < 0 or (n_signal > 0 and i >= n_signal):
+                n_out += 1
+                continue
+            idx.append((i, STAGE_MAP.get(stage, -1)))
+        if unknown:
+            logger.warning(
+                "[%s] %s: unknown sleep_stage values set to -1: %s",
+                self.DATASET_NAME, spec.subject_id, unknown,
+            )
+        if n_out > 5:
+            logger.warning(
+                "[%s] %s: %d stage rows fall outside the signal",
+                self.DATASET_NAME, spec.subject_id, n_out,
+            )
+        size = n_signal if n_signal > 0 else (max((i for i, _ in idx), default=-1) + 1)
+        labels = np.full(size, -1, dtype=np.int16)
+        for i, stage in idx:
+            labels[i] = stage
+        return labels
 
     def _read_subject_events(self, spec: SubjectSpec) -> List[SleepEvent]:
         txt = self._night(spec).read_text("events")
         if txt is None:
             return []
         s0, rate = self._time_base(spec, self._stage_rows(spec))
+        signal_sec = self._night(spec).signal_duration_sec() or float("inf")
         events: List[SleepEvent] = []
         for r in csv.DictReader(io.StringIO(txt)):
             mapped = standard_event(r.get("Standardised Event", ""))
@@ -527,11 +587,13 @@ class HSPPediatricDataset(BasePhysioDataset):
                 onset = (float(r["Stamp"]) - s0) / rate
             except (TypeError, ValueError, KeyError):
                 continue
-            if onset < 0:
+            if not np.isfinite(onset) or onset < 0 or onset >= signal_sec:
                 continue
             try:
                 dur = float(r.get("Duration") or 0.0)
             except ValueError:
+                dur = 0.0
+            if not np.isfinite(dur) or dur < 0:
                 dur = 0.0
             events.append(
                 SleepEvent(

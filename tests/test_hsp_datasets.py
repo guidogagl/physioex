@@ -164,7 +164,8 @@ FS = 256
 STAGES = ["UNSCORED", "UNSCORED", "WAKE", "N1", "N2", "N3", "N4", "REM", "MOVEMENT", "UNSCORABLE", "N2"]
 
 
-def _make_night(root: Path, pid: str, ses: int, dur_sec: int = 300, s0: int = 1000):
+def _make_night(root: Path, pid: str, ses: int, dur_sec: int = 300, s0: int = 1000,
+                stages=None, extra=None):
     zarr = pytest.importorskip("zarr")
     stem = f"sub-I0003{pid}_ses-{ses}"
     build = root / f"_build_{stem}"
@@ -179,15 +180,17 @@ def _make_night(root: Path, pid: str, ses: int, dur_sec: int = 300, s0: int = 10
         "e1-m2": (np.cos(2 * np.pi * 1 * t) * 30, "uV"),
         "spo2": (np.full_like(t, 97.0), "%"),
     }
-    for i, (name, (x, unit)) in enumerate(chans.items()):
+    chans = {k: (x, u, FS) for k, (x, u) in chans.items()}
+    chans.update(extra or {})
+    for i, (name, (x, unit, fs)) in enumerate(chans.items()):
         sub = g.create_group(str(i), attributes={"tsz": {
-            "kind": "continuous", "name": name, "unit": unit, "rate_hz": float(FS), "offset_us": 0}})
+            "kind": "continuous", "name": name, "unit": unit, "rate_hz": float(fs), "offset_us": 0}})
         sub.create_array("raw", data=x.astype(np.float32))
     (psg / f"{stem}_task-psg_eeg.json").write_text(json.dumps(
         {"RecordingDuration": f"{dur_sec * 10**9} nanoseconds"}))
     step = FS * 30
     lines = ["epoch,sleep_stage,sample_stamp_start,sample_stamp_end,utc_time_start,utc_time_end,local_time_start,local_time_end"]
-    for i, st in enumerate(STAGES):
+    for i, st in enumerate(STAGES if stages is None else stages):
         a = s0 + i * step
         lines.append(f"{i - 2 if i < 2 else i - 1},{st},{a}.0,{a + step - 1}.0,x,x,x,x")
     (psg / f"{stem}_task-psg_sleepstage.csv").write_text("\n".join(lines) + "\n")
@@ -309,3 +312,37 @@ def test_helpers():
     assert [(e.concept, e.onset_sec, e.duration_sec) for e in ev] == [("CA", 1.0, 2.0), ("code 3", 4.0, 3.0)]
     tr, va, te = patient_grouped_splits([("a1", "a"), ("a2", "a"), ("b1", "b")], ["a", "b", "c"], 0)
     assert {"a1", "a2"} <= set(tr) or {"a1", "a2"} <= set(va) or {"a1", "a2"} <= set(te)
+
+
+def test_i0003_partial_scoring_mixed_rates(tmp_path):
+    """Stage clock comes from the row length, not from the scored span."""
+    root = tmp_path / "hsp-i0003"
+    root.mkdir()
+    # 200 Hz side channel (longer than the EEG span would suggest) and scoring of 4 of 20 epochs.
+    t200 = np.zeros(600 * 200, dtype=np.float32)
+    _make_night(root, "000000009", 1, dur_sec=600, stages=["WAKE", "N1", "N2", "REM"],
+                extra={"pleth": (t200, "%", 200.0)})
+    ds = _ped(root, tmp_path, min_scored_fraction=0.0)
+    spec = ds._subjects[0]
+    assert ds._time_base(spec, ds._stage_rows(spec))[1] == FS
+    labels = ds._read_subject_labels(spec)
+    assert len(labels) == 20 and labels[:4].tolist() == [0, 1, 2, 4] and (labels[4:] == -1).all()
+
+
+def test_i0003_unknown_stage_nan_and_epoch_guard(tmp_path):
+    root = tmp_path / "hsp-i0003"
+    root.mkdir()
+    t = np.arange(300 * FS) / FS
+    c4 = (np.sin(2 * np.pi * 2 * t) * 0.05).astype(np.float32)  # millivolts
+    c4[:FS] = np.nan
+    _make_night(root, "000000010", 1, stages=["WAKE", "ARTIFACT", "N2"],
+                extra={"c4": (c4, "mV", FS)})
+    ds = _ped(root, tmp_path, min_scored_fraction=0.0)
+    spec = ds._subjects[0]
+    assert ds._read_subject_labels(spec)[:3].tolist() == [0, -1, 2]
+    eeg = next(r for r in ds._resolved[spec.subject_id] if r and r.modality == "EEG")
+    sig, fs = ds._read_subject_channel(spec, eeg)
+    assert np.isfinite(sig).all() and sig[:FS].max() == 0.0
+    assert 40 < np.abs(sig[FS:]).max() <= 50.01  # 0.05 mV -> 50 uV
+    with pytest.raises(ValueError, match="30-s"):
+        _ped(root, tmp_path, epoch_length_sec=20)

@@ -111,7 +111,8 @@ def patient_grouped_splits(
         all_patients: every patient id of the unfiltered cohort.
         fold: fold index (changes the seed).
     """
-    ids = sorted(set(all_patients))
+    # Patients present on disk but missing from the cohort list still join the shuffle.
+    ids = sorted(set(all_patients) | {pid for _, pid in subject_patients})
     rng = random.Random(42 + int(fold))
     rng.shuffle(ids)
     n = len(ids)
