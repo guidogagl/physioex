@@ -103,14 +103,27 @@ LIMB_CONCEPTS: Dict[str, Dict[int, str]] = {
     "caisr": {1: "Isolated limb movement", 2: "PLM"},
 }
 
+# Montages differ per site (labels counted over all 6,600 EDF headers, 05.12.2026):
+# S0001 mostly re-referenced (C4-M1, E1-M2, CHIN1-CHIN2; some CHIN1-CHIN3, E2-M2, *-AVG);
+# I0006 monopolar (C4, M1, E1, ChinL/ChinR); I0002 mixed (C4-M1, E1, E2, CHIN).
+# Matching is case-insensitive. Monopolar/average-reference fallbacks come last.
 HSP_EDF_CHANNEL_PREFERENCES: Dict[str, List] = {
-    "EEG": ["C4-M1", "C3-M2", "F4-M1", "F3-M2", "O2-M1", "O1-M2"],
-    "EOG": ["E1-M2", "E2-M1"],
-    "EMG": ["CHIN1-CHIN2", "CHIN"],
-    "ECG": ["EKG", "ECG"],
-    "RESP": ["AIRFLOW", "PTAF"],
-    "THX": ["CHEST"],
-    "ABD": ["ABD"],
+    "EEG": [
+        "C4-M1", "C3-M2", "F4-M1", "F3-M2", "O2-M1", "O1-M2",
+        ("C4", "M1"), ("C3", "M2"), ("F4", "M1"), ("F3", "M2"), ("O2", "M1"), ("O1", "M2"),
+        "C4-AVG", "C3-AVG", "C4", "C3",
+    ],
+    "EOG": [
+        "E1-M2", "E2-M1", "E2-M2", ("E1", "M2"), ("E2", "M1"), "E1-AVG", "E2-AVG", "E1", "E2",
+    ],
+    "EMG": [
+        "CHIN1-CHIN2", "CHIN1-CHIN3", ("ChinL", "ChinR"), ("CHIN1", "CHIN2"), ("ChinA", "ChinL"),
+        "CHIN", "EMG",
+    ],
+    "ECG": ["EKG", "ECG", ("ECG-LA", "ECG-RA"), "ECG-LL"],
+    "RESP": ["AIRFLOW", "PTAF", "THERM", "Thermistor", "Nasal Pressure", "NPT", "Flow", "CFLOW"],
+    "THX": ["CHEST", "THORACIC", "Thorax"],
+    "ABD": ["ABD", "ABDOMINAL", "Abdomen"],
 }
 
 
