@@ -40,6 +40,7 @@ import json
 import logging
 import os
 import zipfile
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -55,6 +56,9 @@ from physioex.data.events import SleepEvent
 from physioex.data.readers.edf import EDFHeader, ResolvedChannel
 
 logger = logging.getLogger("physioex.data")
+
+# Threads used to index the per-night zips (I/O bound on network storage).
+_INDEX_WORKERS = int(os.environ.get("PHYSIOEX_HSP_INDEX_WORKERS", "16"))
 
 STAGE_MAP: Dict[str, int] = {
     "WAKE": 0,
@@ -256,26 +260,52 @@ class HSPPediatricDataset(BasePhysioDataset):
                 except Exception:
                     memo = {}
         out: Dict[str, Optional[float]] = {}
-        changed = False
+        todo: List[Tuple[Path, float]] = []
         for z in zips:
             mtime = os.path.getmtime(z)
             hit = memo.get(z.stem)
             if hit is not None and hit.get("mtime") == mtime:
                 out[z.stem] = hit.get("duration")
-                continue
-            try:
-                dur = _NightZip(z).recording_duration_sec()
-            except Exception as exc:
-                logger.warning("[%s] cannot index %s: %s", self.DATASET_NAME, z.name, exc)
-                dur = None
-            out[z.stem] = dur
-            memo[z.stem] = {"mtime": mtime, "duration": dur}
-            changed = True
-        if memo_path is not None and changed:
+            else:
+                todo.append((z, mtime))
+
+        def save():
+            if memo_path is None:
+                return
             try:
                 self.cache.save_json(memo_path, memo)
             except Exception as exc:
                 logger.warning("Could not cache I0003 durations: %s", exc)
+
+        def index(z: Path) -> Optional[float]:
+            # The night index is kept: the header pass needs it right after.
+            try:
+                night = _NightZip(z)
+            except Exception as exc:
+                logger.warning("[%s] cannot index %s: %s", self.DATASET_NAME, z.name, exc)
+                return None
+            self._nights[z.stem] = night
+            return night.recording_duration_sec()
+
+        if todo:
+            # Opening thousands of zips on a network file system is I/O bound:
+            # index them in threads and checkpoint the memo as it grows.
+            logger.info("[%s] indexing %d zips", self.DATASET_NAME, len(todo))
+            with ThreadPoolExecutor(max_workers=_INDEX_WORKERS) as pool:
+                futures = {pool.submit(index, z): (z, mtime) for z, mtime in todo}
+                for i, fut in enumerate(as_completed(futures), 1):
+                    z, mtime = futures[fut]
+                    try:
+                        dur = fut.result()
+                    except Exception as exc:
+                        logger.warning("[%s] cannot index %s: %s", self.DATASET_NAME, z.name, exc)
+                        dur = None
+                    out[z.stem] = dur
+                    memo[z.stem] = {"mtime": mtime, "duration": dur}
+                    if i % 500 == 0:
+                        logger.info("[%s] indexed %d/%d zips", self.DATASET_NAME, i, len(todo))
+                        save()
+            save()
         return out
 
     # ------------------------------------------------------------------
