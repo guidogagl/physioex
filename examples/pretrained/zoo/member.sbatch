@@ -31,7 +31,8 @@ done_() { [ -f "$1/run.json" ] && grep -q '"final"' "$1/run.json"; }
 suspended_() { [ -f "$1/run.json" ] && grep -q '"suspended"' "$1/run.json"; }
 log() { echo "[$(date +%F' '%T)] $NAME: $*"; }
 # Walltime: every training step saves last.pt and exits before the job limit (--suspend-minutes), the job resubmits
-# itself and the next one resumes (--resume). Margins cover the final test of a step that ends normally.
+# itself and the next one resumes (--resume). Margins cover the final test of a step that ends normally: up to
+# ~6 h for S2/S3 on SHHS with a slow encoder (Mamba: 1532 nights x 7 channel subsets), hence 420 min.
 T_START=$(date +%s); WALL_MIN=${WALL_MIN:-$((48 * 60))}          # = --time above (override: tests only)
 left() { echo $(( WALL_MIN - ($(date +%s) - T_START) / 60 )); }
 # Planned downtime (MAINT="<start> <end>"): a job never runs into it, since a power-off loses everything after the
@@ -114,7 +115,7 @@ for ST in S2 S3; do
   done_ $RUN/${ST}_F && continue
   INIT=(); [ $ST = S3 ] && INIT=(--init $RUN/S2_F)
   ARGS=("${S2_ARGS[@]}"); [ $ST = S3 ] && ARGS=("${S3_ARGS[@]}")
-  $MM --stage $ST "${INIT[@]}" "${ARGS[@]}" --out $RUN/${ST}_F --resume --suspend-minutes $(( $(left) - 180 )) \
+  $MM --stage $ST "${INIT[@]}" "${ARGS[@]}" --out $RUN/${ST}_F --resume --suspend-minutes $(( $(left) - 420 )) \
     || { log "$ST FAILED"; exit 1; }
   done_ $RUN/${ST}_F || { suspended_ $RUN/${ST}_F && resubmit "$ST suspended"; log "$ST FAILED"; exit 1; }
 done
