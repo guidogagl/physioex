@@ -373,3 +373,18 @@ def test_i0003_cohorts(i0003_root, tmp_path):
     assert ds.get_subject_metadata("sub-I0003000000002_ses-1")["missing_channels"] == []
     with pytest.raises(ValueError):
         _ped(i0003_root, tmp_path, cohort="elderly")
+
+
+def test_variants_share_one_cache(challenge_root, i0003_root, tmp_path):
+    cache = tmp_path / "shared"
+    mk = lambda **kw: HSPChallengeDataset(root=str(challenge_root), cache_dir=str(cache), channels=["EEG"],
+                                          sequence_length=3, trim_excess_wake=False, min_duration_hours=0.0, **kw)
+    full, ci, caisr = mk(), mk(group="CI"), mk(annotations="caisr")
+    assert (ci.DATASET_NAME, ci.cache_name, ci.labels_cache_name) == ("hsp_challenge_ci", "hsp_challenge", "hsp_challenge")
+    assert (caisr.cache_name, caisr.labels_cache_name) == ("hsp_challenge", "hsp_challenge_caisr")
+    full[0]; ci[0]; caisr[0]
+    roots = sorted(p.name for p in (cache / "v1").iterdir())
+    assert roots == ["hsp_challenge", "hsp_challenge_caisr"]
+    assert not (cache / "v1" / "hsp_challenge_caisr" / "signals").exists()
+    ped = _ped(i0003_root, cache, cohort="pediatric")
+    assert ped.cache_name == "hsp_i0003" and ped.DATASET_NAME == "hsp_i0003_pediatric"

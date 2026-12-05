@@ -166,6 +166,9 @@ class HSPChallengeDataset(BasePhysioDataset):
     """
 
     DATASET_NAME = "hsp_challenge"
+    # Every variant (site, group) shares one header/signal cache; labels and
+    # events get their own directory only for the CAISR annotations.
+    CACHE_NAME = "hsp_challenge"
     DATASET_SUBDIR = "hsp-challenge2026-large"
     DEFAULT_EPOCH_LENGTH_SEC = 30.0
     CHANNEL_PREFERENCES = HSP_EDF_CHANNEL_PREFERENCES
@@ -210,6 +213,7 @@ class HSPChallengeDataset(BasePhysioDataset):
         if annotations != "expert":
             name += f"_{annotations}"
         self.DATASET_NAME = name
+        self.LABELS_CACHE_NAME = "hsp_challenge" if annotations == "expert" else f"hsp_challenge_{annotations}"
 
         self._demographics = self._load_demographics(root)
         self._icd = self._load_icd(root)

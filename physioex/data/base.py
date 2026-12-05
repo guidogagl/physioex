@@ -111,6 +111,25 @@ class BasePhysioDataset(Dataset):
     #: key count as revision 1. Bump it in a subclass whenever a fix changes the labels it returns.
     LABELS_REVISION: int = 1
 
+    #: Cache directory for headers and preprocessed signals. ``None`` (default) uses ``DATASET_NAME``. Set it
+    #: when several variants of one release (group, site or cohort filters) read the same files: they then
+    #: share one cache instead of preprocessing every night again under each variant name.
+    CACHE_NAME: Optional[str] = None
+
+    #: Cache directory for labels and events. ``None`` (default) uses the signal cache name. Set it when a
+    #: variant reads different annotations of the same signals.
+    LABELS_CACHE_NAME: Optional[str] = None
+
+    @property
+    def cache_name(self) -> str:
+        """Directory name of the header and signal cache."""
+        return self.CACHE_NAME or self.DATASET_NAME
+
+    @property
+    def labels_cache_name(self) -> str:
+        """Directory name of the label and event cache."""
+        return self.LABELS_CACHE_NAME or self.cache_name
+
     def __init__(
         self,
         root: Optional[str] = None,
@@ -525,7 +544,7 @@ class BasePhysioDataset(Dataset):
         if spec.subject_id in self._events_cache:
             return self._events_cache[spec.subject_id]
         if self.cache_enabled:
-            ep = self.cache.events_path(self.DATASET_NAME, spec.subject_id)
+            ep = self.cache.events_path(self.labels_cache_name, spec.subject_id)
             if ep.exists():
                 try:
                     import json
@@ -541,7 +560,7 @@ class BasePhysioDataset(Dataset):
         if self.cache_enabled and events:
             try:
                 self.cache.save_json(
-                    self.cache.events_path(self.DATASET_NAME, spec.subject_id),
+                    self.cache.events_path(self.labels_cache_name, spec.subject_id),
                     events_to_dicts(events),
                 )
             except Exception as exc:
@@ -656,7 +675,7 @@ class BasePhysioDataset(Dataset):
         probed from the source file and no disk I/O is performed."""
         stale_header = None
         if self.cache_enabled:
-            hpath = self.cache.header_path(self.DATASET_NAME, spec.subject_id)
+            hpath = self.cache.header_path(self.cache_name, spec.subject_id)
             src_mtime = None
             try:
                 src_mtime = spec.edf_path.stat().st_mtime
@@ -788,8 +807,8 @@ class BasePhysioDataset(Dataset):
         source and returns them in-memory without any disk read or write.
         """
         if self.cache_enabled:
-            lp = self.cache.labels_path(self.DATASET_NAME, spec.subject_id)
-            lmeta = self.cache.labels_meta_path(self.DATASET_NAME, spec.subject_id)
+            lp = self.cache.labels_path(self.labels_cache_name, spec.subject_id)
+            lmeta = self.cache.labels_meta_path(self.labels_cache_name, spec.subject_id)
 
             if lp.exists() and lmeta.exists():
                 try:
@@ -894,7 +913,7 @@ class BasePhysioDataset(Dataset):
 
         if self.cache_enabled:
             signal_path = self.cache.signal_path(
-                self.DATASET_NAME,
+                self.cache_name,
                 spec.subject_id,
                 resolved.physical,
                 pipeline_hash,
@@ -1293,11 +1312,11 @@ class BasePhysioDataset(Dataset):
             fs_out = None
             if self.cache_enabled:
                 signal_path = self.cache.signal_path(
-                    self.DATASET_NAME, spec.subject_id, rc.physical, pipeline.hash()
+                    self.cache_name, spec.subject_id, rc.physical, pipeline.hash()
                 )
                 if signal_path.exists():
                     meta = self.cache.load_json(self.cache.signal_meta_path(
-                        self.DATASET_NAME, spec.subject_id, rc.physical, pipeline.hash()
+                        self.cache_name, spec.subject_id, rc.physical, pipeline.hash()
                     ))
                     if meta:
                         fs_out = meta.get("fs_out")

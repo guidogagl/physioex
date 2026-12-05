@@ -214,6 +214,8 @@ class HSPPediatricDataset(BasePhysioDataset):
     """
 
     DATASET_NAME = "hsp_i0003"
+    # The pediatric and adult variants share one cache.
+    CACHE_NAME = "hsp_i0003"
     DATASET_SUBDIR = "hsp-i0003"
     DEFAULT_EPOCH_LENGTH_SEC = 30.0
     CHANNEL_PREFERENCES = HSP_ZARR_CHANNEL_PREFERENCES
@@ -300,7 +302,7 @@ class HSPPediatricDataset(BasePhysioDataset):
         memo_path = None
         memo: Dict[str, Any] = {}
         if self.cache_enabled:
-            memo_path = self.cache.dataset_root(self.DATASET_NAME) / "night_stats.json"
+            memo_path = self.cache.dataset_root(self.cache_name) / "night_stats.json"
             if memo_path.exists():
                 try:
                     memo = json.loads(memo_path.read_text())
