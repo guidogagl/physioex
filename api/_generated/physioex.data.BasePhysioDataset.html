@@ -609,21 +609,48 @@
 <p class="rubric">Attributes</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table autosummary">
 <tbody>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">CHANNEL_PREFERENCES</span></code></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#physioex.data.BasePhysioDataset.CACHE_NAME" title="physioex.data.BasePhysioDataset.CACHE_NAME"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CACHE_NAME</span></code></a></p></td>
+<td><p>Cache directory for headers and preprocessed signals.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">CHANNEL_PREFERENCES</span></code></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">DATASET_NAME</span></code></p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">DATASET_NAME</span></code></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT_EPOCH_LENGTH_SEC</span></code></p></td>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT_EPOCH_LENGTH_SEC</span></code></p></td>
 <td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#physioex.data.BasePhysioDataset.LABELS_CACHE_NAME" title="physioex.data.BasePhysioDataset.LABELS_CACHE_NAME"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LABELS_CACHE_NAME</span></code></a></p></td>
+<td><p>Cache directory for labels and events.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#physioex.data.BasePhysioDataset.LABELS_REVISION" title="physioex.data.BasePhysioDataset.LABELS_REVISION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LABELS_REVISION</span></code></a></p></td>
 <td><p>Revision of the label reader.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#physioex.data.BasePhysioDataset.cache_name" title="physioex.data.BasePhysioDataset.cache_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cache_name</span></code></a></p></td>
+<td><p>Directory name of the header and signal cache.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#physioex.data.BasePhysioDataset.labels_cache_name" title="physioex.data.BasePhysioDataset.labels_cache_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">labels_cache_name</span></code></a></p></td>
+<td><p>Directory name of the label and event cache.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="physioex.data.BasePhysioDataset.CACHE_NAME">
+<span class="sig-name descname"><span class="pre">CACHE_NAME</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></em><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></em><a class="headerlink" href="#physioex.data.BasePhysioDataset.CACHE_NAME" title="Link to this definition">#</a></dt>
+<dd><p>Cache directory for headers and preprocessed signals. <code class="docutils literal notranslate"><span class="pre">None</span></code> (default) uses <code class="docutils literal notranslate"><span class="pre">DATASET_NAME</span></code>. Set it
+when several variants of one release (group, site or cohort filters) read the same files: they then
+share one cache instead of preprocessing every night again under each variant name.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="physioex.data.BasePhysioDataset.LABELS_CACHE_NAME">
+<span class="sig-name descname"><span class="pre">LABELS_CACHE_NAME</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></em><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></em><a class="headerlink" href="#physioex.data.BasePhysioDataset.LABELS_CACHE_NAME" title="Link to this definition">#</a></dt>
+<dd><p>Cache directory for labels and events. <code class="docutils literal notranslate"><span class="pre">None</span></code> (default) uses the signal cache name. Set it when a
+variant reads different annotations of the same signals.</p>
+</dd></dl>
+
 <dl class="py attribute">
 <dt class="sig sig-object py" id="physioex.data.BasePhysioDataset.LABELS_REVISION">
 <span class="sig-name descname"><span class="pre">LABELS_REVISION</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></em><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1</span></em><a class="headerlink" href="#physioex.data.BasePhysioDataset.LABELS_REVISION" title="Link to this definition">#</a></dt>
@@ -646,6 +673,12 @@ that have it.</p>
 <dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Dict" title="(in Python v3.15)"><em>Dict</em></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)">int</a>]</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="physioex.data.BasePhysioDataset.cache_name">
+<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">cache_name</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></em><a class="headerlink" href="#physioex.data.BasePhysioDataset.cache_name" title="Link to this definition">#</a></dt>
+<dd><p>Directory name of the header and signal cache.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -737,6 +770,12 @@ Subclasses can override to provide custom benchmark folds.</p>
 <dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><em>List</em></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>]</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="physioex.data.BasePhysioDataset.labels_cache_name">
+<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">labels_cache_name</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></em><a class="headerlink" href="#physioex.data.BasePhysioDataset.labels_cache_name" title="Link to this definition">#</a></dt>
+<dd><p>Directory name of the label and event cache.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -847,8 +886,11 @@ for all subjects.</p>
     <ul class="visible nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#physioex.data.BasePhysioDataset"><code class="docutils literal notranslate"><span class="pre">BasePhysioDataset</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#physioex.data.BasePhysioDataset.__init__"><code class="docutils literal notranslate"><span class="pre">BasePhysioDataset.__init__()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#physioex.data.BasePhysioDataset.CACHE_NAME"><code class="docutils literal notranslate"><span class="pre">BasePhysioDataset.CACHE_NAME</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#physioex.data.BasePhysioDataset.LABELS_CACHE_NAME"><code class="docutils literal notranslate"><span class="pre">BasePhysioDataset.LABELS_CACHE_NAME</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#physioex.data.BasePhysioDataset.LABELS_REVISION"><code class="docutils literal notranslate"><span class="pre">BasePhysioDataset.LABELS_REVISION</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#physioex.data.BasePhysioDataset.available_channels"><code class="docutils literal notranslate"><span class="pre">BasePhysioDataset.available_channels()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#physioex.data.BasePhysioDataset.cache_name"><code class="docutils literal notranslate"><span class="pre">BasePhysioDataset.cache_name</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#physioex.data.BasePhysioDataset.close"><code class="docutils literal notranslate"><span class="pre">BasePhysioDataset.close()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#physioex.data.BasePhysioDataset.get_all_subject_metadata"><code class="docutils literal notranslate"><span class="pre">BasePhysioDataset.get_all_subject_metadata()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#physioex.data.BasePhysioDataset.get_n_subjects"><code class="docutils literal notranslate"><span class="pre">BasePhysioDataset.get_n_subjects()</span></code></a></li>
@@ -856,6 +898,7 @@ for all subjects.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#physioex.data.BasePhysioDataset.get_subject_events"><code class="docutils literal notranslate"><span class="pre">BasePhysioDataset.get_subject_events()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#physioex.data.BasePhysioDataset.get_subject_metadata"><code class="docutils literal notranslate"><span class="pre">BasePhysioDataset.get_subject_metadata()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#physioex.data.BasePhysioDataset.get_subjects"><code class="docutils literal notranslate"><span class="pre">BasePhysioDataset.get_subjects()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#physioex.data.BasePhysioDataset.labels_cache_name"><code class="docutils literal notranslate"><span class="pre">BasePhysioDataset.labels_cache_name</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#physioex.data.BasePhysioDataset.memmap_cache_stats"><code class="docutils literal notranslate"><span class="pre">BasePhysioDataset.memmap_cache_stats()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#physioex.data.BasePhysioDataset.probe"><code class="docutils literal notranslate"><span class="pre">BasePhysioDataset.probe()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#physioex.data.BasePhysioDataset.split"><code class="docutils literal notranslate"><span class="pre">BasePhysioDataset.split()</span></code></a></li>

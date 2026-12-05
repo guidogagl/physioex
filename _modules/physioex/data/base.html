@@ -518,6 +518,25 @@ window.addEventListener("load", () => mermaid.run());
     <span class="c1">#: key count as revision 1. Bump it in a subclass whenever a fix changes the labels it returns.</span>
     <span class="n">LABELS_REVISION</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span>
 
+    <span class="c1">#: Cache directory for headers and preprocessed signals. ``None`` (default) uses ``DATASET_NAME``. Set it</span>
+    <span class="c1">#: when several variants of one release (group, site or cohort filters) read the same files: they then</span>
+    <span class="c1">#: share one cache instead of preprocessing every night again under each variant name.</span>
+    <span class="n">CACHE_NAME</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="c1">#: Cache directory for labels and events. ``None`` (default) uses the signal cache name. Set it when a</span>
+    <span class="c1">#: variant reads different annotations of the same signals.</span>
+    <span class="n">LABELS_CACHE_NAME</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">cache_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Directory name of the header and signal cache."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">CACHE_NAME</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">DATASET_NAME</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">labels_cache_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Directory name of the label and event cache."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">LABELS_CACHE_NAME</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_name</span>
+
 <div class="viewcode-block" id="BasePhysioDataset.__init__">
 <a class="viewcode-back" href="../../../api/_generated/physioex.data.BasePhysioDataset.html#physioex.data.BasePhysioDataset.__init__">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
@@ -950,7 +969,7 @@ window.addEventListener("load", () => mermaid.run());
         <span class="k">if</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_events_cache</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_events_cache</span><span class="p">[</span><span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">]</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_enabled</span><span class="p">:</span>
-            <span class="n">ep</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">events_path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">DATASET_NAME</span><span class="p">,</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">)</span>
+            <span class="n">ep</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">events_path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">labels_cache_name</span><span class="p">,</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">ep</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
                 <span class="k">try</span><span class="p">:</span>
                     <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
@@ -966,7 +985,7 @@ window.addEventListener("load", () => mermaid.run());
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_enabled</span> <span class="ow">and</span> <span class="n">events</span><span class="p">:</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">save_json</span><span class="p">(</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">events_path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">DATASET_NAME</span><span class="p">,</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">),</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">events_path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">labels_cache_name</span><span class="p">,</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">),</span>
                     <span class="n">events_to_dicts</span><span class="p">(</span><span class="n">events</span><span class="p">),</span>
                 <span class="p">)</span>
             <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
@@ -1093,7 +1112,7 @@ window.addEventListener("load", () => mermaid.run());
 <span class="sd">        probed from the source file and no disk I/O is performed."""</span>
         <span class="n">stale_header</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_enabled</span><span class="p">:</span>
-            <span class="n">hpath</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">header_path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">DATASET_NAME</span><span class="p">,</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">)</span>
+            <span class="n">hpath</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">header_path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cache_name</span><span class="p">,</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">)</span>
             <span class="n">src_mtime</span> <span class="o">=</span> <span class="kc">None</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="n">src_mtime</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">edf_path</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mtime</span>
@@ -1225,8 +1244,8 @@ window.addEventListener("load", () => mermaid.run());
 <span class="sd">        source and returns them in-memory without any disk read or write.</span>
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_enabled</span><span class="p">:</span>
-            <span class="n">lp</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">labels_path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">DATASET_NAME</span><span class="p">,</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">)</span>
-            <span class="n">lmeta</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">labels_meta_path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">DATASET_NAME</span><span class="p">,</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">)</span>
+            <span class="n">lp</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">labels_path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">labels_cache_name</span><span class="p">,</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">)</span>
+            <span class="n">lmeta</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">labels_meta_path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">labels_cache_name</span><span class="p">,</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">)</span>
 
             <span class="k">if</span> <span class="n">lp</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="ow">and</span> <span class="n">lmeta</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
                 <span class="k">try</span><span class="p">:</span>
@@ -1331,7 +1350,7 @@ window.addEventListener("load", () => mermaid.run());
 
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_enabled</span><span class="p">:</span>
             <span class="n">signal_path</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">signal_path</span><span class="p">(</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">DATASET_NAME</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">cache_name</span><span class="p">,</span>
                 <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">,</span>
                 <span class="n">resolved</span><span class="o">.</span><span class="n">physical</span><span class="p">,</span>
                 <span class="n">pipeline_hash</span><span class="p">,</span>
@@ -1736,11 +1755,11 @@ window.addEventListener("load", () => mermaid.run());
             <span class="n">fs_out</span> <span class="o">=</span> <span class="kc">None</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_enabled</span><span class="p">:</span>
                 <span class="n">signal_path</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">signal_path</span><span class="p">(</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">DATASET_NAME</span><span class="p">,</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">,</span> <span class="n">rc</span><span class="o">.</span><span class="n">physical</span><span class="p">,</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">hash</span><span class="p">()</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">cache_name</span><span class="p">,</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">,</span> <span class="n">rc</span><span class="o">.</span><span class="n">physical</span><span class="p">,</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">hash</span><span class="p">()</span>
                 <span class="p">)</span>
                 <span class="k">if</span> <span class="n">signal_path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
                     <span class="n">meta</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">load_json</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">signal_meta_path</span><span class="p">(</span>
-                        <span class="bp">self</span><span class="o">.</span><span class="n">DATASET_NAME</span><span class="p">,</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">,</span> <span class="n">rc</span><span class="o">.</span><span class="n">physical</span><span class="p">,</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">hash</span><span class="p">()</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">cache_name</span><span class="p">,</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">,</span> <span class="n">rc</span><span class="o">.</span><span class="n">physical</span><span class="p">,</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">hash</span><span class="p">()</span>
                     <span class="p">))</span>
                     <span class="k">if</span> <span class="n">meta</span><span class="p">:</span>
                         <span class="n">fs_out</span> <span class="o">=</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fs_out"</span><span class="p">)</span>

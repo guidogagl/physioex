@@ -34,9 +34,13 @@
 
    .. autosummary::
    
+      ~BasePhysioDataset.CACHE_NAME
       ~BasePhysioDataset.CHANNEL_PREFERENCES
       ~BasePhysioDataset.DATASET_NAME
       ~BasePhysioDataset.DEFAULT_EPOCH_LENGTH_SEC
+      ~BasePhysioDataset.LABELS_CACHE_NAME
       ~BasePhysioDataset.LABELS_REVISION
+      ~BasePhysioDataset.cache_name
+      ~BasePhysioDataset.labels_cache_name
    
    

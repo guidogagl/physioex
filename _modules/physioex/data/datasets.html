@@ -420,6 +420,8 @@ window.addEventListener("load", () => mermaid.run());
 <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.datasets.ccshs</span><span class="w"> </span><span class="kn">import</span> <span class="n">CCSHSDataset</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.datasets.cfs</span><span class="w"> </span><span class="kn">import</span> <span class="n">CFSDataset</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.datasets.chat</span><span class="w"> </span><span class="kn">import</span> <span class="n">CHATDataset</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.datasets.hsp_challenge</span><span class="w"> </span><span class="kn">import</span> <span class="n">HSPChallengeDataset</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.datasets.hsp_pediatric</span><span class="w"> </span><span class="kn">import</span> <span class="n">HSPPediatricDataset</span>
 
 <span class="n">REGISTRY</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">"hmc"</span><span class="p">:</span> <span class="n">HMCDataset</span><span class="p">,</span>
@@ -437,6 +439,8 @@ window.addEventListener("load", () => mermaid.run());
     <span class="s2">"ccshs"</span><span class="p">:</span> <span class="n">CCSHSDataset</span><span class="p">,</span>
     <span class="s2">"cfs"</span><span class="p">:</span> <span class="n">CFSDataset</span><span class="p">,</span>
     <span class="s2">"chat"</span><span class="p">:</span> <span class="n">CHATDataset</span><span class="p">,</span>
+    <span class="s2">"hsp_challenge"</span><span class="p">:</span> <span class="n">HSPChallengeDataset</span><span class="p">,</span>
+    <span class="s2">"hsp_i0003"</span><span class="p">:</span> <span class="n">HSPPediatricDataset</span><span class="p">,</span>
 <span class="p">}</span>
 
 
@@ -472,6 +476,8 @@ window.addEventListener("load", () => mermaid.run());
     <span class="s2">"CCSHSDataset"</span><span class="p">,</span>
     <span class="s2">"CFSDataset"</span><span class="p">,</span>
     <span class="s2">"CHATDataset"</span><span class="p">,</span>
+    <span class="s2">"HSPChallengeDataset"</span><span class="p">,</span>
+    <span class="s2">"HSPPediatricDataset"</span><span class="p">,</span>
     <span class="s2">"REGISTRY"</span><span class="p">,</span>
     <span class="s2">"get_dataset"</span><span class="p">,</span>
     <span class="s2">"available_datasets"</span><span class="p">,</span>
