@@ -58,6 +58,16 @@ from physioex.data.readers.edf import EDFHeader, ResolvedChannel, _unit_scale_to
 
 logger = logging.getLogger("physioex.data")
 
+def _stamp(value) -> float:
+    """Acquisition-clock stamp as a signed number.
+
+    Stamps are unsigned 32-bit counters: rows scored before the clock origin
+    are written as ``2**32 - n`` (e.g. 4294962458 for -4838).
+    """
+    v = float(value)
+    return v - 2.0**32 if v >= 2.0**31 else v
+
+
 # Age (years, AgeAtVisit) from which a visit belongs to the adult cohort.
 ADULT_AGE = 18.0
 
@@ -216,6 +226,8 @@ class HSPPediatricDataset(BasePhysioDataset):
     DATASET_NAME = "hsp_i0003"
     # The pediatric and adult variants share one cache.
     CACHE_NAME = "hsp_i0003"
+    # 2: 32-bit stamp wraparound and event-based signal origin.
+    LABELS_REVISION = 2
     DATASET_SUBDIR = "hsp-i0003"
     DEFAULT_EPOCH_LENGTH_SEC = 30.0
     CHANNEL_PREFERENCES = HSP_ZARR_CHANNEL_PREFERENCES
@@ -526,20 +538,27 @@ class HSPPediatricDataset(BasePhysioDataset):
     def _time_base(self, spec: SubjectSpec, rows: List[Dict[str, str]]) -> Tuple[float, float]:
         """``(s0, rate)``: stamp of signal sample 0 and the stamp clock rate.
 
+        ``s0`` is ``Stamp - DataIndex`` of the event annotations (DataIndex is
+        the signal sample index); it equals the first stage row's stamp on
+        299 of 300 nights checked. Without usable events the first stage row
+        is used.
+
         Every stage row spans one 30-s epoch, so the median row length in
         stamps / 30 is the clock rate whatever the scoring coverage. It is
         snapped to the nearest channel rate (it equals the EEG rate; checked
         on 300 nights).
         """
         night = self._night(spec)
-        s0 = float(rows[0]["sample_stamp_start"])
+        s0 = self._event_origin(spec)
+        if s0 is None:
+            s0 = _stamp(rows[0]["sample_stamp_start"])
         rates = sorted({c["fs"] for c in night.channels.values() if c["fs"] >= 100})
         if not rates:
             raise ValueError(f"{spec.subject_id}: no channel at >= 100 Hz")
         lengths = []
         for r in rows:
             try:
-                lengths.append(float(r["sample_stamp_end"]) - float(r["sample_stamp_start"]) + 1.0)
+                lengths.append(_stamp(r["sample_stamp_end"]) - _stamp(r["sample_stamp_start"]) + 1.0)
             except (TypeError, ValueError, KeyError):
                 continue
         if not lengths:
@@ -551,6 +570,30 @@ class HSPPediatricDataset(BasePhysioDataset):
                 f"{spec.subject_id}: stage clock {est:.1f} Hz matches no channel rate {rates}"
             )
         return s0, rate
+
+    def _event_origin(self, spec: SubjectSpec) -> Optional[float]:
+        """Stamp of signal sample 0 from ``Stamp - DataIndex``, or None."""
+        txt = self._night(spec).read_text("events")
+        if txt is None:
+            return None
+        offsets: Dict[float, int] = {}
+        for r in csv.DictReader(io.StringIO(txt)):
+            try:
+                o = _stamp(r["Stamp"]) - float(r["DataIndex"])
+            except (TypeError, ValueError, KeyError):
+                continue
+            if np.isfinite(o):
+                offsets[o] = offsets.get(o, 0) + 1
+        if not offsets:
+            return None
+        best, count = max(offsets.items(), key=lambda kv: kv[1])
+        if count < 0.9 * sum(offsets.values()):
+            logger.warning(
+                "[%s] %s: event Stamp - DataIndex is not constant; using the first stage row",
+                self.DATASET_NAME, spec.subject_id,
+            )
+            return None
+        return best
 
     def _stage_rows(self, spec: SubjectSpec) -> List[Dict[str, str]]:
         txt = self._night(spec).read_text("stages")
@@ -569,12 +612,16 @@ class HSPPediatricDataset(BasePhysioDataset):
         unknown: Dict[str, int] = {}
         idx = []
         n_out = 0
+        phase = None
         for r in rows:
             stage = str(r.get("sleep_stage", "")).strip().upper()
             if stage not in STAGE_MAP:
                 unknown[stage] = unknown.get(stage, 0) + 1
             try:
-                i = int(round((float(r["sample_stamp_start"]) - s0) / epoch_samples))
+                pos = (_stamp(r["sample_stamp_start"]) - s0) / epoch_samples
+                i = int(round(pos))
+                if phase is None:
+                    phase = abs(pos - i) * self.epoch_length_sec
             except (TypeError, ValueError, KeyError):
                 n_out += 1
                 continue
@@ -587,6 +634,13 @@ class HSPPediatricDataset(BasePhysioDataset):
             logger.warning(
                 "[%s] %s: unknown sleep_stage values set to -1: %s",
                 self.DATASET_NAME, spec.subject_id, unknown,
+            )
+        if phase is not None and phase > 1.0:
+            # A few nights score on a grid that does not start at signal sample 0.
+            logger.warning(
+                "[%s] %s: stage epochs are offset %.1f s from the signal epoch grid "
+                "(each label is placed on the nearest epoch)",
+                self.DATASET_NAME, spec.subject_id, phase,
             )
         if n_out > 5:
             logger.warning(
@@ -611,7 +665,7 @@ class HSPPediatricDataset(BasePhysioDataset):
             if mapped is None:
                 continue
             try:
-                onset = (float(r["Stamp"]) - s0) / rate
+                onset = (_stamp(r["Stamp"]) - s0) / rate
             except (TypeError, ValueError, KeyError):
                 continue
             if not np.isfinite(onset) or onset < 0 or onset >= signal_sec:

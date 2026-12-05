@@ -167,7 +167,7 @@ STAGES = ["UNSCORED", "UNSCORED", "WAKE", "N1", "N2", "N3", "N4", "REM", "MOVEME
 
 
 def _make_night(root: Path, pid: str, ses: int, dur_sec: int = 300, s0: int = 1000,
-                stages=None, extra=None):
+                stages=None, extra=None, grid_shift: int = 0):
     zarr = pytest.importorskip("zarr")
     stem = f"sub-I0003{pid}_ses-{ses}"
     build = root / f"_build_{stem}"
@@ -192,9 +192,10 @@ def _make_night(root: Path, pid: str, ses: int, dur_sec: int = 300, s0: int = 10
         {"RecordingDuration": f"{dur_sec * 10**9} nanoseconds"}))
     step = FS * 30
     lines = ["epoch,sleep_stage,sample_stamp_start,sample_stamp_end,utc_time_start,utc_time_end,local_time_start,local_time_end"]
+    wrap = lambda v: v + 2**32 if v < 0 else v  # unsigned 32-bit stamps, as in I0003
     for i, st in enumerate(STAGES if stages is None else stages):
-        a = s0 + i * step
-        lines.append(f"{i - 2 if i < 2 else i - 1},{st},{a}.0,{a + step - 1}.0,x,x,x,x")
+        a = s0 + grid_shift + i * step
+        lines.append(f"{i - 2 if i < 2 else i - 1},{st},{wrap(a)}.0,{wrap(a + step - 1)}.0,x,x,x,x")
     (psg / f"{stem}_task-psg_sleepstage.csv").write_text("\n".join(lines) + "\n")
     ev = ["Comment,Origin,Stamp,StampTimeUtc,Text,Standardised Event,Type,StampTimeLocal,DataIndex,Duration",
           f"note,Acquisition,{s0 + 10},x, ,x,Annotation,x,10,",
@@ -388,3 +389,17 @@ def test_variants_share_one_cache(challenge_root, i0003_root, tmp_path):
     assert not (cache / "v1" / "hsp_challenge_caisr" / "signals").exists()
     ped = _ped(i0003_root, cache, cohort="pediatric")
     assert ped.cache_name == "hsp_i0003" and ped.DATASET_NAME == "hsp_i0003_pediatric"
+
+
+def test_i0003_wrapped_stamps_and_shifted_grid(tmp_path):
+    """Rows before the clock origin are 2**32 - n; the signal origin comes from the events."""
+    root = tmp_path / "hsp-i0003"
+    root.mkdir()
+    step = FS * 30
+    _make_night(root, "000000011", 1, grid_shift=-2 * step + 7 * FS)  # grid 7 s after signal start
+    ds = _ped(root, tmp_path, min_scored_fraction=0.0)
+    spec = ds._subjects[0]
+    assert ds._time_base(spec, ds._stage_rows(spec)) == (1000.0, FS)
+    assert ds._read_subject_labels(spec).tolist() == [0, 1, 2, 3, 3, 4, -1, -1, 2, -1]
+    arousal = next(e for e in ds._read_subject_events(spec) if e.type == "arousal")
+    assert arousal.onset_sec == pytest.approx(65.0)
