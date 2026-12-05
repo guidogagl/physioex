@@ -321,6 +321,9 @@ def main():
         ref_alone = ck["ref_alone"]
         t0 -= ck["minutes"] * 60
         log(f"resumed from last.pt at step {step} (pass {ep0}, {n_vals} validations, best {best})")
+        if ck.get("trained"):  # training had ended: straight to the final test of best.pt
+            ep0 = n_passes
+            log("training already finished: final test only")
     else:
         v0 = tiled_eval(model, data.nights["valid"], device, L, crit)
         ref_alone = v0["alone_kappa"]
@@ -329,7 +332,15 @@ def main():
         if args.init:        # S3: the starting checkpoint competes for best.pt, so fine-tuning can never end worse
             best = score_of(v0)
             torch.save(model.state_dict(), out / "best.pt")
-    n_skip = 0
+    n_skip, t_ckpt = 0, time.time()
+
+    def state(trained=False):
+        return {"model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
+                "step": step, "best": best, "bad": bad, "n_vals": n_vals, "curve": curve,
+                "run_loss": run_loss[-10 * val_every:], "ep": ep, "ref_alone": ref_alone,
+                "minutes": (time.time() - t0) / 60, "trained": trained}
+
+    ep = ep0
     for ep in range(ep0, n_passes):
         if random_sampler and ep > 0:
             train_ds.set_epoch(ep)
@@ -383,18 +394,26 @@ def main():
                     break
                 if args.suspend_minutes is not None and time.time() - t_job > args.suspend_minutes * 60:
                     mf.close()
-                    save_suspended(out, run, {
-                        "model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
-                        "step": step, "best": best, "bad": bad, "n_vals": n_vals, "curve": curve,
-                        "run_loss": run_loss[-10 * val_every:], "ep": ep, "ref_alone": ref_alone,
-                        "minutes": (time.time() - t0) / 60}, log)
+                    save_suspended(out, run, state(), log)
                     return
+                if time.time() - t_ckpt > 3600:   # hourly last.pt: a hung or killed job loses at most one hour (#42)
+                    torch.save(state(), out / "last.tmp")
+                    (out / "last.tmp").replace(out / "last.pt")
+                    t_ckpt = time.time()
             if step >= steps_total:
                 stop = True
                 break
         if stop:
             break
 
+    # The final test with its subsets takes up to ~5 h (mamba on 1532 SHHS nights). With less than 3 h left before
+    # the suspend deadline (6 h before the end of the job), suspend now and let the next job run the test
+    # (#42: mamba-gru S2 was killed mid-test).
+    if args.suspend_minutes is not None and ep0 < n_passes \
+            and time.time() - t_job > (args.suspend_minutes - 180) * 60:
+        mf.close()
+        save_suspended(out, run, state(trained=True), log)
+        return
     model.load_state_dict(torch.load(out / "best.pt", map_location=device))
     test = data.nights["test"]
     final = {"steps": step, "minutes": round((time.time() - t0) / 60, 2),
