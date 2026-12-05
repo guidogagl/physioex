@@ -49,6 +49,7 @@ import numpy as np
 
 from physioex.data.base import BasePhysioDataset, SubjectSpec, get_data_root
 from physioex.data.datasets._hsp import (
+    flag_missing_channels,
     edf_duration_sec,
     parse_bids_id,
     patient_grouped_splits,
@@ -155,6 +156,11 @@ class HSPChallengeDataset(BasePhysioDataset):
             (CAISR automated scoring). Nights without the chosen annotation
             file are left out.
         min_duration_hours: nights shorter than this (EDF header) are left out.
+        min_followup_years: if set, NCI nights are kept only when the patient
+            was followed for at least this long after the PSG
+            (``Time_to_Last_Visit``, days). NCI is "no diagnosis seen during
+            follow-up", so a short follow-up is a weak negative. CI nights are
+            never dropped. Default ``None`` keeps the whole release.
         root: path to the release directory (default
             ``<PHYSIOEX_DATA>/hsp-challenge2026-large``).
     """
@@ -170,6 +176,7 @@ class HSPChallengeDataset(BasePhysioDataset):
         site: Optional[str] = None,
         annotations: str = "expert",
         min_duration_hours: float = 4.0,
+        min_followup_years: Optional[float] = None,
         root: Optional[str] = None,
         **kwargs,
     ):
@@ -185,8 +192,11 @@ class HSPChallengeDataset(BasePhysioDataset):
             raise ValueError(
                 f"annotations must be 'expert' or 'caisr'; got {annotations!r}"
             )
+        if min_followup_years is not None and float(min_followup_years) < 0:
+            raise ValueError(f"min_followup_years must be >= 0; got {min_followup_years!r}")
         if root is None:
             root = str(get_data_root() / self.DATASET_SUBDIR)
+        self.min_followup_years = None if min_followup_years is None else float(min_followup_years)
         self.group = group
         self.site = site
         self.annotations = annotations
@@ -254,6 +264,10 @@ class HSPChallengeDataset(BasePhysioDataset):
                         out[str(row["BDSPPatientID"])].add(code)
         return {k: sorted(v) for k, v in out.items()}
 
+    def _init_headers_and_resolution(self) -> None:
+        super()._init_headers_and_resolution()
+        flag_missing_channels(self)
+
     # ------------------------------------------------------------------
     # Subject discovery
     # ------------------------------------------------------------------
@@ -291,6 +305,11 @@ class HSPChallengeDataset(BasePhysioDataset):
                     if meta.get("group") is None:
                         dropped["no_ci_label"] += 1
                     continue
+                if self.min_followup_years is not None and meta.get("group") == "NCI":
+                    fu = meta.get("time_to_last_visit")
+                    if fu is None or fu < self.min_followup_years * 365.25:
+                        dropped["short_followup"] += 1
+                        continue
                 ann = self._annotation_path(edf)
                 if not ann.exists():
                     dropped["no_annotations"] += 1

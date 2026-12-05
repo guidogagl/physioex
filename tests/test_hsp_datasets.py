@@ -87,7 +87,8 @@ def challenge_root(tmp_path):
             "SiteID": site, "BDSPPatientID": pid, "CreationTime": "2016-01-01 22:00:00",
             "BidsFolder": f"sub-{site}{pid}", "SessionID": "1", "Age": "70", "Sex": "Female",
             "Race": "White", "Ethnicity": "Not Hispanic", "BMI": "", "Time_to_Event": "",
-            "Cognitive_Impairment": str(ci), "Last_Known_Visit_Date": "", "Time_to_Last_Visit": "",
+            "Cognitive_Impairment": str(ci), "Last_Known_Visit_Date": "",
+            "Time_to_Last_Visit": {"101": "3000", "200": "300"}.get(pid, ""),
         })
     with open(root / "demographics.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
@@ -99,8 +100,9 @@ def challenge_root(tmp_path):
 
 def _challenge(root, tmp_path, **kw):
     kw.setdefault("min_duration_hours", 0.0)
+    kw.setdefault("channels", ["EEG"])
     return HSPChallengeDataset(root=str(root), cache_dir=str(tmp_path / "cache"),
-                               channels=["EEG"], sequence_length=3, trim_excess_wake=False, **kw)
+                               sequence_length=3, trim_excess_wake=False, **kw)
 
 
 def test_challenge_groups_and_names(challenge_root, tmp_path):
@@ -222,6 +224,7 @@ def i0003_root(tmp_path):
         f.write("I0003,000000001,2016-01-01,sub-I0003000000001,1,PSG,4,1500,M\n")
         f.write("I0003,000000001,2017-01-01,sub-I0003000000001,2,PSG,5,1865,M\n")
         f.write("I0003,000000002,2016-01-01,sub-I0003000000002,1,PSG,12,4400,F\n")
+        f.write("I0003,000000003,2016-01-01,sub-I0003000000003,1,PSG,25,9200,F\n")
     return root
 
 
@@ -346,3 +349,27 @@ def test_i0003_unknown_stage_nan_and_epoch_guard(tmp_path):
     assert 40 < np.abs(sig[FS:]).max() <= 50.01  # 0.05 mV -> 50 uV
     with pytest.raises(ValueError, match="30-s"):
         _ped(root, tmp_path, epoch_length_sec=20)
+
+
+def test_challenge_followup_and_missing_channels(challenge_root, tmp_path):
+    full = _challenge(challenge_root, tmp_path)
+    fu = _challenge(challenge_root, tmp_path / "fu", min_followup_years=2)
+    # NCI 200 (300 days) and NCI 102 (follow-up unknown) are out; CI 100 and NCI 101 (3000 days) stay.
+    assert set(full.get_subjects()) - set(fu.get_subjects()) == {"sub-I0002200_ses-1", "sub-S0001102_ses-1"}
+    ds = _challenge(challenge_root, tmp_path / "mc", channels=["EEG", "PPG"])
+    meta = ds.get_subject_metadata("sub-S0001100_ses-1")
+    assert meta["missing_channels"] == ["PPG"]
+    assert ds[0]["subject"]["missing_channels"] == ["PPG"]
+
+
+def test_i0003_cohorts(i0003_root, tmp_path):
+    ds = _ped(i0003_root, tmp_path)
+    assert ds.get_subject_metadata("sub-I0003000000003_ses-1")["cohort"] == "adult"
+    assert ds.get_subject_metadata("sub-I0003000000002_ses-1")["cohort"] == "pediatric"
+    ped = _ped(i0003_root, tmp_path / "p", cohort="pediatric")
+    adult = _ped(i0003_root, tmp_path / "a", cohort="adult")
+    assert len(ped.get_subjects()) == 3 and adult.get_subjects() == ["sub-I0003000000003_ses-1"]
+    assert (ped.DATASET_NAME, adult.DATASET_NAME) == ("hsp_i0003_pediatric", "hsp_i0003_adult")
+    assert ds.get_subject_metadata("sub-I0003000000002_ses-1")["missing_channels"] == []
+    with pytest.raises(ValueError):
+        _ped(i0003_root, tmp_path, cohort="elderly")

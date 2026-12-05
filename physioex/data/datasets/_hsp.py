@@ -132,3 +132,18 @@ def edf_duration_sec(path) -> float:
     with open(path, "rb") as f:
         h = f.read(256)
     return int(h[236:244]) * float(h[244:252])
+
+
+def flag_missing_channels(dataset) -> None:
+    """Write ``missing_channels`` into every subject's metadata.
+
+    Requested channels that a night does not have are zero-filled by the base
+    class; this records which ones, so they can be filtered or masked later.
+    Call after channel resolution.
+    """
+    requested = [str(c) for c in (dataset.channels or [])]
+    for spec in dataset._subjects:
+        resolved = dataset._resolved.get(spec.subject_id) or []
+        spec.external_meta["missing_channels"] = [
+            requested[i] for i, rc in enumerate(resolved) if rc is None and i < len(requested)
+        ]

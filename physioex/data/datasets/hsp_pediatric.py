@@ -48,6 +48,7 @@ import numpy as np
 
 from physioex.data.base import BasePhysioDataset, SubjectSpec, get_data_root
 from physioex.data.datasets._hsp import (
+    flag_missing_channels,
     parse_bids_id,
     patient_grouped_splits,
     standard_event,
@@ -56,6 +57,9 @@ from physioex.data.events import SleepEvent
 from physioex.data.readers.edf import EDFHeader, ResolvedChannel, _unit_scale_to_uv
 
 logger = logging.getLogger("physioex.data")
+
+# Age (years, AgeAtVisit) from which a visit belongs to the adult cohort.
+ADULT_AGE = 18.0
 
 # Bump when the per-night stats (duration, scored fraction) are computed differently.
 _STATS_VERSION = 2
@@ -200,6 +204,10 @@ class HSPPediatricDataset(BasePhysioDataset):
         min_scored_fraction: nights whose scored epochs (W/N1/N2/N3/REM)
             cover less than this fraction of the signal are left out: some
             stage files stop early or are mostly UNSCORED. 0 keeps all.
+        cohort: ``"pediatric"`` (``AgeAtVisit`` < 18), ``"adult"`` (>= 18) or
+            ``None`` (default, every visit). Each night also carries
+            ``external_meta["cohort"]`` (None when the age is unknown). The
+            cohort is per visit: a patient can have pediatric and adult nights.
         age_range: optional ``(min_years, max_years)`` on ``AgeAtVisit``,
             inclusive; needs the metadata CSV.
         root: directory with the zips (default ``<PHYSIOEX_DATA>/hsp-i0003``).
@@ -214,6 +222,7 @@ class HSPPediatricDataset(BasePhysioDataset):
         self,
         min_duration_hours: float = 4.0,
         min_scored_fraction: float = 0.5,
+        cohort: Optional[str] = None,
         age_range: Optional[Tuple[float, float]] = None,
         root: Optional[str] = None,
         **kwargs,
@@ -224,6 +233,11 @@ class HSPPediatricDataset(BasePhysioDataset):
             )
         # Fail now, not in a DataLoader worker after a long init.
         _import_zarr()
+        if cohort not in (None, "pediatric", "adult"):
+            raise ValueError(f"cohort must be 'pediatric', 'adult' or None; got {cohort!r}")
+        self.cohort = cohort
+        if cohort is not None:
+            self.DATASET_NAME = f"hsp_i0003_{cohort}"
         if age_range is not None and len(age_range) != 2:
             raise ValueError(f"age_range must be (min, max); got {age_range!r}")
         if root is None:
@@ -347,6 +361,10 @@ class HSPPediatricDataset(BasePhysioDataset):
             save()
         return out
 
+    def _init_headers_and_resolution(self) -> None:
+        super()._init_headers_and_resolution()
+        flag_missing_channels(self)
+
     # ------------------------------------------------------------------
     # Subject discovery
     # ------------------------------------------------------------------
@@ -365,7 +383,7 @@ class HSPPediatricDataset(BasePhysioDataset):
         need_stats = min_sec > 0 or self.min_scored_fraction > 0
         stats = self._night_stats([z for z, *_ in parsed]) if need_stats else {}
         subjects: List[SubjectSpec] = []
-        n_short = n_unscored = n_age = n_bad = 0
+        n_short = n_unscored = n_age = n_bad = n_cohort = 0
         for z, site, pid, ses in parsed:
             meta = {
                 "site": site,
@@ -374,6 +392,11 @@ class HSPPediatricDataset(BasePhysioDataset):
                 "group": "clinical",
                 **self._metadata.get(z.stem, {}),
             }
+            age = meta.get("age")
+            meta["cohort"] = None if age is None else ("pediatric" if age < ADULT_AGE else "adult")
+            if self.cohort is not None and meta["cohort"] != self.cohort:
+                n_cohort += 1
+                continue
             st = stats.get(z.stem, {})
             if st.get("error"):
                 # Retried on the next instantiation (failures are not trusted from the memo).
@@ -398,7 +421,7 @@ class HSPPediatricDataset(BasePhysioDataset):
             )
         logger.info(
             "[%s] %d nights; left out: %d shorter than %.1f h, %d scored < %.0f%%, "
-            "%d outside age_range, %d unreadable",
+            "%d outside age_range, %d unreadable, %d outside cohort %s",
             self.DATASET_NAME,
             len(subjects),
             n_short,
@@ -407,6 +430,8 @@ class HSPPediatricDataset(BasePhysioDataset):
             100 * self.min_scored_fraction,
             n_age,
             n_bad,
+            n_cohort,
+            self.cohort,
         )
         return subjects
 
