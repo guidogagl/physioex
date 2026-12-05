@@ -43,6 +43,7 @@ tracking = ["tensorboard>=2.14", "wandb>=0.16"]
 # Heavyweight, feature-specific deps imported lazily; install only if needed.
 foundation = ["transformers>=4.40.0"]  # REVE encoder (physioex.models.reve)
 datasets = ["mne>=1.6.0"]              # HOMEPAP EDF fallback reader (data.datasets.hpap)
+hsp = ["zarr>=3"]                      # HSP I0003 Zarr v3 per-night zips (data.datasets.hsp_pediatric)
 dev = ["ruff", "pytest", "pytest-cov", "black~=22.0"]
 legacy = ["pytorch_lightning>=2.5.0", "lightning>=2.5.0", "torchmetrics>=1.8.0"]
 explain = [

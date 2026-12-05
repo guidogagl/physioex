@@ -6,6 +6,17 @@ that publish to PyPI.
 
 ## Unreleased
 
+### Added
+- `HSPChallengeDataset` (`"hsp_challenge"`): the HSP nights of the PhysioNet/Moody Challenge 2026 Kaggle release
+  (S0001 MGH, I0002, I0006; 6,600 EDF nights). Health groups as in the Alzheimer/Parkinson adapters: `group="CI"` /
+  `"NCI"` from `Cognitive_Impairment`, plus `site`, `annotations="expert"|"caisr"` and `min_duration_hours`. Stages,
+  arousals, respiratory and limb events are read from the annotation EDFs with the codes of the Challenge page.
+- `HSPPediatricDataset` (`"hsp_i0003"`): HSP site I0003 (pediatric clinical PSG), read in place from per-night zips
+  holding the BIDS session and a Zarr v3 store (new optional extra `physioex[hsp]` = `zarr>=3`). Labels and events
+  are placed on the acquisition-clock stamps of `sleepstage.csv` / `eventannotations.csv`.
+- Both HSP adapters split 70/15/15 by patient over the whole cohort, so a patient never spans two splits and keeps
+  its split under any filter.
+
 ### Documentation
 - wav2sleep: the public Hugging Face checkpoint is a later version than the paper's model (receptive field of about 2 h
   instead of 10 h, about 1 % lower on the original test sets; confirmed by the authors in joncarter1/wav2sleep#2), and

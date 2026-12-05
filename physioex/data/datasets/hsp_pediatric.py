@@ -1,0 +1,487 @@
+"""HSP site I0003: pediatric clinical PSG (BDSP Human Sleep Project v3.0).
+
+Children and adolescents referred to a pediatric sleep laboratory. HSP ships
+no diagnoses for this site, so the whole cohort is one clinical group
+(``external_meta["group"] = "clinical"``); there is no healthy-control subset.
+
+Layout on disk: one ``ZIP_STORED`` zip per night, holding the BIDS session
+folder of the HSP release (a CCSHS-like channel subset)::
+
+    <root>/
+        I0003_psg_metadata_<date>.csv      optional: age, sex, study type
+        sub-I0003<PID>_ses-<N>.zip
+            sub-.../ses-N/sub-..._ses-N_scans.tsv
+            sub-.../ses-N/psg/..._task-psg_channels.tsv
+            sub-.../ses-N/psg/..._task-psg_eeg.json          RecordingDuration
+            sub-.../ses-N/psg/..._task-psg_sleepstage.csv
+            sub-.../ses-N/psg/..._task-psg_eventannotations.csv
+            sub-.../ses-N/psg/..._task-psg_eeg.zarr/<idx>/raw   Zarr v3, float32
+
+Each Zarr group ``<idx>`` carries ``attributes.tsz`` = name, unit,
+``rate_hz``. Rates are 200, 256 or 512 Hz depending on the night. EEG is
+monopolar (``c3``, ``c4``, ``m1``, ``m2``, ...) and is re-referenced through
+differential pairs (``("c4", "m1")``).
+
+Time base (checked on 60 nights, 05.12.2026): ``sample_stamp_*`` in
+``sleepstage.csv`` and ``Stamp`` in ``eventannotations.csv`` count samples of
+the night's acquisition clock (= the EEG rate) and signal sample 0 is the
+first ``sleepstage.csv`` row. Epochs sit on an exact 30 s grid from there;
+the ``epoch`` column skips 0 and is not used. Scoring may run up to ~90 s
+past the end of the signal: those epochs are dropped.
+
+Reading needs ``zarr>=3`` (``pip install physioex[hsp]``); the zips are read
+in place, nothing is extracted.
+"""
+from __future__ import annotations
+
+import csv
+import io
+import json
+import logging
+import os
+import zipfile
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+import numpy as np
+
+from physioex.data.base import BasePhysioDataset, SubjectSpec, get_data_root
+from physioex.data.datasets._hsp import (
+    parse_bids_id,
+    patient_grouped_splits,
+    standard_event,
+)
+from physioex.data.events import SleepEvent
+from physioex.data.readers.edf import EDFHeader, ResolvedChannel
+
+logger = logging.getLogger("physioex.data")
+
+STAGE_MAP: Dict[str, int] = {
+    "WAKE": 0,
+    "W": 0,
+    "N1": 1,
+    "N2": 2,
+    "N3": 3,
+    "N4": 3,  # R&K stage 4 -> N3
+    "REM": 4,
+    "R": 4,
+    "UNSCORED": -1,
+}
+
+HSP_ZARR_CHANNEL_PREFERENCES: Dict[str, List] = {
+    "EEG": [
+        "c4-m1",
+        ("c4", "m1"),
+        "c3-m2",
+        ("c3", "m2"),
+        "f4-m1",
+        ("f4", "m1"),
+        "f3-m2",
+        ("f3", "m2"),
+        "o2-m1",
+        ("o2", "m1"),
+        "o1-m2",
+        ("o1", "m2"),
+    ],
+    "EOG": ["e1-m2", ("e1", "m2"), "e2-m1", ("e2", "m1")],
+    "EMG": ["chin1-chin2", ("chin 1", "chin 2")],
+    "ECG": ["ecg"],
+    "PPG": ["pwave"],
+    "RESP": ["airflow", "ptaf", "cflow"],
+    "THX": ["chest"],
+    "ABD": ["abd"],
+}
+
+
+def _import_zarr():
+    try:
+        import zarr  # noqa: F401
+    except ImportError as exc:  # pragma: no cover - exercised via monkeypatch
+        raise ImportError(
+            "HSPPediatricDataset reads Zarr v3 stores: install it with "
+            "`pip install 'physioex[hsp]'` (zarr>=3)."
+        ) from exc
+    import zarr
+
+    return zarr
+
+
+class _NightZip:
+    """Index of one night's zip: member paths and Zarr channel table."""
+
+    def __init__(self, path: Path):
+        self.path = Path(path)
+        with zipfile.ZipFile(self.path) as z:
+            names = z.namelist()
+            roots = [n for n in names if n.endswith(".zarr/zarr.json")]
+            if not roots:
+                raise ValueError(f"no Zarr store in {self.path}")
+            self.zarr_root = roots[0][: -len("/zarr.json")]
+            depth = self.zarr_root.count("/") + 2
+            self.channels: Dict[str, Dict[str, Any]] = {}
+            for n in names:
+                if (
+                    n.startswith(self.zarr_root + "/")
+                    and n.endswith("/zarr.json")
+                    and n.count("/") == depth
+                ):
+                    attrs = json.loads(z.read(n)).get("attributes", {}).get("tsz", {})
+                    if attrs.get("kind", "continuous") != "continuous" or "name" not in attrs:
+                        continue
+                    group = n.split("/")[-2]
+                    raw = f"{self.zarr_root}/{group}/raw/zarr.json"
+                    shape = json.loads(z.read(raw)).get("shape", [0]) if raw in names else [0]
+                    self.channels[str(attrs["name"])] = {
+                        "group": group,
+                        "fs": float(attrs.get("rate_hz", 0.0)),
+                        "unit": str(attrs.get("unit", "")),
+                        "n": int(shape[0]) if shape else 0,
+                    }
+            self.members = {
+                key: next((n for n in names if n.endswith(suffix)), None)
+                for key, suffix in (
+                    ("eeg_json", "_eeg.json"),
+                    ("stages", "_sleepstage.csv"),
+                    ("events", "_eventannotations.csv"),
+                )
+            }
+
+    def read_text(self, key: str) -> Optional[str]:
+        member = self.members.get(key)
+        if member is None:
+            return None
+        with zipfile.ZipFile(self.path) as z:
+            return z.read(member).decode("utf-8", "replace")
+
+    def recording_duration_sec(self) -> Optional[float]:
+        txt = self.read_text("eeg_json")
+        if txt is None:
+            return None
+        dur = json.loads(txt).get("RecordingDuration")
+        if not dur:
+            return None
+        value, _, unit = str(dur).partition(" ")
+        scale = {"nanoseconds": 1e-9, "microseconds": 1e-6, "milliseconds": 1e-3}.get(
+            unit.strip(), 1.0
+        )
+        return float(value) * scale
+
+    def signal_duration_sec(self) -> float:
+        d = [c["n"] / c["fs"] for c in self.channels.values() if c["fs"] >= 100 and c["n"]]
+        return max(d) if d else 0.0
+
+
+class HSPPediatricDataset(BasePhysioDataset):
+    """HSP I0003 pediatric clinical PSG, read in place from per-night zips.
+
+    Args:
+        min_duration_hours: nights shorter than this are left out (from the
+            BIDS ``RecordingDuration``; nights without it are kept and judged
+            by their label length).
+        age_range: optional ``(min_years, max_years)`` on ``AgeAtVisit``,
+            inclusive; needs the metadata CSV.
+        root: directory with the zips (default ``<PHYSIOEX_DATA>/hsp-i0003``).
+    """
+
+    DATASET_NAME = "hsp_i0003"
+    DATASET_SUBDIR = "hsp-i0003"
+    DEFAULT_EPOCH_LENGTH_SEC = 30.0
+    CHANNEL_PREFERENCES = HSP_ZARR_CHANNEL_PREFERENCES
+
+    def __init__(
+        self,
+        min_duration_hours: float = 4.0,
+        age_range: Optional[Tuple[float, float]] = None,
+        root: Optional[str] = None,
+        **kwargs,
+    ):
+        if age_range is not None and len(age_range) != 2:
+            raise ValueError(f"age_range must be (min, max); got {age_range!r}")
+        if root is None:
+            root = str(get_data_root() / self.DATASET_SUBDIR)
+        self.min_duration_hours = float(min_duration_hours)
+        self.age_range = tuple(age_range) if age_range is not None else None
+        self._metadata = self._load_metadata(root)
+        self._nights: Dict[str, _NightZip] = {}
+        self._all_patients: List[str] = []
+        super().__init__(root=root, **kwargs)
+
+    # ------------------------------------------------------------------
+    # Metadata and night index
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _load_metadata(root: str) -> Dict[str, Dict[str, Any]]:
+        """Newest ``I0003_psg_metadata*.csv`` in ``root``, keyed by session stem."""
+        files = sorted(Path(root).glob("I0003_psg_metadata*.csv"))
+        if not files:
+            logger.warning("HSP I0003 metadata CSV not found in %s", root)
+            return {}
+        out: Dict[str, Dict[str, Any]] = {}
+        with open(files[-1], newline="") as f:
+            for row in csv.DictReader(f):
+                stem = f"{row['BIDSFolder']}_ses-{int(row['SessionID'])}"
+
+                def num(k):
+                    try:
+                        return float(row.get(k))
+                    except (TypeError, ValueError):
+                        return None
+
+                out[stem] = {
+                    "age": num("AgeAtVisit"),
+                    "age_days": num("AgeInDaysAtVisit"),
+                    "sex": row.get("SexDSC") or None,
+                    "study_type": row.get("StudyType") or None,
+                    "creation_time": row.get("CreationTime") or None,
+                }
+        return out
+
+    def _night(self, spec: SubjectSpec) -> _NightZip:
+        night = self._nights.get(spec.subject_id)
+        if night is None:
+            night = _NightZip(spec.edf_path)
+            self._nights[spec.subject_id] = night
+        return night
+
+    def _durations(self, zips: List[Path]) -> Dict[str, Optional[float]]:
+        """``RecordingDuration`` per zip, memoised in the cache (keyed by mtime)."""
+        memo_path = None
+        memo: Dict[str, Any] = {}
+        if self.cache_enabled:
+            memo_path = self.cache.dataset_root(self.DATASET_NAME) / "durations.json"
+            if memo_path.exists():
+                try:
+                    memo = json.loads(memo_path.read_text())
+                except Exception:
+                    memo = {}
+        out: Dict[str, Optional[float]] = {}
+        changed = False
+        for z in zips:
+            mtime = os.path.getmtime(z)
+            hit = memo.get(z.stem)
+            if hit is not None and hit.get("mtime") == mtime:
+                out[z.stem] = hit.get("duration")
+                continue
+            try:
+                dur = _NightZip(z).recording_duration_sec()
+            except Exception as exc:
+                logger.warning("[%s] cannot index %s: %s", self.DATASET_NAME, z.name, exc)
+                dur = None
+            out[z.stem] = dur
+            memo[z.stem] = {"mtime": mtime, "duration": dur}
+            changed = True
+        if memo_path is not None and changed:
+            try:
+                self.cache.save_json(memo_path, memo)
+            except Exception as exc:
+                logger.warning("Could not cache I0003 durations: %s", exc)
+        return out
+
+    # ------------------------------------------------------------------
+    # Subject discovery
+    # ------------------------------------------------------------------
+
+    def _list_subjects(self) -> List[SubjectSpec]:
+        root = Path(self.root)
+        zips = sorted(p for p in root.glob("sub-*_ses-*.zip"))
+        parsed = []
+        for z in zips:
+            try:
+                parsed.append((z, *parse_bids_id(z.stem)))
+            except ValueError:
+                continue
+        self._all_patients = sorted({pid for _, _, pid, _ in parsed})
+        min_sec = self.min_duration_hours * 3600.0
+        durations = self._durations([z for z, *_ in parsed]) if min_sec > 0 else {}
+        subjects: List[SubjectSpec] = []
+        n_short = n_age = 0
+        for z, site, pid, ses in parsed:
+            meta = {
+                "site": site,
+                "patient_id": pid,
+                "session": ses,
+                "group": "clinical",
+                **self._metadata.get(z.stem, {}),
+            }
+            dur = durations.get(z.stem)
+            if min_sec > 0 and dur is not None and dur < min_sec:
+                n_short += 1
+                continue
+            if self.age_range is not None:
+                age = meta.get("age")
+                if age is None or not (self.age_range[0] <= age <= self.age_range[1]):
+                    n_age += 1
+                    continue
+            subjects.append(
+                SubjectSpec(subject_id=z.stem, edf_path=z, label_path=z, external_meta=meta)
+            )
+        logger.info(
+            "[%s] %d nights; left out: %d shorter than %.1f h, %d outside age_range",
+            self.DATASET_NAME,
+            len(subjects),
+            n_short,
+            self.min_duration_hours,
+            n_age,
+        )
+        return subjects
+
+    # ------------------------------------------------------------------
+    # Signals
+    # ------------------------------------------------------------------
+
+    def _read_edf_header(self, spec: SubjectSpec) -> EDFHeader:
+        night = self._night(spec)
+        names = sorted(night.channels)
+        meta = spec.external_meta
+        dur = night.recording_duration_sec() or night.signal_duration_sec()
+        return EDFHeader(
+            available_channels=names,
+            channel_fs={n: night.channels[n]["fs"] for n in names},
+            channel_units={n: night.channels[n]["unit"] for n in names},
+            patient_meta={
+                "age": None if meta.get("age") is None else str(meta["age"]),
+                "sex": meta.get("sex"),
+                "patient_code": meta.get("patient_id"),
+                "birthdate": None,
+            },
+            duration_sec=float(dur),
+            source_mtime=float(os.path.getmtime(spec.edf_path)),
+        )
+
+    @staticmethod
+    def _physical_names(resolved: ResolvedChannel) -> List[str]:
+        phys = resolved.physical
+        return list(phys) if isinstance(phys, (tuple, list)) else [phys]
+
+    def _read_zarr(self, spec: SubjectSpec, names: List[str]) -> List[Tuple[np.ndarray, float]]:
+        zarr = _import_zarr()
+        night = self._night(spec)
+        store = zarr.storage.ZipStore(str(spec.edf_path), mode="r")
+        try:
+            group = zarr.open_group(store, path=night.zarr_root, mode="r")
+            by_upper = {k.upper(): k for k in night.channels}
+            out = []
+            for name in names:
+                ch = night.channels[by_upper.get(str(name).upper(), name)]
+                out.append((np.asarray(group[f"{ch['group']}/raw"][:], dtype=np.float32), ch["fs"]))
+            return out
+        finally:
+            store.close()
+
+    def _read_subject_channel(
+        self, spec: SubjectSpec, resolved: ResolvedChannel
+    ) -> Tuple[np.ndarray, float]:
+        names = self._physical_names(resolved)
+        if resolved.is_differential:
+            (sa, fa), (sb, fb) = self._read_zarr(spec, names)
+            if fa != fb:
+                raise ValueError(
+                    f"{spec.subject_id}: differential pair {names} has rates {fa} != {fb}"
+                )
+            m = min(sa.shape[0], sb.shape[0])
+            return sa[:m] - sb[:m], fa
+        (sig, fs), = self._read_zarr(spec, names)
+        return sig, fs
+
+    def _channel_header(self, spec: SubjectSpec, resolved: ResolvedChannel) -> Dict:
+        try:
+            name = str(self._physical_names(resolved)[0]).upper()
+            chans = self._night(spec).channels
+            key = next(k for k in chans if k.upper() == name)
+            return {"physical_dimension": chans[key]["unit"]}
+        except Exception:
+            return {}
+
+    # ------------------------------------------------------------------
+    # Labels and events
+    # ------------------------------------------------------------------
+
+    def _time_base(self, spec: SubjectSpec, rows: List[Dict[str, str]]) -> Tuple[float, float]:
+        """``(s0, rate)``: stamp of signal sample 0 and the stamp clock rate.
+
+        The clock rate is the channel rate closest to the stamp span divided
+        by the signal duration (it equals the EEG rate of the night).
+        """
+        night = self._night(spec)
+        s0 = float(rows[0]["sample_stamp_start"])
+        span = float(rows[-1]["sample_stamp_end"]) - s0 + 1.0
+        dur = night.signal_duration_sec() or (night.recording_duration_sec() or 0.0)
+        rates = sorted({c["fs"] for c in night.channels.values() if c["fs"] >= 100})
+        if not rates:
+            raise ValueError(f"{spec.subject_id}: no channel at >= 100 Hz")
+        if dur <= 0:
+            return s0, rates[-1]
+        est = span / dur
+        return s0, min(rates, key=lambda r: abs(r - est))
+
+    def _stage_rows(self, spec: SubjectSpec) -> List[Dict[str, str]]:
+        txt = self._night(spec).read_text("stages")
+        if txt is None:
+            raise ValueError(f"{spec.subject_id}: no sleepstage.csv")
+        rows = list(csv.DictReader(io.StringIO(txt)))
+        if not rows:
+            raise ValueError(f"{spec.subject_id}: empty sleepstage.csv")
+        return rows
+
+    def _read_subject_labels(self, spec: SubjectSpec) -> np.ndarray:
+        rows = self._stage_rows(spec)
+        s0, rate = self._time_base(spec, rows)
+        epoch_samples = rate * self.epoch_length_sec
+        idx = []
+        for r in rows:
+            stage = str(r["sleep_stage"]).strip().upper()
+            if stage not in STAGE_MAP:
+                raise ValueError(f"{spec.subject_id}: unknown sleep_stage {stage!r}")
+            idx.append((int(round((float(r["sample_stamp_start"]) - s0) / epoch_samples)), STAGE_MAP[stage]))
+        labels = np.full(max(i for i, _ in idx) + 1, -1, dtype=np.int16)
+        for i, stage in idx:
+            if i >= 0:
+                labels[i] = stage
+        n_signal = int(self._night(spec).signal_duration_sec() // self.epoch_length_sec)
+        return labels[:n_signal] if n_signal > 0 else labels
+
+    def _read_subject_events(self, spec: SubjectSpec) -> List[SleepEvent]:
+        txt = self._night(spec).read_text("events")
+        if txt is None:
+            return []
+        s0, rate = self._time_base(spec, self._stage_rows(spec))
+        events: List[SleepEvent] = []
+        for r in csv.DictReader(io.StringIO(txt)):
+            mapped = standard_event(r.get("Standardised Event", ""))
+            if mapped is None:
+                continue
+            try:
+                onset = (float(r["Stamp"]) - s0) / rate
+            except (TypeError, ValueError, KeyError):
+                continue
+            if onset < 0:
+                continue
+            try:
+                dur = float(r.get("Duration") or 0.0)
+            except ValueError:
+                dur = 0.0
+            events.append(
+                SleepEvent(
+                    type=mapped[0],
+                    concept=mapped[1],
+                    onset_sec=onset,
+                    duration_sec=dur,
+                    extra={"label": r.get("Standardised Event")},
+                )
+            )
+        events.sort(key=lambda e: e.onset_sec)
+        return events
+
+    # ------------------------------------------------------------------
+    # Splits
+    # ------------------------------------------------------------------
+
+    def get_splits(self, fold: int = 0):
+        """70/15/15 by patient over every zip in ``root`` (seed ``42 + fold``).
+
+        Patients with several nights stay in one split, whatever duration or
+        age filter this instance uses.
+        """
+        pairs = [(s.subject_id, s.external_meta["patient_id"]) for s in self._subjects]
+        return patient_grouped_splits(pairs, self._all_patients or [p for _, p in pairs], fold)
