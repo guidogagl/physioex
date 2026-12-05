@@ -243,6 +243,13 @@ def test_i0003_filters(i0003_root, tmp_path):
     assert "sub-I0003000000003_ses-1" not in ds.get_subjects()
     young = _ped(i0003_root, tmp_path, age_range=(0, 6))
     assert sorted(young.get_subjects()) == ["sub-I0003000000001_ses-1", "sub-I0003000000001_ses-2"]
+    # 7 scored epochs: 210 s of a 300-s night = 0.7; the 120-s night is capped at 1.0.
+    ds = _ped(i0003_root, tmp_path / "c2")
+    assert ds.get_subject_metadata("sub-I0003000000002_ses-1")["scored_fraction"] == pytest.approx(0.7)
+    strict = _ped(i0003_root, tmp_path / "c3", min_scored_fraction=0.8)
+    assert strict.get_subjects() == ["sub-I0003000000003_ses-1"]
+    with pytest.raises(ValueError):
+        _ped(i0003_root, tmp_path, min_scored_fraction=1.5)
 
 
 def test_i0003_labels_events_signal(i0003_root, tmp_path):

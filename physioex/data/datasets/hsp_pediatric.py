@@ -177,6 +177,20 @@ class _NightZip:
         return max(d) if d else 0.0
 
 
+def _scored_fraction(night: "_NightZip") -> Optional[float]:
+    """Scored 30-s epochs (W/N1/N2/N3/REM) times 30 s over the signal length."""
+    txt = night.read_text("stages")
+    signal_sec = night.signal_duration_sec()
+    if txt is None or signal_sec <= 0:
+        return 0.0 if txt is None else None
+    scored = sum(
+        1
+        for r in csv.DictReader(io.StringIO(txt))
+        if STAGE_MAP.get(str(r.get("sleep_stage", "")).strip().upper(), -1) >= 0
+    )
+    return min(1.0, scored * 30.0 / signal_sec)
+
+
 class HSPPediatricDataset(BasePhysioDataset):
     """HSP I0003 pediatric clinical PSG, read in place from per-night zips.
 
@@ -184,6 +198,9 @@ class HSPPediatricDataset(BasePhysioDataset):
         min_duration_hours: nights shorter than this are left out (from the
             BIDS ``RecordingDuration``; nights without it are kept and judged
             by their label length).
+        min_scored_fraction: nights whose scored epochs (W/N1/N2/N3/REM)
+            cover less than this fraction of the signal are left out: some
+            stage files stop early or are mostly UNSCORED. 0 keeps all.
         age_range: optional ``(min_years, max_years)`` on ``AgeAtVisit``,
             inclusive; needs the metadata CSV.
         root: directory with the zips (default ``<PHYSIOEX_DATA>/hsp-i0003``).
@@ -197,6 +214,7 @@ class HSPPediatricDataset(BasePhysioDataset):
     def __init__(
         self,
         min_duration_hours: float = 4.0,
+        min_scored_fraction: float = 0.5,
         age_range: Optional[Tuple[float, float]] = None,
         root: Optional[str] = None,
         **kwargs,
@@ -205,7 +223,10 @@ class HSPPediatricDataset(BasePhysioDataset):
             raise ValueError(f"age_range must be (min, max); got {age_range!r}")
         if root is None:
             root = str(get_data_root() / self.DATASET_SUBDIR)
+        if not 0.0 <= float(min_scored_fraction) <= 1.0:
+            raise ValueError(f"min_scored_fraction must be in [0, 1]; got {min_scored_fraction!r}")
         self.min_duration_hours = float(min_duration_hours)
+        self.min_scored_fraction = float(min_scored_fraction)
         self.age_range = tuple(age_range) if age_range is not None else None
         self._metadata = self._load_metadata(root)
         self._nights: Dict[str, _NightZip] = {}
@@ -250,24 +271,29 @@ class HSPPediatricDataset(BasePhysioDataset):
             self._nights[spec.subject_id] = night
         return night
 
-    def _durations(self, zips: List[Path]) -> Dict[str, Optional[float]]:
-        """``RecordingDuration`` per zip, memoised in the cache (keyed by mtime)."""
+    def _night_stats(self, zips: List[Path]) -> Dict[str, Dict[str, Optional[float]]]:
+        """Per-zip ``duration`` (``RecordingDuration``, s) and ``scored_fraction``.
+
+        ``scored_fraction`` = scored 30-s epochs (W/N1/N2/N3/REM) over the signal
+        length; None when the zip cannot be indexed. Memoised in the cache,
+        keyed by zip mtime.
+        """
         memo_path = None
         memo: Dict[str, Any] = {}
         if self.cache_enabled:
-            memo_path = self.cache.dataset_root(self.DATASET_NAME) / "durations.json"
+            memo_path = self.cache.dataset_root(self.DATASET_NAME) / "night_stats.json"
             if memo_path.exists():
                 try:
                     memo = json.loads(memo_path.read_text())
                 except Exception:
                     memo = {}
-        out: Dict[str, Optional[float]] = {}
+        out: Dict[str, Dict[str, Optional[float]]] = {}
         todo: List[Tuple[Path, float]] = []
         for z in zips:
             mtime = os.path.getmtime(z)
             hit = memo.get(z.stem)
             if hit is not None and hit.get("mtime") == mtime:
-                out[z.stem] = hit.get("duration")
+                out[z.stem] = {k: hit.get(k) for k in ("duration", "scored_fraction")}
             else:
                 todo.append((z, mtime))
 
@@ -277,17 +303,20 @@ class HSPPediatricDataset(BasePhysioDataset):
             try:
                 self.cache.save_json(memo_path, memo)
             except Exception as exc:
-                logger.warning("Could not cache I0003 durations: %s", exc)
+                logger.warning("Could not cache I0003 night stats: %s", exc)
 
-        def index(z: Path) -> Optional[float]:
+        def index(z: Path) -> Dict[str, Optional[float]]:
             # The night index is kept: the header pass needs it right after.
             try:
                 night = _NightZip(z)
             except Exception as exc:
                 logger.warning("[%s] cannot index %s: %s", self.DATASET_NAME, z.name, exc)
-                return None
+                return {"duration": None, "scored_fraction": None}
             self._nights[z.stem] = night
-            return night.recording_duration_sec()
+            return {
+                "duration": night.recording_duration_sec(),
+                "scored_fraction": _scored_fraction(night),
+            }
 
         if todo:
             # Opening thousands of zips on a network file system is I/O bound:
@@ -298,12 +327,12 @@ class HSPPediatricDataset(BasePhysioDataset):
                 for i, fut in enumerate(as_completed(futures), 1):
                     z, mtime = futures[fut]
                     try:
-                        dur = fut.result()
+                        stats = fut.result()
                     except Exception as exc:
                         logger.warning("[%s] cannot index %s: %s", self.DATASET_NAME, z.name, exc)
-                        dur = None
-                    out[z.stem] = dur
-                    memo[z.stem] = {"mtime": mtime, "duration": dur}
+                        stats = {"duration": None, "scored_fraction": None}
+                    out[z.stem] = stats
+                    memo[z.stem] = {"mtime": mtime, **stats}
                     if i % 500 == 0:
                         logger.info("[%s] indexed %d/%d zips", self.DATASET_NAME, i, len(todo))
                         save()
@@ -325,9 +354,10 @@ class HSPPediatricDataset(BasePhysioDataset):
                 continue
         self._all_patients = sorted({pid for _, _, pid, _ in parsed})
         min_sec = self.min_duration_hours * 3600.0
-        durations = self._durations([z for z, *_ in parsed]) if min_sec > 0 else {}
+        need_stats = min_sec > 0 or self.min_scored_fraction > 0
+        stats = self._night_stats([z for z, *_ in parsed]) if need_stats else {}
         subjects: List[SubjectSpec] = []
-        n_short = n_age = 0
+        n_short = n_unscored = n_age = 0
         for z, site, pid, ses in parsed:
             meta = {
                 "site": site,
@@ -336,10 +366,16 @@ class HSPPediatricDataset(BasePhysioDataset):
                 "group": "clinical",
                 **self._metadata.get(z.stem, {}),
             }
-            dur = durations.get(z.stem)
+            st = stats.get(z.stem, {})
+            dur = st.get("duration")
             if min_sec > 0 and dur is not None and dur < min_sec:
                 n_short += 1
                 continue
+            frac = st.get("scored_fraction")
+            if self.min_scored_fraction > 0 and frac is not None and frac < self.min_scored_fraction:
+                n_unscored += 1
+                continue
+            meta["scored_fraction"] = frac
             if self.age_range is not None:
                 age = meta.get("age")
                 if age is None or not (self.age_range[0] <= age <= self.age_range[1]):
@@ -349,11 +385,14 @@ class HSPPediatricDataset(BasePhysioDataset):
                 SubjectSpec(subject_id=z.stem, edf_path=z, label_path=z, external_meta=meta)
             )
         logger.info(
-            "[%s] %d nights; left out: %d shorter than %.1f h, %d outside age_range",
+            "[%s] %d nights; left out: %d shorter than %.1f h, %d scored < %.0f%%, "
+            "%d outside age_range",
             self.DATASET_NAME,
             len(subjects),
             n_short,
             self.min_duration_hours,
+            n_unscored,
+            100 * self.min_scored_fraction,
             n_age,
         )
         return subjects

@@ -13,7 +13,9 @@ that publish to PyPI.
   arousals, respiratory and limb events are read from the annotation EDFs with the codes of the Challenge page.
 - `HSPPediatricDataset` (`"hsp_i0003"`): HSP site I0003 (pediatric clinical PSG), read in place from per-night zips
   holding the BIDS session and a Zarr v3 store (new optional extra `physioex[hsp]` = `zarr>=3`). Labels and events
-  are placed on the acquisition-clock stamps of `sleepstage.csv` / `eventannotations.csv`.
+  are placed on the acquisition-clock stamps of `sleepstage.csv` / `eventannotations.csv`. Filters: `min_duration_hours`,
+  `min_scored_fraction` (default 0.5: drops nights whose stage file stops early or is mostly unscored) and `age_range`
+  (the site also holds adult visits).
 - Both HSP adapters split 70/15/15 by patient over the whole cohort, so a patient never spans two splits and keeps
   its split under any filter.
 
