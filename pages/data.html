@@ -500,15 +500,34 @@ The <code class="docutils literal notranslate"><span class="pre">subset</span></
 at 500 Hz.</p></li>
 </ul>
 </section>
+<section id="human-sleep-project-hsp">
+<h3>Human Sleep Project (HSP)<a class="headerlink" href="#human-sleep-project-hsp" title="Link to this heading">#</a></h3>
+<p>Clinical polysomnography from the <a class="reference external" href="https://bdsp.io/content/hsp/">Human Sleep Project</a>, distributed by
+the Brain Data Science Platform under a credentialed data use agreement. Both readers group the splits by
+patient (70/15/15, seed <code class="docutils literal notranslate"><span class="pre">42</span> <span class="pre">+</span> <span class="pre">fold</span></code>), so repeat nights of one patient never cross splits, and record the
+requested channels absent from a night in <code class="docutils literal notranslate"><span class="pre">subject[&quot;missing_channels&quot;]</span></code> (those channels are zero-filled).</p>
+<ul class="simple">
+<li><p><strong>HSP, Moody Challenge 2026 release</strong> (<code class="docutils literal notranslate"><span class="pre">hsp_challenge</span></code>). 6,600 EDF nights from three sites (S0001,
+I0002, I0006) with expert and CAISR automatic annotations. <code class="docutils literal notranslate"><span class="pre">group</span></code> selects cognitively impaired (<code class="docutils literal notranslate"><span class="pre">&quot;CI&quot;</span></code>)
+or not impaired (<code class="docutils literal notranslate"><span class="pre">&quot;NCI&quot;</span></code>) patients, <code class="docutils literal notranslate"><span class="pre">site</span></code> one site, <code class="docutils literal notranslate"><span class="pre">annotations</span></code> the label source (<code class="docutils literal notranslate"><span class="pre">&quot;expert&quot;</span></code> or
+<code class="docutils literal notranslate"><span class="pre">&quot;caisr&quot;</span></code>). <code class="docutils literal notranslate"><span class="pre">min_followup_years</span></code> keeps only NCI patients followed at least that long (off by default).
+Respiratory, arousal and limb-movement events are read from the annotation EDF.</p></li>
+<li><p><strong>HSP, site I0003</strong> (<code class="docutils literal notranslate"><span class="pre">hsp_i0003</span></code>). 8,533 nights, mostly pediatric, stored as one zipped Zarr v3 store
+per night and read in place (install the <code class="docutils literal notranslate"><span class="pre">hsp</span></code> extra: <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;physioex[hsp]&quot;</span></code>). <code class="docutils literal notranslate"><span class="pre">cohort</span></code> selects
+<code class="docutils literal notranslate"><span class="pre">&quot;pediatric&quot;</span></code> (under 18) or <code class="docutils literal notranslate"><span class="pre">&quot;adult&quot;</span></code> nights; <code class="docutils literal notranslate"><span class="pre">min_scored_fraction</span></code> (default 0.5) drops nights whose
+hypnogram covers less than that share of the signal. Respiratory, arousal and limb-movement events are
+read from the event annotations. Cohort variants share one cache.</p></li>
+</ul>
+</section>
 </section>
 <section id="resolving-a-dataset-by-name">
 <h2>Resolving a dataset by name<a class="headerlink" href="#resolving-a-dataset-by-name" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">physioex.data.datasets</span></code> exposes a registry of the 15 concrete datasets:</p>
+<p><code class="docutils literal notranslate"><span class="pre">physioex.data.datasets</span></code> exposes a registry of the 17 concrete datasets:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_dataset</span><span class="p">,</span> <span class="n">available_datasets</span>
 
 <span class="n">available_datasets</span><span class="p">()</span>
-<span class="c1"># ['alzheimers', 'ccshs', 'cfs', 'chat', 'dcsm', 'hmc', 'hpap', 'mass', 'mesa',</span>
-<span class="c1">#  'mros', 'parkinsons', 'shhs', 'sleepedf', 'stages', 'wsc']</span>
+<span class="c1"># ['alzheimers', 'ccshs', 'cfs', 'chat', 'dcsm', 'hmc', 'hpap', 'hsp_challenge',</span>
+<span class="c1">#  'hsp_i0003', 'mass', 'mesa', 'mros', 'parkinsons', 'shhs', 'sleepedf', 'stages', 'wsc']</span>
 
 <span class="n">HMCDataset</span> <span class="o">=</span> <span class="n">get_dataset</span><span class="p">(</span><span class="s2">"hmc"</span><span class="p">)</span>   <span class="c1"># the class, not an instance</span>
 </pre></div>
@@ -1126,6 +1145,7 @@ The collate sorts channels by (modality, index) for deterministic ordering.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#public-datasets">Public datasets</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nsrr-datasets">NSRR datasets</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#other-datasets">Other datasets</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#human-sleep-project-hsp">Human Sleep Project (HSP)</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#resolving-a-dataset-by-name">Resolving a dataset by name</a></li>

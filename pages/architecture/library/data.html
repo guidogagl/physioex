@@ -461,6 +461,8 @@ lazy, content-addressed pipeline. Source: <code class="docutils literal notransl
     BasePhysioDataset &lt;|-- STAGESDataset
     BasePhysioDataset &lt;|-- AlzheimersDataset
     BasePhysioDataset &lt;|-- ParkinsonsDataset
+    BasePhysioDataset &lt;|-- HSPChallengeDataset
+    BasePhysioDataset &lt;|-- HSPPediatricDataset
     _NSRRBaseDataset &lt;|-- MESADataset
     _NSRRBaseDataset &lt;|-- MrOSDataset
     _NSRRBaseDataset &lt;|-- SHHSDataset
@@ -468,9 +470,9 @@ lazy, content-addressed pipeline. Source: <code class="docutils literal notransl
     _NSRRBaseDataset &lt;|-- CCSHSDataset
     MultiDataset o-- &quot;N&quot; BasePhysioDataset
     BasePhysioDataset ..&gt; SubjectSpec : yields
-    </pre><p>The 13 concrete datasets are resolved by name from a <strong>string registry</strong> in
+    </pre><p>The 17 concrete datasets are resolved by name from a <strong>string registry</strong> in
 <code class="docutils literal notranslate"><span class="pre">physioex/data/datasets/__init__.py</span></code> — <code class="docutils literal notranslate"><span class="pre">get_dataset(name)</span></code> / <code class="docutils literal notranslate"><span class="pre">available_datasets()</span></code>;
-keys: <code class="docutils literal notranslate"><span class="pre">hmc,</span> <span class="pre">sleepedf,</span> <span class="pre">dcsm,</span> <span class="pre">mesa,</span> <span class="pre">mros,</span> <span class="pre">hpap,</span> <span class="pre">ccshs,</span> <span class="pre">wsc,</span> <span class="pre">mass,</span> <span class="pre">alzheimers,</span> <span class="pre">parkinsons,</span> <span class="pre">shhs,</span> <span class="pre">stages</span></code>.</p>
+keys: <code class="docutils literal notranslate"><span class="pre">hmc,</span> <span class="pre">sleepedf,</span> <span class="pre">dcsm,</span> <span class="pre">mesa,</span> <span class="pre">mros,</span> <span class="pre">hpap,</span> <span class="pre">ccshs,</span> <span class="pre">cfs,</span> <span class="pre">chat,</span> <span class="pre">wsc,</span> <span class="pre">mass,</span> <span class="pre">alzheimers,</span> <span class="pre">parkinsons,</span> <span class="pre">shhs,</span> <span class="pre">stages,</span> <span class="pre">hsp_challenge,</span> <span class="pre">hsp_i0003</span></code>.</p>
 <section id="legacy-deprecated">
 <h3>Legacy (deprecated)<a class="headerlink" href="#legacy-deprecated" title="Link to this heading">#</a></h3>
 <pre  class="mermaid">
@@ -591,7 +593,9 @@ the batch dict (<code class="docutils literal notranslate"><span class="pre">sig
 <code class="docutils literal notranslate"><span class="pre">CHANNEL_PREFERENCES</span></code>, <code class="docutils literal notranslate"><span class="pre">DEFAULT_EPOCH_LENGTH_SEC</span></code>, and constructor extras where
 relevant: <code class="docutils literal notranslate"><span class="pre">MASSDataset(cohort)</span></code>, <code class="docutils literal notranslate"><span class="pre">SHHSDataset(visit)</span></code>, <code class="docutils literal notranslate"><span class="pre">WSCDataset(visit)</span></code>,
 <code class="docutils literal notranslate"><span class="pre">STAGESDataset(site,</span> <span class="pre">recording)</span></code>, <code class="docutils literal notranslate"><span class="pre">AlzheimersDataset(subset)</span></code>,
-<code class="docutils literal notranslate"><span class="pre">ParkinsonsDataset(recording,</span> <span class="pre">group)</span></code>, <code class="docutils literal notranslate"><span class="pre">HPAPDataset(subset)</span></code>. The four NSRR
+<code class="docutils literal notranslate"><span class="pre">ParkinsonsDataset(recording,</span> <span class="pre">group)</span></code>, <code class="docutils literal notranslate"><span class="pre">HPAPDataset(subset)</span></code>,
+<code class="docutils literal notranslate"><span class="pre">HSPChallengeDataset(group,</span> <span class="pre">site,</span> <span class="pre">annotations,</span> <span class="pre">min_followup_years)</span></code>,
+<code class="docutils literal notranslate"><span class="pre">HSPPediatricDataset(cohort,</span> <span class="pre">min_scored_fraction)</span></code>. The four NSRR
 datasets subclass <code class="docutils literal notranslate"><span class="pre">_NSRRBaseDataset</span></code> (shared XML annotation handling).</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">MultiDataset</span></code> (<code class="docutils literal notranslate"><span class="pre">multi.py</span></code>)</strong> — concatenates N <code class="docutils literal notranslate"><span class="pre">BasePhysioDataset</span></code> into one
 flat index with coordinated <code class="docutils literal notranslate"><span class="pre">split(fold)</span></code> (returns <code class="docutils literal notranslate"><span class="pre">(dataset_idx,</span> <span class="pre">subject_id)</span></code>

@@ -77,16 +77,34 @@ tested on the real recordings.
   40 healthy older adults) with up to 157 recordings (night and nap): bipolar EEG, EOG, chin EMG and ECG
   at 500 Hz.
 
+### Human Sleep Project (HSP)
+
+Clinical polysomnography from the [Human Sleep Project](https://bdsp.io/content/hsp/), distributed by
+the Brain Data Science Platform under a credentialed data use agreement. Both readers group the splits by
+patient (70/15/15, seed `42 + fold`), so repeat nights of one patient never cross splits, and record the
+requested channels absent from a night in `subject["missing_channels"]` (those channels are zero-filled).
+
+- **HSP, Moody Challenge 2026 release** (`hsp_challenge`). 6,600 EDF nights from three sites (S0001,
+  I0002, I0006) with expert and CAISR automatic annotations. `group` selects cognitively impaired (`"CI"`)
+  or not impaired (`"NCI"`) patients, `site` one site, `annotations` the label source (`"expert"` or
+  `"caisr"`). `min_followup_years` keeps only NCI patients followed at least that long (off by default).
+  Respiratory, arousal and limb-movement events are read from the annotation EDF.
+- **HSP, site I0003** (`hsp_i0003`). 8,533 nights, mostly pediatric, stored as one zipped Zarr v3 store
+  per night and read in place (install the `hsp` extra: `pip install "physioex[hsp]"`). `cohort` selects
+  `"pediatric"` (under 18) or `"adult"` nights; `min_scored_fraction` (default 0.5) drops nights whose
+  hypnogram covers less than that share of the signal. Respiratory, arousal and limb-movement events are
+  read from the event annotations. Cohort variants share one cache.
+
 ## Resolving a dataset by name
 
-`physioex.data.datasets` exposes a registry of the 15 concrete datasets:
+`physioex.data.datasets` exposes a registry of the 17 concrete datasets:
 
 ```python
 from physioex.data.datasets import get_dataset, available_datasets
 
 available_datasets()
-# ['alzheimers', 'ccshs', 'cfs', 'chat', 'dcsm', 'hmc', 'hpap', 'mass', 'mesa',
-#  'mros', 'parkinsons', 'shhs', 'sleepedf', 'stages', 'wsc']
+# ['alzheimers', 'ccshs', 'cfs', 'chat', 'dcsm', 'hmc', 'hpap', 'hsp_challenge',
+#  'hsp_i0003', 'mass', 'mesa', 'mros', 'parkinsons', 'shhs', 'sleepedf', 'stages', 'wsc']
 
 HMCDataset = get_dataset("hmc")   # the class, not an instance
 ```
