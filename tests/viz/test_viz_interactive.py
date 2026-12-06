@@ -233,6 +233,6 @@ def test_night_browser_hypnogram_reaches_the_end(tmp_path):
 def test_night_browser_budget_and_raw_warnings(tmp_path):
     n = _night(hours=8.0)
     with pytest.warns(UserWarning) as rec:
-        ia.night_browser(n, tmp_path / "w.html", budget_mb=6.0, raw_mb=1.0)
+        ia.night_browser(n, tmp_path / "w.html", budget_mb=5.5, raw_mb=1.0)
     msgs = " ".join(str(w.message) for w in rec)
-    assert "budget_mb=6" in msgs and "raw_mb=1" in msgs
+    assert "budget_mb=5.5" in msgs and "raw_mb=1" in msgs

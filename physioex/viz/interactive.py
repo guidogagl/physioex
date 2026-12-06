@@ -47,6 +47,9 @@ from .signals import _display_filter
 PYRAMID_LEVELS = (30.0, 5.0, 1.0, 0.25, 1 / 16, 1 / 64)
 #: Envelope bins drawn at most per trace after a zoom.
 MAX_BINS_IN_VIEW = 4000
+#: Modalities that get the real-sample level (waveforms); slow channels
+#: (respiration, SpO2) are already waveforms at the envelope levels.
+RAW_MODALITIES = ("EEG", "EOG", "EMG", "ECG", "LEG")
 #: Rough size of the embedded plotly.js bundle, MB (counted in the budget).
 _PLOTLYJS_MB = 4.8
 
@@ -600,7 +603,7 @@ def night_browser(
     rel_norm: str = "share",
     channels: Optional[Sequence[str]] = None,
     budget_mb: float = 20.0,
-    raw_mb: float = 60.0,
+    raw_mb: float = 40.0,
     epoch_links: Optional[Dict[int, str]] = None,
     title: Optional[str] = None,
     filters: bool = True,
@@ -616,8 +619,9 @@ def night_browser(
 
     Signals are min/max envelopes that refine on zoom (pyramid levels from
     one epoch down to 1/64 s, as ``budget_mb`` allows). Views of about 30 s
-    or less show the real samples, 8-bit per epoch, for the channels that fit
-    in ``raw_mb``. The y range of each signal re-fits the visible data on
+    or less show the real samples, 8-bit per epoch, for the EEG, EOG, EMG,
+    ECG and leg channels that fit in ``raw_mb`` (about 9 MB per channel for
+    8 h at 256 Hz). The y range of each signal re-fits the visible data on
     every zoom; the "y: fixed" button keeps it still.
 
     Navigation: drag or scroll to zoom, double-click for the whole night;
@@ -629,8 +633,10 @@ def night_browser(
         path: output ``.html`` file.
         budget_mb: size budget of the envelope pyramid (plotly.js included);
             finer levels that do not fit are dropped, with a warning.
-        raw_mb: extra budget for the real-sample level; ``0`` turns it off.
-            Channels are added in display order until it is used up.
+        raw_mb: extra budget for the real-sample level (default 40 MB, four
+            8-h channels at 256 Hz); ``0`` turns it off. Channels are added in
+            display order until it is used up. Larger files load slower (a
+            50-MB file takes about 4 s).
         rel_norm: ``"share"`` (default, each row's share of the epoch total,
             as in :func:`plot_attribution_night`) or ``"global"``.
         epoch_links: ``{epoch (0-based): url}``; clicking that epoch in a
@@ -665,7 +671,7 @@ def night_browser(
             fs_max = max(s.fs for s in sigs)
             cand = [es] + [b for b in PYRAMID_LEVELS[1:] if b < es]
             cand = [b for b in cand if b >= 1.0 / fs_max]
-            if len(levels) < len(cand):
+            if len(levels) < len(cand) and levels[-1] > 1.0:
                 nxt = cand[len(levels)]
                 need = _PLOTLYJS_MB + sum(
                     len(sigs) * (nsec / b) * 16 / 3 / 1e6
@@ -680,11 +686,12 @@ def night_browser(
         pyr = _pyramid(obj, st["levels"])
         raw = None
         raw_size = obj.data.shape[0] * 4 / 3 / 1e6
-        if raw_mb > 0 and raw_size <= st["raw_left"]:
-            raw = _raw_chunks(obj, st["es"])
-            st["raw_left"] -= raw_size
-        elif raw_mb > 0:
-            st["no_raw"].append(obj.name)
+        if raw_mb > 0 and obj.modality in RAW_MODALITIES:
+            if raw_size <= st["raw_left"]:
+                raw = _raw_chunks(obj, st["es"])
+                st["raw_left"] -= raw_size
+            else:
+                st["no_raw"].append(obj.name)
         pyramids.append(
             {
                 "trace": len(fig.data),

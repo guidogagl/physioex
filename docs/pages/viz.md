@@ -84,10 +84,13 @@ reference and predicted hypnograms, the hypnodensity, event lanes and an
 own-epoch relevance heatmap share one time axis. Each channel is stored as a
 min/max envelope at several bin widths (one epoch down to 1/64 s, as far as
 `budget_mb`, default 20 MB, allows), and the file swaps the envelope on every
-zoom. Views of about 30 s or less show the real samples, stored at 8 bit per
-epoch within `raw_mb` (default 60 MB; `raw_mb=0` turns it off). An 8-hour
-night of 6 channels at 256 Hz takes about 10 MB without the samples. Both
-budgets warn when they drop a level or a channel. Display filters and
+zoom. Views of about 30 s or less show the real samples of the EEG, EOG,
+EMG, ECG and leg channels, stored at 8 bit per epoch within `raw_mb`
+(default 40 MB, about four 8-hour channels at 256 Hz; `raw_mb=0` turns it
+off). Respiration and SpO2 are already smooth at the envelope levels. An
+8-hour night of 6 channels at 256 Hz takes about 10 MB without the samples
+and opens in about 1.5 s; with four channels of samples it is about 45 MB and
+opens in about 4 s. A warning says which channels did not fit. Display filters and
 negative-up EEG/EOG follow the static plots (`filters=`, `negative_up=`).
 
 Each signal row re-fits its y range to the visible data on every zoom; the
