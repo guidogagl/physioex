@@ -137,10 +137,10 @@ def plot_night(
         out["spectrogram"].set_title(spec_src.name, loc="left", fontsize="small")
     if "reference" in out:
         plot_hypnogram(night.labels, ax=out["reference"], n_classes=nc, **kw)
-        out["reference"].set_ylabel("reference")
+        out["reference"].set_ylabel("reference", rotation=0, ha="right", va="center")
     if "hypnogram" in out:
         plot_hypnogram(h, ref=night.labels, ax=out["hypnogram"], n_classes=nc, **kw)
-        out["hypnogram"].set_ylabel("predicted")
+        out["hypnogram"].set_ylabel("predicted", rotation=0, ha="right", va="center")
     if "hypnodensity" in out:
         plot_hypnodensity(p, ax=out["hypnodensity"], **kw)
     ta = TimeAxis(xaxis, es, st)
@@ -174,10 +174,10 @@ def plot_night(
                 tot = np.nansum(r, axis=1, keepdims=True)
                 r = r / np.where(tot > 0, tot, np.nan)
             nrm, cmap = relevance_norm(False, 1.0)
-            rel_lab = "share of epoch Σ|R| (own epoch)"
+            rel_lab = "share of Σ|R|"
         elif rel_norm == "global":
             nrm, cmap = relevance_norm(False, robust_vmax(r))
-            rel_lab = "Σ|R| (own epoch), clipped at p99"
+            rel_lab = "Σ|R|, p99 clip"
         else:
             raise ValueError("rel_norm must be 'share' or 'global'")
         a.set_facecolor(UNSCORED_COLOR)

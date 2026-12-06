@@ -224,16 +224,20 @@ def plot_hypnodensity(
                 for s in st
             ]
         )
-        y0 = 1.02 + i * 0.06
+        y0 = 1.03 + i * 0.12
         ax.imshow(
             cols[None, :, :],
             aspect="auto",
-            extent=(edges[0], edges[-1], y0, y0 + 0.05),
+            extent=(edges[0], edges[-1], y0, y0 + 0.1),
             interpolation="nearest",
         )
-    ax.set_ylim(0, 1.02 + 0.06 * len(strips))
-    ax.set_yticks([0, 0.5, 1.0] + [1.045 + 0.06 * i for i in range(len(strips))])
-    ax.set_yticklabels(["0", "0.5", "1"] + [s[0] for s in strips])
+    ax.set_ylim(0, 1.03 + 0.12 * len(strips))
+    # with strips on top, the "1" tick would collide with the first strip label
+    base_t, base_l = (
+        ([0, 0.5], ["0", "0.5"]) if strips else ([0, 0.5, 1.0], ["0", "0.5", "1"])
+    )
+    ax.set_yticks(base_t + [1.08 + 0.12 * i for i in range(len(strips))])
+    ax.set_yticklabels(base_l + [s[0] for s in strips])
     ax.set_xlim(edges[0], edges[-1])
     ax.set_ylabel("P(stage)")
     if legend:
