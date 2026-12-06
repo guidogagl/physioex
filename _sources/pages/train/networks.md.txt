@@ -1,12 +1,12 @@
 # Model architectures
 
-Models in PhysioEx are plain `torch.nn.Module` architectures — there is no
+Models in PhysioEx are plain `torch.nn.Module` architectures. There is no
 Lightning `SleepModule` base class. They fall into two families, both living
 under `physioex.models`:
 
-- **Classic sleep-staging architectures** — self-contained networks for supervised
+- **Classic sleep-staging architectures**: self-contained networks for supervised
   sleep staging.
-- **Foundation encoders** — pretrained backbones adapted to a uniform interface
+- **Foundation encoders**: pretrained backbones adapted to a uniform interface
   (the `FoundationEncoder` family).
 
 All architectures take epoch sequences of 30-second sleep epochs as input. The
@@ -91,7 +91,7 @@ Pretrained models published on the Hugging Face Hub can be reconstructed with
 
 Any `torch.nn.Module` that follows the common contract
 (`__init__(n_classes, in_chan, ...)` and `forward(x) -> (B, L, n_classes)`) is
-compatible with `Trainer` and the CLIs — pass it as a `module:Class` spec to
+compatible with `Trainer` and the CLIs. Pass it as a `module:Class` spec to
 `--model`. No base class or module wrapper is required.
 
 ```{toctree}

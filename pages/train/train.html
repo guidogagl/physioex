@@ -424,7 +424,7 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="training-programmatic-api">
 <h1>Training (programmatic API)<a class="headerlink" href="#training-programmatic-api" title="Link to this heading">#</a></h1>
-<p><code class="docutils literal notranslate"><span class="pre">physioex.train</span></code> is a <strong>hand-written PyTorch training/evaluation loop</strong> (not
+<p><code class="docutils literal notranslate"><span class="pre">physioex.train</span></code> is a hand-written PyTorch training/evaluation loop (not
 PyTorch Lightning). The programmatic entry point is <code class="docutils literal notranslate"><span class="pre">physioex.train.trainer.Trainer</span></code>,
 a stateless helper exposing only static/class methods; models are plain
 <code class="docutils literal notranslate"><span class="pre">torch.nn.Module</span></code>s.</p>
@@ -435,20 +435,20 @@ page covers the underlying Python API. For the full class diagram see the
 <section id="trainer-at-a-glance">
 <h2><code class="docutils literal notranslate"><span class="pre">Trainer</span></code> at a glance<a class="headerlink" href="#trainer-at-a-glance" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">Trainer</span></code> methods accept any dataset exposing <code class="docutils literal notranslate"><span class="pre">.split(fold)</span></code> and
-<code class="docutils literal notranslate"><span class="pre">.sequence_length</span></code> — i.e. a <code class="docutils literal notranslate"><span class="pre">BasePhysioDataset</span></code> or a <code class="docutils literal notranslate"><span class="pre">MultiDataset</span></code> — and wire
+<code class="docutils literal notranslate"><span class="pre">.sequence_length</span></code> (a <code class="docutils literal notranslate"><span class="pre">BasePhysioDataset</span></code> or a <code class="docutils literal notranslate"><span class="pre">MultiDataset</span></code>) and wire
 <code class="docutils literal notranslate"><span class="pre">dict_collate_fn</span></code> automatically. Key methods:</p>
 <ul class="simple">
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">build_dataloaders(dataset,</span> <span class="pre">train_batch_size=32,</span> <span class="pre">eval_batch_size=1,</span> <span class="pre">...,</span> <span class="pre">fold=0)</span></code></strong>
-— returns <code class="docutils literal notranslate"><span class="pre">(train_loader,</span> <span class="pre">val_loader)</span></code>.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">train(model,</span> <span class="pre">dataset,</span> <span class="pre">checkpoint_path=None,</span> <span class="pre">max_epochs=10,</span> <span class="pre">lr=1e-3,</span> <span class="pre">weight_decay=1e-5,</span> <span class="pre">...)</span></code></strong>
-— runs the epoch loop (AMP, gradient accumulation, optional early stopping,
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">build_dataloaders(dataset,</span> <span class="pre">train_batch_size=32,</span> <span class="pre">eval_batch_size=1,</span> <span class="pre">...,</span> <span class="pre">fold=0)</span></code></strong>:
+returns <code class="docutils literal notranslate"><span class="pre">(train_loader,</span> <span class="pre">val_loader)</span></code>.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">train(model,</span> <span class="pre">dataset,</span> <span class="pre">checkpoint_path=None,</span> <span class="pre">max_epochs=10,</span> <span class="pre">lr=1e-3,</span> <span class="pre">weight_decay=1e-5,</span> <span class="pre">...)</span></code></strong>:
+runs the epoch loop (AMP, gradient accumulation, optional early stopping,
 pluggable logger) and returns the trained <code class="docutils literal notranslate"><span class="pre">model</span></code>.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">evaluate(model,</span> <span class="pre">dataset,</span> <span class="pre">metrics=...,</span> <span class="pre">...)</span></code></strong> — standard evaluation,
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">evaluate(model,</span> <span class="pre">dataset,</span> <span class="pre">metrics=...,</span> <span class="pre">...)</span></code></strong>: standard evaluation,
 returns a metrics dict.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">voting_evaluate(model,</span> <span class="pre">dataset,</span> <span class="pre">L=21,</span> <span class="pre">...)</span></code></strong> — sliding-window per-subject
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">voting_evaluate(model,</span> <span class="pre">dataset,</span> <span class="pre">L=21,</span> <span class="pre">...)</span></code></strong>: sliding-window per-subject
 voting evaluation over full-night sequences.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">save_checkpoint(model,</span> <span class="pre">path,</span> <span class="pre">epoch=None,</span> <span class="pre">optimizer=None)</span></code></strong> /
-<strong><code class="docutils literal notranslate"><span class="pre">load_checkpoint(model,</span> <span class="pre">path,</span> <span class="pre">optimizer=None)</span></code></strong> — dual-format
+<strong><code class="docutils literal notranslate"><span class="pre">load_checkpoint(model,</span> <span class="pre">path,</span> <span class="pre">optimizer=None)</span></code></strong>: dual-format
 (<code class="docutils literal notranslate"><span class="pre">.pt</span></code> / Lightning <code class="docutils literal notranslate"><span class="pre">.ckpt</span></code>) checkpoint I/O.</p></li>
 </ul>
 <p>The module-level <code class="docutils literal notranslate"><span class="pre">physioex.train.trainer.seed_everything(seed=42)</span></code> seeds Python,
@@ -457,7 +457,7 @@ NumPy and PyTorch RNGs.</p>
 <section id="example">
 <h2>Example<a class="headerlink" href="#example" title="Link to this heading">#</a></h2>
 <p>The <code class="docutils literal notranslate"><span class="pre">Trainer</span></code> methods are static/class methods, so you call them directly on the
-class — no instance is created:</p>
+class without creating an instance:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_dataset</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.train.trainer</span><span class="w"> </span><span class="kn">import</span> <span class="n">Trainer</span><span class="p">,</span> <span class="n">seed_everything</span>

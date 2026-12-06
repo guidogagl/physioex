@@ -446,7 +446,7 @@ models on physiological-signal datasets:</p>
 </table>
 </div>
 <p>All three build models via a <code class="docutils literal notranslate"><span class="pre">--model</span> <span class="pre">'module.path:ClassName'</span></code> spec and share the
-<strong>same raw-EDF data layer</strong>, so a model trained with a given spec can be
+same raw-EDF data layer, so a model trained with a given spec can be
 fine-tuned and evaluated with the identical spec.</p>
 <section id="unified-dataset-flags">
 <h2>Unified dataset flags<a class="headerlink" href="#unified-dataset-flags" title="Link to this heading">#</a></h2>
@@ -488,7 +488,7 @@ same destination, so either spelling works:</p>
 <p>Additional shared flags: <code class="docutils literal notranslate"><span class="pre">--dataset_root</span></code> (override the data root; else
 <code class="docutils literal notranslate"><span class="pre">PHYSIOEX_DATA</span></code>), <code class="docutils literal notranslate"><span class="pre">--dataset_kwargs</span></code> (JSON/YAML extra constructor kwargs, e.g.
 <code class="docutils literal notranslate"><span class="pre">'{&quot;cohort&quot;:</span> <span class="pre">2}'</span></code> for MASS), and <code class="docutils literal notranslate"><span class="pre">--cache_dir</span></code>.</p>
-<p>The legacy preprocessed-array <code class="docutils literal notranslate"><span class="pre">PhysioExDataset</span></code> layer is <strong>deprecated</strong> and no
+<p>The legacy preprocessed-array <code class="docutils literal notranslate"><span class="pre">PhysioExDataset</span></code> layer is deprecated and no
 longer used by any CLI.</p>
 </section>
 <section id="train">

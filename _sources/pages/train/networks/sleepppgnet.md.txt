@@ -8,8 +8,8 @@ REM).
 
 - Paper: *SleepPPG-Net: A deep learning algorithm for robust sleep staging
   from continuous photoplethysmography*, IEEE JBHI (2023), arXiv:2202.05735.
-- The authors did not release weights. physioex loads a **third-party
-  replica** (`sleep-is-all-you-need/SPPPPG-Net` on Hugging Face, retrained with
+- The authors did not release weights. physioex loads a third-party
+  replica (`sleep-is-all-you-need/SPPPPG-Net` on Hugging Face, retrained with
   the SleePyPhases framework). It is not the authors' model, and its weights
   are licensed for fair non-commercial research use only;
   `load_from_pretrained` warns about this on every load.

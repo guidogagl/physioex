@@ -1,7 +1,7 @@
 # Related Works
 
-Publications and preprints that **cite or build on PhysioEx**. The list is
-refreshed from [OpenAlex](https://openalex.org) — see
+Publications and preprints that cite or build on PhysioEx. The list is
+refreshed from [OpenAlex](https://openalex.org); see
 `docs/related/fetch_citations.py`.
 
 Using PhysioEx in your research? Please cite the paper:

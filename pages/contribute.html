@@ -407,9 +407,9 @@
 <p>Welcome to the PhysioEx project! We appreciate your interest in contributing.</p>
 <section id="ways-to-contribute">
 <h2>Ways to contribute<a class="headerlink" href="#ways-to-contribute" title="Link to this heading">#</a></h2>
-<p>Numerous avenues exist for contributing to the PhysioEx project, with the most prevalent being the provision of code or enhancements to the documentation. The refinement of the documentation is equally as vital as the augmentation of the library itself.</p>
-<p>Should you discover an error in the documentation, or have implemented improvements, we encourage you to post a new message on the GitHub discussion board or, ideally, submit a GitHub pull request.</p>
-<p>An additional method of contribution involves reporting any issues you encounter, and endorsing issues reported by others that are pertinent to you by giving them a “thumbs up”. Your support in promoting the project is also beneficial: mention the project in your blog posts and articles, provide a link to it from your website, or simply give it a star to indicate your usage of it.</p>
+<p>You can contribute to PhysioEx in many ways. The most common are code and documentation improvements. Better documentation matters as much as new library features.</p>
+<p>If you find an error in the documentation, or have made an improvement, post a message on the GitHub discussion board or, better, submit a GitHub pull request.</p>
+<p>You can also report issues you encounter, and give a “thumbs up” to issues reported by others that affect you. Promoting the project helps too: mention it in your blog posts and articles, link to it from your website, or give it a star to show you use it.</p>
 <section id="adviced-contributing-fields">
 <h3>Adviced contributing fields<a class="headerlink" href="#adviced-contributing-fields" title="Link to this heading">#</a></h3>
 <ol class="arabic simple">
@@ -417,16 +417,16 @@
 <li><p>Adding support for a new deep learning architecture for physiological signal analysis.</p></li>
 <li><p>Proposing a novel Explainable AI algorithm.</p></li>
 </ol>
-<p>Consider also this other very important fields of contribution:</p>
+<p>Two other fields matter as well:</p>
 <ul class="simple">
-<li><p>Documentation improving, note: check the official <a class="reference external" href="https://squidfunk.github.io/mkdocs-material/">MkDocs Material doc</a>. as reference.</p></li>
-<li><p>Code improving and issues solving.</p></li>
+<li><p>Improving the documentation. The pages are Markdown built with Sphinx and <a class="reference external" href="https://myst-parser.readthedocs.io/">MyST</a>; run <code class="docutils literal notranslate"><span class="pre">sphinx-build</span> <span class="pre">-b</span> <span class="pre">html</span> <span class="pre">-W</span> <span class="pre">docs</span> <span class="pre">docs/_build</span></code> to check a change.</p></li>
+<li><p>Improving the code and solving issues.</p></li>
 </ul>
 </section>
 </section>
 <section id="how-to-contribute">
 <h2>How to Contribute<a class="headerlink" href="#how-to-contribute" title="Link to this heading">#</a></h2>
-<p>We welcome contributions from everyone. PhysioEx is a GitHub hosted libray, to know more about GitHub collaborative devolpment check their <a class="reference external" href="https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/getting-started/about-collaborative-development-models">ufficial doc</a>.To get started, follow these steps:</p>
+<p>We welcome contributions from everyone. PhysioEx is hosted on GitHub. To learn more about collaborative development there, see the <a class="reference external" href="https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/getting-started/about-collaborative-development-models">official doc</a>. To get started, follow these steps:</p>
 <ol class="arabic simple">
 <li><p>Fork the Repository</p></li>
 </ol>
@@ -440,13 +440,13 @@
 </div>
 <p>Replace <code class="docutils literal notranslate"><span class="pre">your-username</span></code> with your GitHub username.</p>
 <ol class="arabic simple" start="4">
-<li><p>Make sure to have anaconda or miniconda correctly installed in your machine, then start installing a new virtual enviroment</p></li>
+<li><p>Make sure anaconda or miniconda is installed on your machine, then create a new virtual environment</p></li>
 </ol>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="w">    </span>$<span class="w"> </span>conda<span class="w"> </span>create<span class="w"> </span>-n<span class="w"> </span>myenv<span class="w"> </span><span class="nv">python</span><span class="o">==</span><span class="m">3</span>.10
 </pre></div>
 </div>
 <ol class="arabic simple" start="5">
-<li><p>Now jump into the enviroment and upgrade pip</p></li>
+<li><p>Activate the environment and upgrade pip</p></li>
 </ol>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="w">    </span>$<span class="w"> </span>conda<span class="w"> </span>activate<span class="w"> </span>myenv
 <span class="w">    </span>$<span class="w"> </span>conda<span class="w"> </span>install<span class="w"> </span>pip
@@ -460,18 +460,18 @@
 </pre></div>
 </div>
 <ol class="arabic simple" start="7">
-<li><p>Now you need to keep your fork and the original physioex repo in sync creating an upstream:</p></li>
+<li><p>Keep your fork and the original physioex repo in sync by adding an upstream:</p></li>
 </ol>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="w">    </span>$<span class="w"> </span>git<span class="w"> </span>remote<span class="w"> </span>add<span class="w"> </span>upstream<span class="w"> </span>https://github.com/guidogagl/physioex.git
 </pre></div>
 </div>
 <div class="warning admonition">
 <p class="admonition-title">Check that everything went allright</p>
-<p>To check that the upstream is correctly setted up, run:</p>
+<p>To check that the upstream is set up correctly, run:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="w">    </span>$<span class="w"> </span>git<span class="w"> </span>remote<span class="w"> </span>-v
 </pre></div>
 </div>
-<p>And check that the output resembles:</p>
+<p>Then check that the output resembles:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="w">    </span>&gt;<span class="w"> </span>origin<span class="w">    </span>https://github.com/your-username/physioex.git<span class="w"> </span><span class="o">(</span>fetch<span class="o">)</span>
 
 <span class="w">    </span>&gt;<span class="w"> </span>origin<span class="w">    </span>https://github.com/your-username/physioex.git<span class="w"> </span><span class="o">(</span>push<span class="o">)</span>
@@ -483,15 +483,15 @@
 </div>
 <div class="tip admonition">
 <p class="admonition-title">Keep your fork updated</p>
-<p>To keep your fork repo updated check the <a class="reference external" href="https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/syncing-a-fork">official doc</a></p>
+<p>To keep your fork updated, see the <a class="reference external" href="https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/syncing-a-fork">official doc</a></p>
 </div>
 <ol class="arabic simple" start="8">
-<li><p>Write your code &amp; documentation and when it’s ready submit a Pull Request! For a step-by-step guide on how to submit a PR check the <a class="reference external" href="https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/creating-a-pull-request-from-a-fork">GitHub official documentation</a></p></li>
+<li><p>Write your code and documentation. When it is ready, submit a Pull Request. For a step-by-step guide, see the <a class="reference external" href="https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/creating-a-pull-request-from-a-fork">GitHub official documentation</a></p></li>
 </ol>
 </section>
 <section id="testing">
 <h2>Testing<a class="headerlink" href="#testing" title="Link to this heading">#</a></h2>
-<p>PhysioEx uses <strong>pytest</strong>. Install the dev extra (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">-e</span> <span class="pre">.[dev]</span></code>) to get
+<p>PhysioEx uses pytest. Install the dev extra (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">-e</span> <span class="pre">.[dev]</span></code>) to get
 <code class="docutils literal notranslate"><span class="pre">pytest</span></code> and <code class="docutils literal notranslate"><span class="pre">pytest-cov</span></code>. The suite mirrors the library layout under <code class="docutils literal notranslate"><span class="pre">tests/</span></code>
 (<code class="docutils literal notranslate"><span class="pre">tests/data</span></code>, <code class="docutils literal notranslate"><span class="pre">tests/models</span></code>, <code class="docutils literal notranslate"><span class="pre">tests/train</span></code>, <code class="docutils literal notranslate"><span class="pre">tests/explain</span></code>), with shared
 fixtures in <code class="docutils literal notranslate"><span class="pre">tests/conftest.py</span></code> and synthetic-data generators in
@@ -513,7 +513,7 @@ pytest<span class="w"> </span>tests/models/test_foundation_preproc.py<span class
 </section>
 <section id="markers">
 <h3>Markers<a class="headerlink" href="#markers" title="Link to this heading">#</a></h3>
-<p>Heavy tests are gated behind markers and <strong>auto-skip / deselect</strong> unless their
+<p>Heavy tests are gated behind markers and auto-skip or deselect unless their
 environment is present, so the default run stays hermetic:</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
@@ -568,20 +568,20 @@ and enforces a coverage gate; the target is being raised progressively.</p></li>
 </section>
 <section id="architecture-internals">
 <h2>Architecture (internals)<a class="headerlink" href="#architecture-internals" title="Link to this heading">#</a></h2>
-<p>Living <strong>class diagrams</strong>, extracted directly from the source and kept in sync
-with the code — a map for contributors of how the library and its test suite are
+<p>Living class diagrams, extracted directly from the source and kept in sync
+with the code. They map how the library and its test suite are
 structured. These are internal references, not needed to <em>use</em> PhysioEx.</p>
 <p><strong>Library (Diagram A):</strong></p>
 <ul class="simple">
-<li><p><a class="reference internal" href="architecture/library/overview.html"><span class="std std-doc">Overview</span></a> — subsystem map and cross-cutting types</p></li>
-<li><p><a class="reference internal" href="architecture/library/data.html"><span class="std std-doc">Data</span></a> — datasets, pipeline, cache, readers, events</p></li>
-<li><p><a class="reference internal" href="architecture/library/models.html"><span class="std std-doc">Models</span></a> — foundation encoders, classic architectures</p></li>
-<li><p><a class="reference internal" href="architecture/library/train.html"><span class="std std-doc">Train</span></a> — training/eval loop, metrics, logging, CLIs</p></li>
-<li><p><a class="reference internal" href="architecture/library/explain.html"><span class="std std-doc">Explain</span></a> — post-hoc, foundational (CSD), prototypes</p></li>
+<li><p><a class="reference internal" href="architecture/library/overview.html"><span class="std std-doc">Overview</span></a>: subsystem map and cross-cutting types</p></li>
+<li><p><a class="reference internal" href="architecture/library/data.html"><span class="std std-doc">Data</span></a>: datasets, pipeline, cache, readers, events</p></li>
+<li><p><a class="reference internal" href="architecture/library/models.html"><span class="std std-doc">Models</span></a>: foundation encoders, classic architectures</p></li>
+<li><p><a class="reference internal" href="architecture/library/train.html"><span class="std std-doc">Train</span></a>: training/eval loop, metrics, logging, CLIs</p></li>
+<li><p><a class="reference internal" href="architecture/library/explain.html"><span class="std std-doc">Explain</span></a>: post-hoc, foundational (CSD), prototypes</p></li>
 </ul>
 <p><strong>Test suite (Diagram B):</strong></p>
 <ul class="simple">
-<li><p><a class="reference internal" href="architecture/testing/overview.html"><span class="std std-doc">Testing suite architecture</span></a> — fixtures, factories, markers, test layout</p></li>
+<li><p><a class="reference internal" href="architecture/testing/overview.html"><span class="std std-doc">Testing suite architecture</span></a>: fixtures, factories, markers, test layout</p></li>
 </ul>
 </section>
 </section>

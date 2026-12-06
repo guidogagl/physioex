@@ -424,17 +424,17 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="preprocessing">
 <h1>Preprocessing<a class="headerlink" href="#preprocessing" title="Link to this heading">#</a></h1>
-<p>Preprocessing in PhysioEx is <strong>lazy and on-the-fly</strong>. There is no <code class="docutils literal notranslate"><span class="pre">preprocess</span></code>
+<p>Preprocessing in PhysioEx is lazy and on-the-fly. There is no <code class="docutils literal notranslate"><span class="pre">preprocess</span></code>
 command and no <code class="docutils literal notranslate"><span class="pre">Preprocessor</span></code> class that writes a preprocessed copy of a
 dataset to disk. Instead, a <code class="docutils literal notranslate"><span class="pre">BasePhysioDataset</span></code> reads raw EDF, applies a
-per-channel <strong>preprocessing pipeline</strong> the first time each channel is touched,
+per-channel preprocessing pipeline the first time each channel is touched,
 and caches the compiled result in an on-disk <code class="docutils literal notranslate"><span class="pre">ChannelCache</span></code> (keyed by a hash of
 the pipeline, so identical pipelines share a cache).</p>
 <p>You describe preprocessing in one of two ways:</p>
 <ol class="arabic simple">
-<li><p><strong>A named preset</strong> — the common case; pass a preset name as the <code class="docutils literal notranslate"><span class="pre">pipelines</span></code>
+<li><p><strong>A named preset</strong>: the common case. Pass a preset name as the <code class="docutils literal notranslate"><span class="pre">pipelines</span></code>
 argument of a dataset.</p></li>
-<li><p><strong>A hand-built <code class="docutils literal notranslate"><span class="pre">PreprocessingPipeline</span></code></strong> — compose the individual steps
+<li><p><strong>A hand-built <code class="docutils literal notranslate"><span class="pre">PreprocessingPipeline</span></code></strong>: compose the individual steps
 yourself for full control.</p></li>
 </ol>
 <p>For the full class diagram (<code class="docutils literal notranslate"><span class="pre">PreprocessingStep</span></code>, <code class="docutils literal notranslate"><span class="pre">PreprocessingPipeline</span></code>,
@@ -458,8 +458,8 @@ yourself for full control.</p></li>
 </pre></div>
 </div>
 <p>A preset resolves to either a single <code class="docutils literal notranslate"><span class="pre">PreprocessingPipeline</span></code> applied to every
-channel (uniform presets such as <code class="docutils literal notranslate"><span class="pre">raw</span></code>, <code class="docutils literal notranslate"><span class="pre">seqsleepnet</span></code>) or a <strong>dict of
-per-modality pipelines</strong> (bundle presets such as <code class="docutils literal notranslate"><span class="pre">time_domain</span></code> and
+channel (uniform presets such as <code class="docutils literal notranslate"><span class="pre">raw</span></code>, <code class="docutils literal notranslate"><span class="pre">seqsleepnet</span></code>) or a dict of
+per-modality pipelines (bundle presets such as <code class="docutils literal notranslate"><span class="pre">time_domain</span></code> and
 <code class="docutils literal notranslate"><span class="pre">time_frequency</span></code>, which filter EEG/EOG/EMG/ECG differently). In practice you
 usually pass the preset name straight to the dataset:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_dataset</span>

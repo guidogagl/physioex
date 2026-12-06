@@ -404,7 +404,7 @@ window.addEventListener("load", () => mermaid.run());
                   
   <section class="tex2jax_ignore mathjax_ignore" id="testing-suite-architecture-diagram-b">
 <h1>Testing suite architecture (Diagram B)<a class="headerlink" href="#testing-suite-architecture-diagram-b" title="Link to this heading">#</a></h1>
-<p>Living class/structure diagram of the <strong>pytest</strong> test suite. Kept in sync with
+<p>Living class/structure diagram of the pytest test suite. Kept in sync with
 <code class="docutils literal notranslate"><span class="pre">tests/</span></code> at every phase and checked for congruence against the
 <a class="reference internal" href="../library/overview.html"><span class="std std-doc">library diagram</span></a> (Diagram A). Legend: ✅ in place
 (Fase A) · ⏳ planned (Fase B/C).</p>
@@ -509,27 +509,27 @@ in CI (Fase D).</p></li>
 <section id="status-fase-c-complete">
 <h2>Status (Fase C complete)<a class="headerlink" href="#status-fase-c-complete" title="Link to this heading">#</a></h2>
 <p>Full suite on A30 (<code class="docutils literal notranslate"><span class="pre">-m</span> <span class="pre">&quot;not</span> <span class="pre">real_data</span> <span class="pre">and</span> <span class="pre">not</span> <span class="pre">gpu</span> <span class="pre">and</span> <span class="pre">not</span> <span class="pre">hf&quot;</span></code>):
-<strong>701 passed, 4 skipped, 14 deselected</strong> (up from 490 after Fase B — +211
+<strong>701 passed, 4 skipped, 14 deselected</strong> (up from 490 after Fase B: +211
 capillary tests). Line coverage over <code class="docutils literal notranslate"><span class="pre">physioex</span></code> ≈ <strong>52%</strong> (HF-gated encoder
 internals, DDP <code class="docutils literal notranslate"><span class="pre">multidevicetrainer</span></code>, checkpoint downloaders and CLI bins are
 legitimately un-exercised in CI; the Fase D gate accounts for this).</p>
 <p><strong>Fase C</strong> added, by subpackage:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">tests/data/</span></code> — <code class="docutils literal notranslate"><span class="pre">test_modality.py</span></code> (<code class="docutils literal notranslate"><span class="pre">infer_channel_modality</span></code> across all
+<li><p><code class="docutils literal notranslate"><span class="pre">tests/data/</span></code>: <code class="docutils literal notranslate"><span class="pre">test_modality.py</span></code> (<code class="docutils literal notranslate"><span class="pre">infer_channel_modality</span></code> across all
 <code class="docutils literal notranslate"><span class="pre">ModalityType</span></code> buckets + hint precedence), <code class="docutils literal notranslate"><span class="pre">test_multi.py</span></code> (<code class="docutils literal notranslate"><span class="pre">MultiDataset</span></code>
 indexing/split/accessors), <code class="docutils literal notranslate"><span class="pre">test_readers_annotations.py</span></code> (<code class="docutils literal notranslate"><span class="pre">parse_nsrr_xml</span></code>,
 <code class="docutils literal notranslate"><span class="pre">parse_tsv_annotations</span></code>, <code class="docutils literal notranslate"><span class="pre">parse_nsrr_xml_events</span></code>, <code class="docutils literal notranslate"><span class="pre">parse_stages_csv</span></code>).</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">tests/train/</span></code> — <code class="docutils literal notranslate"><span class="pre">test_stats.py</span></code> (per-subject aggregation + CM figures),
+<li><p><code class="docutils literal notranslate"><span class="pre">tests/train/</span></code>: <code class="docutils literal notranslate"><span class="pre">test_stats.py</span></code> (per-subject aggregation + CM figures),
 <code class="docutils literal notranslate"><span class="pre">test_logger.py</span></code> (<code class="docutils literal notranslate"><span class="pre">Logger</span></code>/<code class="docutils literal notranslate"><span class="pre">NoOpLogger</span></code>/<code class="docutils literal notranslate"><span class="pre">build_logger</span></code> + CLI helpers),
 <code class="docutils literal notranslate"><span class="pre">test_progress.py</span></code> (progress-bar state, non-TTY path).</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">tests/models/</span></code> — <code class="docutils literal notranslate"><span class="pre">test_foundation_base.py</span></code> (wrapper contract via a fake
+<li><p><code class="docutils literal notranslate"><span class="pre">tests/models/</span></code>: <code class="docutils literal notranslate"><span class="pre">test_foundation_base.py</span></code> (wrapper contract via a fake
 subclass), <code class="docutils literal notranslate"><span class="pre">test_foundation_preproc.py</span></code> (all pure-torch ops),
 <code class="docutils literal notranslate"><span class="pre">test_foundation_encoders.py</span></code> (9 encoders: cheap contract + <code class="docutils literal notranslate"><span class="pre">&#64;hf</span></code> build),
 <code class="docutils literal notranslate"><span class="pre">test_architectures.py</span></code> (Chambon/Tsinalis/SleepTransformer/LSeqSleepNet
 forward shapes), <code class="docutils literal notranslate"><span class="pre">test_sleep_tokenizer.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_pretrained_embed_helpers.py</span></code>.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">tests/explain/</span></code> — <code class="docutils literal notranslate"><span class="pre">foundational/test_specificity.py</span></code>,
+<li><p><code class="docutils literal notranslate"><span class="pre">tests/explain/</span></code>: <code class="docutils literal notranslate"><span class="pre">foundational/test_specificity.py</span></code>,
 <code class="docutils literal notranslate"><span class="pre">foundational/test_sleep_bands.py</span></code>, <code class="docutils literal notranslate"><span class="pre">prototypes/posthoc/test_nmf_vq.py</span></code>.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">tests/test_api_surface.py</span></code> — every <code class="docutils literal notranslate"><span class="pre">__all__</span></code> export importable + console
+<li><p><code class="docutils literal notranslate"><span class="pre">tests/test_api_surface.py</span></code>: every <code class="docutils literal notranslate"><span class="pre">__all__</span></code> export importable + console
 scripts resolve.</p></li>
 </ul>
 <p>Heavy paths are gated: foundation-encoder builds are <code class="docutils literal notranslate"><span class="pre">&#64;hf</span></code>/<code class="docutils literal notranslate"><span class="pre">&#64;slow</span></code>;

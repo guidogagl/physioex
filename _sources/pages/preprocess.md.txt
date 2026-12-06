@@ -1,17 +1,17 @@
 # Preprocessing
 
-Preprocessing in PhysioEx is **lazy and on-the-fly**. There is no `preprocess`
+Preprocessing in PhysioEx is lazy and on-the-fly. There is no `preprocess`
 command and no `Preprocessor` class that writes a preprocessed copy of a
 dataset to disk. Instead, a `BasePhysioDataset` reads raw EDF, applies a
-per-channel **preprocessing pipeline** the first time each channel is touched,
+per-channel preprocessing pipeline the first time each channel is touched,
 and caches the compiled result in an on-disk `ChannelCache` (keyed by a hash of
 the pipeline, so identical pipelines share a cache).
 
 You describe preprocessing in one of two ways:
 
-1. **A named preset** — the common case; pass a preset name as the `pipelines`
+1. **A named preset**: the common case. Pass a preset name as the `pipelines`
    argument of a dataset.
-2. **A hand-built `PreprocessingPipeline`** — compose the individual steps
+2. **A hand-built `PreprocessingPipeline`**: compose the individual steps
    yourself for full control.
 
 For the full class diagram (`PreprocessingStep`, `PreprocessingPipeline`,
@@ -38,8 +38,8 @@ pipe = get_preset("seqsleepnet")   # a PreprocessingPipeline
 ```
 
 A preset resolves to either a single `PreprocessingPipeline` applied to every
-channel (uniform presets such as `raw`, `seqsleepnet`) or a **dict of
-per-modality pipelines** (bundle presets such as `time_domain` and
+channel (uniform presets such as `raw`, `seqsleepnet`) or a dict of
+per-modality pipelines (bundle presets such as `time_domain` and
 `time_frequency`, which filter EEG/EOG/EMG/ECG differently). In practice you
 usually pass the preset name straight to the dataset:
 

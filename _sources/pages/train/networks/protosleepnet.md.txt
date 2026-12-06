@@ -73,7 +73,7 @@ for PST. Neighbouring checkpoints differ by about 0.001 kappa, so the choice is 
 
 ## Performance by training site
 
-Metrics are computed on the **test subjects of each site**, pooling the epochs of all of them (this is not a mean over
+Metrics are computed on the test subjects of each site, pooling the epochs of all of them (this is not a mean over
 nights), with full-night sliding-window voting (windows of `L` epochs at `L` different offsets, overlapping predictions averaged). Accuracy, Cohen's kappa and macro F1 over the five AASM
 stages. Read the tables with these limits in mind:
 

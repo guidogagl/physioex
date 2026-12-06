@@ -427,7 +427,7 @@
 <p>PhysioEx ships an explainability (XAI) toolkit for sleep-staging and
 foundation models, organized under <code class="docutils literal notranslate"><span class="pre">physioex.explain</span></code>: three core families
 (post-hoc gradients, foundational/concept, prototypes) plus an optional
-<strong>Layer-wise Relevance Propagation</strong> family (<code class="docutils literal notranslate"><span class="pre">explain</span></code> extra). For
+Layer-wise Relevance Propagation family (<code class="docutils literal notranslate"><span class="pre">explain</span></code> extra). For
 the full class diagram see the
 <a class="reference internal" href="../architecture/library/explain.html"><span class="std std-doc">explain-layer architecture</span></a> page.</p>
 <section id="post-hoc-attribution-physioex-explain-posthoc">
@@ -441,7 +441,7 @@ time-frequency-domain variants:</p>
 classifier into one with <code class="docutils literal notranslate"><span class="pre">Funct</span></code> / <code class="docutils literal notranslate"><span class="pre">SeqFunct</span></code> from
 <code class="docutils literal notranslate"><span class="pre">physioex/explain/posthoc/functionizer.py</span></code>); attribution is produced by
 calling the attributor on the input.</p></li>
-<li><p><strong>Spectral</strong>: <code class="docutils literal notranslate"><span class="pre">SpectralGradients</span></code> (<code class="docutils literal notranslate"><span class="pre">spectralgradients.py</span></code>) — path-integral
+<li><p><strong>Spectral</strong>: <code class="docutils literal notranslate"><span class="pre">SpectralGradients</span></code> (<code class="docutils literal notranslate"><span class="pre">spectralgradients.py</span></code>): path-integral
 attribution across frequency bands.</p></li>
 <li><p><strong>Frequency-resolved</strong>: DFT- and STFT-domain attributors, exported from
 <code class="docutils literal notranslate"><span class="pre">vidft.py</span></code> and <code class="docutils literal notranslate"><span class="pre">vistdft.py</span></code>, wrap the same gradient methods around
@@ -456,10 +456,10 @@ call signatures of each attributor before use.</p>
 <span id="foundational-explainability--physioexexplainfoundational"></span><h2>Foundational explainability — <code class="docutils literal notranslate"><span class="pre">physioex.explain.foundational</span></code><a class="headerlink" href="#foundational-explainability-physioex-explain-foundational" title="Link to this heading">#</a></h2>
 <p>Concept-level analysis of foundation-model embeddings:</p>
 <ul class="simple">
-<li><p><strong>Conceptual Spectral Decomposition</strong> — <code class="docutils literal notranslate"><span class="pre">ConceptualSpectralDecomposition</span></code>
+<li><p><strong>Conceptual Spectral Decomposition</strong>: <code class="docutils literal notranslate"><span class="pre">ConceptualSpectralDecomposition</span></code>
 (<code class="docutils literal notranslate"><span class="pre">csd.py</span></code>) decomposes embeddings over interpretable spectral concepts and
 returns a <code class="docutils literal notranslate"><span class="pre">CSDResult</span></code> (a list of <code class="docutils literal notranslate"><span class="pre">ConceptAttribution</span></code>).</p></li>
-<li><p><strong>Specificity strategies</strong> — a pluggable <code class="docutils literal notranslate"><span class="pre">SpecificityStrategy</span></code>
+<li><p><strong>Specificity strategies</strong>: a pluggable <code class="docutils literal notranslate"><span class="pre">SpecificityStrategy</span></code>
 (<code class="docutils literal notranslate"><span class="pre">CohenDSpecificity</span></code>, <code class="docutils literal notranslate"><span class="pre">MarginSpecificity</span></code>, <code class="docutils literal notranslate"><span class="pre">SoftmaxSpecificity</span></code>,
 <code class="docutils literal notranslate"><span class="pre">TopKSpecificity</span></code>, <code class="docutils literal notranslate"><span class="pre">NoFilter</span></code>) selects the concepts most specific to a class.</p></li>
 <li><p><strong>Sleep bands</strong> (<code class="docutils literal notranslate"><span class="pre">sleep_bands.py</span></code>), <strong>multi-channel spectral gradients</strong>
@@ -483,7 +483,7 @@ returns a <code class="docutils literal notranslate"><span class="pre">CSDResult
 <span id="layer-wise-relevance-propagation--physioexexplainlrp"></span><h2>Layer-wise Relevance Propagation — <code class="docutils literal notranslate"><span class="pre">physioex.explain.lrp</span></code><a class="headerlink" href="#layer-wise-relevance-propagation-physioex-explain-lrp" title="Link to this heading">#</a></h2>
 <p>Conservation-based attribution (Bach et al. 2015): relevance is redistributed
 backward through the network, conserving the total (<code class="docutils literal notranslate"><span class="pre">Σ</span> <span class="pre">R</span> <span class="pre">≈</span> <span class="pre">f(x)</span></code>). This family
-is <strong>optional</strong> — install the extra:</p>
+is optional. Install the extra:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"physioex[explain]"</span>
 </pre></div>
 </div>
@@ -492,7 +492,7 @@ from the PyTorch index, install <code class="docutils literal notranslate"><span
 (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">torch</span> <span class="pre">torchvision</span> <span class="pre">--index-url</span> <span class="pre">https://download.pytorch.org/whl/cpu</span></code>),
 or pip will fetch a mismatched CUDA <code class="docutils literal notranslate"><span class="pre">torchvision</span></code> from PyPI that fails at import
 (<code class="docutils literal notranslate"><span class="pre">operator</span> <span class="pre">torchvision::nms</span> <span class="pre">does</span> <span class="pre">not</span> <span class="pre">exist</span></code>).</p>
-<p>Two entry points, both seeding the target neuron with its <strong>logit value</strong> so
+<p>Two entry points, both seeding the target neuron with its logit value so
 that <code class="docutils literal notranslate"><span class="pre">Σ</span> <span class="pre">R</span> <span class="pre">≈</span> <span class="pre">f_c(x)</span></code> and returning relevance shaped like the input:</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
@@ -534,21 +534,21 @@ versions, PhysioEx’s softmax poolings (<code class="docutils literal notransla
 <code class="docutils literal notranslate"><span class="pre">Linear</span></code>/<code class="docutils literal notranslate"><span class="pre">Conv</span></code> leaves get ε-LRP, BatchNorm is folded into the preceding layer,
 and norms/activations use the identity rule. Plain <code class="docutils literal notranslate"><span class="pre">+</span></code> residuals written in a
 model’s own <code class="docutils literal notranslate"><span class="pre">forward</span></code> are redirected at runtime to the proportional rule
-(<code class="docutils literal notranslate"><span class="pre">patch_residuals=True</span></code>) — a plain add would give both branches the full
+(<code class="docutils literal notranslate"><span class="pre">patch_residuals=True</span></code>). A plain add would give both branches the full
 relevance and over-count. Register your own blocks with
 <code class="docutils literal notranslate"><span class="pre">register_lrp_adapter(cls,</span> <span class="pre">factory)</span></code>; <code class="docutils literal notranslate"><span class="pre">audit_lrp_coverage(model)</span></code> (also
 <code class="docutils literal notranslate"><span class="pre">ModelLRP(...).uncovered</span></code>, and <code class="docutils literal notranslate"><span class="pre">strict=True</span></code>) lists parametric leaves left on
 plain autograd, which would propagate <em>gradient</em> instead of relevance.</p>
 <p><strong>Reading the numbers.</strong> Conservation is exact (up to ε) for bias-free
-networks; <strong>biases absorb relevance</strong> (LRP-ε convention), so on real models
-<code class="docutils literal notranslate"><span class="pre">Σ</span> <span class="pre">R</span> <span class="pre">/</span> <span class="pre">f</span></code> is below 1 — <code class="docutils literal notranslate"><span class="pre">ConservationReport.absorbed</span></code> shows how much. CP-LRP
+networks; biases absorb relevance (LRP-ε convention), so on real models
+<code class="docutils literal notranslate"><span class="pre">Σ</span> <span class="pre">R</span> <span class="pre">/</span> <span class="pre">f</span></code> is below 1; <code class="docutils literal notranslate"><span class="pre">ConservationReport.absorbed</span></code> shows how much. CP-LRP
 treats the attention matrix as constant: features acting only through <em>where
 to attend</em> (query/key path) receive zero relevance by design; full AttnLRP
 (Achtibat et al. 2024) is non-conserving and not implemented. All stabilisers
 are signed (<code class="docutils literal notranslate"><span class="pre">z</span> <span class="pre">+</span> <span class="pre">ε·sign</span> <span class="pre">z</span></code>), as in Arras et al. Not supported (raise): attention
 masks, <code class="docutils literal notranslate"><span class="pre">batch_first=False</span></code> transformers, explicit RNN initial states, <code class="docutils literal notranslate"><span class="pre">proj_size</span></code>;
 ProtoSleepNet’s VQ path (<code class="docutils literal notranslate"><span class="pre">quantize=True</span></code>) runs under <code class="docutils literal notranslate"><span class="pre">no_grad</span></code>, so no relevance can
-flow through it — <code class="docutils literal notranslate"><span class="pre">ModelLRP</span></code> explains the default <code class="docutils literal notranslate"><span class="pre">quantize=False</span></code> forward. The pretrained
+flow through it, and <code class="docutils literal notranslate"><span class="pre">ModelLRP</span></code> explains the default <code class="docutils literal notranslate"><span class="pre">quantize=False</span></code> forward. The pretrained
 ProtoSleepNet / ProtoSleepTransformer checkpoints are described in
 <a class="reference internal" href="../train/networks/protosleepnet.html"><span class="std std-doc">ProtoSleepNet and ProtoSleepTransformer</span></a>.</p>
 <p><strong>Choosing ε.</strong> The stabiliser must be scaled to the activations: on the
@@ -558,21 +558,21 @@ inflates total relevance 2–3× through near-zero state sums, ε = 1e-2 conserv
 <code class="docutils literal notranslate"><span class="pre">ConservationReport</span></code>; <code class="docutils literal notranslate"><span class="pre">examples/explain/lrp_seqsleepnet_n3.py</span></code> does this on a
 real model and compares the LRP rule assignments with Saliency, Input×Gradient
 and Integrated Gradients.</p>
-<p><strong>Related methods — LRP vs path-based attribution.</strong> LRP is <em>not</em> path-based:
+<p><strong>Related methods: LRP and path-based attribution.</strong> LRP is <em>not</em> path-based:
 by Deep Taylor Decomposition (Montavon et al. 2017) every rule is a first-order
 Taylor expansion of each neuron at a closed-form <em>root point</em> (ε/LRP-0 → root at
 0, hence LRP-0 = Gradient×Input; z⁺ → along the positive contributions; z^B →
-on the input box), applied layer by layer in one backward pass — the baseline
+on the input box), applied layer by layer in one backward pass. The baseline
 is implicit in the rule. Integrated Gradients (Sundararajan et al. 2017)
 instead integrates the gradient along the straight path from an explicit
 baseline x′ to x; both satisfy completeness (Σ R = f(x) − f(x′)) by different
 routes. The propagation-family counterpart of a <em>baseline</em> method is
 <strong>DeepLIFT</strong> (Shrikumar et al. 2017): finite-difference multipliers
 Δy/Δx w.r.t. a reference, i.e. Integrated Gradients applied layer-wise in a
-single backward pass; Ancona et al. (2018) prove ε-LRP ≡ DeepLIFT-Rescale with a
+single backward pass. Ancona et al. (2018) prove ε-LRP ≡ DeepLIFT-Rescale with a
 zero baseline (ReLU nets without bias, ε → 0) and cast both as
-modified-gradient × input, and <strong>DeepSHAP</strong> (Lundberg &amp; Lee 2017) adds an
-expectation over baselines — the analogue of <code class="docutils literal notranslate"><span class="pre">ExpectedGradients</span></code>. Averaging LRP
+modified-gradient × input. <strong>DeepSHAP</strong> (Lundberg &amp; Lee 2017) adds an
+expectation over baselines, the analogue of <code class="docutils literal notranslate"><span class="pre">ExpectedGradients</span></code>. Averaging LRP
 relevance along the x′→x path (“integrated LRP”, e.g. Zennit’s
 <code class="docutils literal notranslate"><span class="pre">IntegratedGradients</span></code> attributor combined with a composite) is a supported
 construct: it reduces exactly to IG for LRP-0 but carries no completeness
@@ -588,7 +588,7 @@ shared primitives in <code class="docutils literal notranslate"><span class="pre
 <li><p><strong>Backends</strong>: <a class="reference external" href="https://github.com/chr5tphr/zennit">Zennit</a> for the composites
 and BatchNorm canonization; the recurrent, attention and pooling rules are
 implemented in PhysioEx (<code class="docutils literal notranslate"><span class="pre">_functional.py</span></code>, <code class="docutils literal notranslate"><span class="pre">_rules.py</span></code>) following Arras et al.,
-Ali et al. (CP-LRP) and the LXT conventions — no LXT dependency.</p></li>
+Ali et al. (CP-LRP) and the LXT conventions, without depending on LXT.</p></li>
 </ul>
 <p>See the <a class="reference internal" href="../../api/index.html"><span class="std std-doc">API Reference</span></a> for verified signatures across all
 families.</p>

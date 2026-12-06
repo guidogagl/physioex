@@ -10,7 +10,7 @@ models on physiological-signal datasets:
 | `test_model` | `physioex.train.bin.test:test_script` |
 
 All three build models via a `--model 'module.path:ClassName'` spec and share the
-**same raw-EDF data layer**, so a model trained with a given spec can be
+same raw-EDF data layer, so a model trained with a given spec can be
 fine-tuned and evaluated with the identical spec.
 
 ## Unified dataset flags
@@ -30,7 +30,7 @@ Additional shared flags: `--dataset_root` (override the data root; else
 `PHYSIOEX_DATA`), `--dataset_kwargs` (JSON/YAML extra constructor kwargs, e.g.
 `'{"cohort": 2}'` for MASS), and `--cache_dir`.
 
-The legacy preprocessed-array `PhysioExDataset` layer is **deprecated** and no
+The legacy preprocessed-array `PhysioExDataset` layer is deprecated and no
 longer used by any CLI.
 
 ## `train`

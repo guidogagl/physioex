@@ -428,7 +428,7 @@
 matplotlib. It is headless-safe: no function calls <code class="docutils literal notranslate"><span class="pre">plt.show()</span></code> or changes the
 backend, and when no target is given the figure is a pyplot-free
 <code class="docutils literal notranslate"><span class="pre">matplotlib.figure.Figure</span></code>, saved with <code class="docutils literal notranslate"><span class="pre">fig.savefig(...)</span></code>. The API is
-<strong>provisional</strong> until physioex 2.1.0.</p>
+provisional until physioex 2.1.0.</p>
 <section id="which-function-do-i-use">
 <h2>Which function do I use?<a class="headerlink" href="#which-function-do-i-use" title="Link to this heading">#</a></h2>
 <div class="pst-scrollable-table-container"><table class="table">
@@ -667,8 +667,8 @@ Figures are pyplot-free: in a notebook, <code class="docutils literal notranslat
 <section id="attributions">
 <h2>Attributions<a class="headerlink" href="#attributions" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">plot_attribution_epoch</span></code> takes the relevance that explains <strong>one target
-epoch</strong>: for a sequence model this covers all <code class="docutils literal notranslate"><span class="pre">L</span></code> input epochs, so the
+<li><p><code class="docutils literal notranslate"><span class="pre">plot_attribution_epoch</span></code> takes the relevance that explains one target
+epoch: for a sequence model this covers all <code class="docutils literal notranslate"><span class="pre">L</span></code> input epochs, so the
 context epochs are faded and the target is framed. The method, baseline and
 explained class go in the title; an LRP <code class="docutils literal notranslate"><span class="pre">ConservationReport</span></code> adds <code class="docutils literal notranslate"><span class="pre">ΣR/f</span></code>
 (median and range over the batch). Signed relevance is averaged over 0.5-s

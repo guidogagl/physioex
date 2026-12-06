@@ -402,7 +402,9 @@ Integrated and Expected Gradients, and their DFT/STFT variants), concept and
 prototype methods, and Layer-wise Relevance Propagation for CNN, recurrent
 and transformer models, with conservation diagnostics.</p></li>
 <li><p><strong>Visualization.</strong> Headless matplotlib views of signals, hypnograms,
-hypnodensities and attributions, from one 30-s page to the whole night.</p></li>
+hypnodensities and attributions, from one 30-s page to the whole night;
+sleep statistics and Bland-Altman agreement across nights; a whole night as
+one offline, zoomable HTML file, down to the raw samples; export to MNE.</p></li>
 </ul>
 <p>The full documentation is at <a class="reference external" href="https://guidogagl.github.io/physioex/">https://guidogagl.github.io/physioex/</a>.</p>
 </section>
@@ -425,6 +427,18 @@ hypnodensities and attributions, from one 30-s page to the whole night.</p></li>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">datasets</span></code></p></td>
 <td><p>the HomePAP EDF fallback reader (<code class="docutils literal notranslate"><span class="pre">mne</span></code>)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">mne</span></code></p></td>
+<td><p>export of a night to MNE (<code class="docutils literal notranslate"><span class="pre">viz.to_mne</span></code>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">hsp</span></code></p></td>
+<td><p>the HSP I0003 reader (<code class="docutils literal notranslate"><span class="pre">zarr</span></code>)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">viz-interactive</span></code></p></td>
+<td><p>the offline HTML night browser (<code class="docutils literal notranslate"><span class="pre">plotly</span></code>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">viz-live</span></code></p></td>
+<td><p>the live night browser served with Dash (<code class="docutils literal notranslate"><span class="pre">plotly-resampler</span></code>)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tracking</span></code></p></td>
 <td><p>TensorBoard and Weights &amp; Biases logging</p></td>
@@ -519,6 +533,23 @@ in the documentation.</p>
     <span class="n">stages</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">predict_night</span><span class="p">(</span><span class="n">signals</span><span class="p">)</span>
 </pre></div>
 </div>
+</section>
+<section id="look-at-a-night">
+<h3>Look at a night<a class="headerlink" href="#look-at-a-night" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">physioex.viz</span></code> draws a night with its predictions on one time axis, and
+writes the same view as an offline HTML file that zooms down to the samples.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_dataset</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">physioex.viz</span><span class="w"> </span><span class="kn">import</span> <span class="n">night_from_item</span><span class="p">,</span> <span class="n">plot_night</span><span class="p">,</span> <span class="n">night_browser</span>
+
+<span class="n">ds</span> <span class="o">=</span> <span class="n">get_dataset</span><span class="p">(</span><span class="s2">"hmc"</span><span class="p">)(</span><span class="n">sequence_length</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">channels</span><span class="o">=</span><span class="p">[</span><span class="s2">"EEG"</span><span class="p">,</span> <span class="s2">"EOG"</span><span class="p">,</span> <span class="s2">"EMG"</span><span class="p">])</span>
+<span class="n">night</span> <span class="o">=</span> <span class="n">night_from_item</span><span class="p">(</span><span class="n">ds</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">dataset</span><span class="o">=</span><span class="n">ds</span><span class="p">)</span>
+<span class="n">fig</span><span class="p">,</span> <span class="n">axes</span> <span class="o">=</span> <span class="n">plot_night</span><span class="p">(</span><span class="n">night</span><span class="p">,</span> <span class="n">probs</span><span class="o">=</span><span class="n">probs</span><span class="p">)</span>   <span class="c1"># probs: (n_epochs, 5) softmax output</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">savefig</span><span class="p">(</span><span class="s2">"night.png"</span><span class="p">,</span> <span class="n">dpi</span><span class="o">=</span><span class="mi">150</span><span class="p">)</span>
+<span class="n">night_browser</span><span class="p">(</span><span class="n">night</span><span class="p">,</span> <span class="s2">"night.html"</span><span class="p">,</span> <span class="n">probs</span><span class="o">=</span><span class="n">probs</span><span class="p">)</span>  <span class="c1"># needs physioex[viz-interactive]</span>
+</pre></div>
+</div>
+<p>See the Visualization page of the documentation for the conventions, sleep
+statistics, Bland-Altman plots and attribution views.</p>
 </section>
 </section>
 <section id="models">
@@ -831,6 +862,7 @@ model tables above and printed when they are loaded.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#train-a-model">Train a model</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#load-a-pretrained-model-or-extract-embeddings">Load a pretrained model or extract embeddings</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#stage-whole-nights-from-cardiorespiratory-signals">Stage whole nights from cardiorespiratory signals</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#look-at-a-night">Look at a night</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#models">Models</a><ul class="nav section-nav flex-column">

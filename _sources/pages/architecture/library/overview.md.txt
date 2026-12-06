@@ -4,15 +4,15 @@ orphan: true
 
 # Library architecture — overview
 
-This section is the **living class-diagram documentation** of the PhysioEx
+This section is the living class-diagram documentation of the PhysioEx
 library (Diagram A). It is extracted directly from the source and is kept in
 sync with the code: every class, its public methods and its relationships
 mirror `physioex/`. Each subpackage has its own page:
 
-- [Data](data.md) — datasets, preprocessing pipeline, cache, readers, events.
-- [Models](models.md) — foundation encoders, classic architectures, embeddings, pretrained loading.
-- [Train](train.md) — training/evaluation loop, metrics, stats, logging, CLIs.
-- [Explain](explain.md) — post-hoc attribution, foundational (CSD), prototypes.
+- [Data](data.md): datasets, preprocessing pipeline, cache, readers, events.
+- [Models](models.md): foundation encoders, classic architectures, embeddings, pretrained loading.
+- [Train](train.md): training/evaluation loop, metrics, stats, logging, CLIs.
+- [Explain](explain.md): post-hoc attribution, foundational (CSD), prototypes.
 
 ## Subsystem map
 

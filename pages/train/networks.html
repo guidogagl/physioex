@@ -424,13 +424,13 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="model-architectures">
 <h1>Model architectures<a class="headerlink" href="#model-architectures" title="Link to this heading">#</a></h1>
-<p>Models in PhysioEx are plain <code class="docutils literal notranslate"><span class="pre">torch.nn.Module</span></code> architectures — there is no
+<p>Models in PhysioEx are plain <code class="docutils literal notranslate"><span class="pre">torch.nn.Module</span></code> architectures. There is no
 Lightning <code class="docutils literal notranslate"><span class="pre">SleepModule</span></code> base class. They fall into two families, both living
 under <code class="docutils literal notranslate"><span class="pre">physioex.models</span></code>:</p>
 <ul class="simple">
-<li><p><strong>Classic sleep-staging architectures</strong> — self-contained networks for supervised
+<li><p><strong>Classic sleep-staging architectures</strong>: self-contained networks for supervised
 sleep staging.</p></li>
-<li><p><strong>Foundation encoders</strong> — pretrained backbones adapted to a uniform interface
+<li><p><strong>Foundation encoders</strong>: pretrained backbones adapted to a uniform interface
 (the <code class="docutils literal notranslate"><span class="pre">FoundationEncoder</span></code> family).</p></li>
 </ul>
 <p>All architectures take epoch sequences of 30-second sleep epochs as input. The
@@ -583,7 +583,7 @@ state-dicts, and can look a model up in the built-in registry.</p>
 <h2>Adding your own model<a class="headerlink" href="#adding-your-own-model" title="Link to this heading">#</a></h2>
 <p>Any <code class="docutils literal notranslate"><span class="pre">torch.nn.Module</span></code> that follows the common contract
 (<code class="docutils literal notranslate"><span class="pre">__init__(n_classes,</span> <span class="pre">in_chan,</span> <span class="pre">...)</span></code> and <code class="docutils literal notranslate"><span class="pre">forward(x)</span> <span class="pre">-&gt;</span> <span class="pre">(B,</span> <span class="pre">L,</span> <span class="pre">n_classes)</span></code>) is
-compatible with <code class="docutils literal notranslate"><span class="pre">Trainer</span></code> and the CLIs — pass it as a <code class="docutils literal notranslate"><span class="pre">module:Class</span></code> spec to
+compatible with <code class="docutils literal notranslate"><span class="pre">Trainer</span></code> and the CLIs. Pass it as a <code class="docutils literal notranslate"><span class="pre">module:Class</span></code> spec to
 <code class="docutils literal notranslate"><span class="pre">--model</span></code>. No base class or module wrapper is required.</p>
 <div class="toctree-wrapper compound">
 </div>
