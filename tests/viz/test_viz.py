@@ -19,7 +19,13 @@ from physioex.viz import (
     plot_signals,
     plot_spectrogram,
 )
-from physioex.viz._common import Night, Signal, dedup_events, minmax_envelope, night_from_item
+from physioex.viz._common import (
+    Night,
+    Signal,
+    dedup_events,
+    minmax_envelope,
+    night_from_item,
+)
 from physioex.viz._constants import HYPNO_ORDER, SLEEP_BANDS
 from physioex.viz.attribution import (
     plot_attribution_compare,
@@ -35,9 +41,21 @@ RNG = np.random.default_rng(0)
 
 def _night(n=40, fs=64, missing=False, unit="uV", physical=True, age=None):
     sigs = {
-        "C4-M1": Signal("C4-M1", RNG.normal(0, 30, n * 30 * fs), fs, unit, "EEG", physical=physical),
-        "E1-M2": Signal("E1-M2", RNG.normal(0, 30, n * 30 * fs), fs, unit, "EOG", physical=physical),
-        "Chin": Signal("Chin", RNG.normal(0, 5, n * 30 * fs), fs, unit, "EMG", available=not missing, physical=physical),
+        "C4-M1": Signal(
+            "C4-M1", RNG.normal(0, 30, n * 30 * fs), fs, unit, "EEG", physical=physical
+        ),
+        "E1-M2": Signal(
+            "E1-M2", RNG.normal(0, 30, n * 30 * fs), fs, unit, "EOG", physical=physical
+        ),
+        "Chin": Signal(
+            "Chin",
+            RNG.normal(0, 5, n * 30 * fs),
+            fs,
+            unit,
+            "EMG",
+            available=not missing,
+            physical=physical,
+        ),
     }
     labels = np.array(([0, 1, 2, 3, 4] * n)[:n])
     labels[5] = -1
@@ -76,7 +94,9 @@ def test_hypnogram_mismatch_and_length_check():
 def test_clock_axis_needs_start_time():
     with pytest.raises(ValueError):
         plot_hypnogram([0, 1], xaxis="clock")
-    ax = plot_hypnogram([0, 1], xaxis="clock", start_time=dt.datetime(2026, 1, 1, 22, 30))
+    ax = plot_hypnogram(
+        [0, 1], xaxis="clock", start_time=dt.datetime(2026, 1, 1, 22, 30)
+    )
     assert ax.get_xlabel() == "Clock time"
 
 
@@ -158,7 +178,12 @@ def test_spectrogram_units_label():
 
 # ── events / items ───────────────────────────────────────────────────────────
 def test_event_dedup():
-    ev = {"type": "respiratory", "concept": "hypopnea", "onset_sec": 25.0, "duration_sec": 20.0}
+    ev = {
+        "type": "respiratory",
+        "concept": "hypopnea",
+        "onset_sec": 25.0,
+        "duration_sec": 20.0,
+    }
     assert len(dedup_events([[ev], [dict(ev)], []])) == 1
 
 
@@ -183,19 +208,37 @@ def test_night_from_item_without_dataset_is_au(fake_edf_dataset):
 # ── attributions ─────────────────────────────────────────────────────────────
 def test_attribution_epoch_context_and_signed_norm():
     x = RNG.normal(size=(3, 2, 300))
-    fig, axs = plot_attribution_epoch(x, RNG.normal(size=x.shape), 100, channel_names=["C4", "E1"], method="IG", baseline="zeros")
+    fig, axs = plot_attribution_epoch(
+        x,
+        RNG.normal(size=x.shape),
+        100,
+        channel_names=["C4", "E1"],
+        method="IG",
+        baseline="zeros",
+    )
     strip = axs["rel:C4"]
     im = strip.get_images()[0]
     assert isinstance(im.norm, CenteredNorm) and im.norm.vcenter == 0
     assert im.get_cmap().name == "RdBu_r"
     assert "target epoch 2/3" in fig._suptitle.get_text()
-    framed = [p for p in strip.patches if p.get_edgecolor()[0] > 0.5 and p.get_facecolor()[3] == 0]
+    framed = [
+        p
+        for p in strip.patches
+        if p.get_edgecolor()[0] > 0.5 and p.get_facecolor()[3] == 0
+    ]
     assert framed  # target frame
 
 
 def test_attribution_epoch_abs_is_sequential_and_missing():
     x = RNG.normal(size=(2, 300))
-    fig, axs = plot_attribution_epoch(x, RNG.normal(size=x.shape), 100, channel_names=["C4", "Chin"], missing=["Chin"], signed=False)
+    fig, axs = plot_attribution_epoch(
+        x,
+        RNG.normal(size=x.shape),
+        100,
+        channel_names=["C4", "Chin"],
+        missing=["Chin"],
+        signed=False,
+    )
     im = axs["rel:C4"].get_images()[0]
     assert type(im.norm) is Normalize and im.norm.vmin == 0
     assert not axs["rel:Chin"].get_images()  # missing channel not drawn as zero
@@ -205,7 +248,9 @@ def test_attribution_epoch_shape_checks():
     with pytest.raises(ValueError):
         plot_attribution_epoch(np.zeros((2, 10)), np.zeros((2, 11)), 10)
     with pytest.raises(ValueError):
-        plot_attribution_epoch(np.zeros((3, 1, 10)), np.zeros((3, 1, 10)), 10, target_epoch=3)
+        plot_attribution_epoch(
+            np.zeros((3, 1, 10)), np.zeros((3, 1, 10)), 10, target_epoch=3
+        )
 
 
 def test_sg_band_edges_match_rfftfreq():
@@ -215,7 +260,9 @@ def test_sg_band_edges_match_rfftfreq():
     bin_step = round(step / (fs / n))
     assert edges.shape[0] == int(np.ceil(freqs.shape[0] / bin_step)) + 1
     assert edges[0] == 0 and edges[-1] == fs / 2
-    centres = np.array([freqs[i : i + bin_step].mean() for i in range(0, freqs.shape[0], bin_step)])
+    centres = np.array(
+        [freqs[i : i + bin_step].mean() for i in range(0, freqs.shape[0], bin_step)]
+    )
     assert np.all((centres >= edges[:-1]) & (centres <= edges[1:]))
 
 
@@ -240,7 +287,9 @@ def test_band_attribution_modes():
     ax = plot_band_attribution(r, edges)
     assert len(ax.patches) > 0
     assert [t.get_text() for t in ax.texts][: len(SLEEP_BANDS)] == list(SLEEP_BANDS)
-    ax = plot_band_attribution(r, fs=100.0, signal_length=3000, freq_step=1.0, mode="tf", signed=False)
+    ax = plot_band_attribution(
+        r, fs=100.0, signal_length=3000, freq_step=1.0, mode="tf", signed=False
+    )
     assert type(ax.collections[0].norm) is Normalize
     with pytest.raises(ValueError):
         plot_band_attribution(r, edges[:-1])
@@ -250,7 +299,11 @@ def test_tf_attribution_layouts():
     r = RNG.normal(size=(129, 29))
     ax_ft = plot_tf_attribution(r, n_fft=256)
     ax_tf = plot_tf_attribution(r.T, axes="tf", n_fft=256)
-    assert ax_ft.get_images()[0].get_array().shape == ax_tf.get_images()[0].get_array().shape == (129, 29)
+    assert (
+        ax_ft.get_images()[0].get_array().shape
+        == ax_tf.get_images()[0].get_array().shape
+        == (129, 29)
+    )
     with pytest.raises(ValueError, match="n_fft"):
         plot_tf_attribution(r.T, n_fft=256)  # wrong layout caught
     ax = plot_tf_attribution(r, spectrogram=np.abs(r) + 1)
@@ -261,8 +314,16 @@ def test_attribution_night_rules():
     rel = RNG.random((50, 3))
     ref = np.zeros(50, int)
     ref[10] = -1
-    fig, axs = plot_attribution_night(rel, hyp=np.zeros(50, int), ref=ref, row_labels=["C4", "E1", "Chin"], missing_rows=["Chin"])
-    arr = np.ma.filled(axs["relevance"].get_images()[0].get_array().astype(float), np.nan)
+    fig, axs = plot_attribution_night(
+        rel,
+        hyp=np.zeros(50, int),
+        ref=ref,
+        row_labels=["C4", "E1", "Chin"],
+        missing_rows=["Chin"],
+    )
+    arr = np.ma.filled(
+        axs["relevance"].get_images()[0].get_array().astype(float), np.nan
+    )
     assert np.isnan(arr[:, 10]).all()  # unscored epoch masked
     assert np.isnan(arr[2]).all()  # missing channel hatched, not zero
     assert "context epochs excluded" in fig._suptitle.get_text()
@@ -278,7 +339,9 @@ def test_nan_relevance_preserved():
     rel = RNG.random((20, 2))
     rel[3, 0] = np.nan
     fig, axs = plot_attribution_night(rel)
-    arr = np.ma.filled(axs["relevance"].get_images()[0].get_array().astype(float), np.nan)
+    arr = np.ma.filled(
+        axs["relevance"].get_images()[0].get_array().astype(float), np.nan
+    )
     assert np.isnan(arr[0, 3])
 
 
@@ -292,10 +355,30 @@ def test_attribution_compare():
 # ── composite ────────────────────────────────────────────────────────────────
 def test_plot_night_panels_shared_axis():
     n = _night(n=30)
-    n.events = [{"type": "respiratory", "concept": "hypopnea", "onset_sec": 100.0, "duration_sec": 12.0}]
+    n.events = [
+        {
+            "type": "respiratory",
+            "concept": "hypopnea",
+            "onset_sec": 100.0,
+            "duration_sec": 12.0,
+        }
+    ]
     p = RNG.dirichlet(np.ones(5), 30)
-    fig, axs = plot_night(n, probs=p, rel_night=RNG.random((30, 2)), rel_rows=["C4", "E1"], lights_off=60.0)
-    assert list(axs) == ["spectrogram", "reference", "hypnogram", "hypnodensity", "events", "relevance"]
+    fig, axs = plot_night(
+        n,
+        probs=p,
+        rel_night=RNG.random((30, 2)),
+        rel_rows=["C4", "E1"],
+        lights_off=60.0,
+    )
+    assert list(axs) == [
+        "spectrogram",
+        "reference",
+        "hypnogram",
+        "hypnodensity",
+        "events",
+        "relevance",
+    ]
     xl = {tuple(np.round(a.get_xlim(), 6)) for a in axs.values()}
     assert len(xl) == 1
 
@@ -310,8 +393,14 @@ def test_composite_into_subfigure():
 def test_channel_label_uses_physical_name():
     from physioex.viz._common import _channel_label
 
-    assert _channel_label({"physical": ["C4", "M1"], "original_name": "EEG"}, "EEG_0") == "C4-M1"
-    assert _channel_label({"physical": "EEG Fpz-Cz", "original_name": "EEG"}, "EEG_0") == "EEG Fpz-Cz"
+    assert (
+        _channel_label({"physical": ["C4", "M1"], "original_name": "EEG"}, "EEG_0")
+        == "C4-M1"
+    )
+    assert (
+        _channel_label({"physical": "EEG Fpz-Cz", "original_name": "EEG"}, "EEG_0")
+        == "EEG Fpz-Cz"
+    )
     assert _channel_label({"physical": None, "original_name": "EMG"}, "EMG_0") == "EMG"
 
 
@@ -320,8 +409,18 @@ def test_missing_channels_from_subject_meta():
         "signals": {"EEG_0": torch.zeros(2, 60), "EMG_0": torch.zeros(2, 60)},
         "channel_order": ["EEG_0", "EMG_0"],
         "channel_info": {
-            "EEG_0": {"original_name": "EEG", "physical": "C4-M1", "modality": "EEG", "fs_out": 2.0},
-            "EMG_0": {"original_name": "EMG", "physical": None, "modality": "EMG", "fs_out": 2.0},
+            "EEG_0": {
+                "original_name": "EEG",
+                "physical": "C4-M1",
+                "modality": "EEG",
+                "fs_out": 2.0,
+            },
+            "EMG_0": {
+                "original_name": "EMG",
+                "physical": None,
+                "modality": "EMG",
+                "fs_out": 2.0,
+            },
         },
         "labels": torch.tensor([0, 2]),
         "subject": {"missing_channels": ["EMG"]},
@@ -335,5 +434,22 @@ def test_eeg_rows_frontal_central_occipital():
     from physioex.viz._common import sort_channels
 
     sig = lambda n, m: Signal(n, np.zeros(10), 1.0, "uV", m)  # noqa: E731
-    order = sort_channels({n: sig(n, m) for n, m in [("EMG chin", "EMG"), ("EEG O2-M1", "EEG"), ("EEG C4-M1", "EEG"), ("EEG F4-M1", "EEG"), ("EOG E1-M2", "EOG")]})
-    assert [s.name for s in order] == ["EEG F4-M1", "EEG C4-M1", "EEG O2-M1", "EOG E1-M2", "EMG chin"]
+    order = sort_channels(
+        {
+            n: sig(n, m)
+            for n, m in [
+                ("EMG chin", "EMG"),
+                ("EEG O2-M1", "EEG"),
+                ("EEG C4-M1", "EEG"),
+                ("EEG F4-M1", "EEG"),
+                ("EOG E1-M2", "EOG"),
+            ]
+        }
+    )
+    assert [s.name for s in order] == [
+        "EEG F4-M1",
+        "EEG C4-M1",
+        "EEG O2-M1",
+        "EOG E1-M2",
+        "EMG chin",
+    ]

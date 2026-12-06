@@ -12,6 +12,7 @@ from matplotlib.colors import to_rgba
 from ._common import (
     ArrayLike,
     TimeAxis,
+    check_labels,
     infer_n_classes,
     new_axes,
     stage_scheme,
@@ -51,6 +52,7 @@ def plot_hypnogram(
     rem_bar: bool = False,
     color: str = "k",
     label: Optional[str] = None,
+    legend: Optional[bool] = None,
 ) -> Axes:
     """Draw a hypnogram as a step function in AASM display order (W, REM, N1, N2, N3).
 
@@ -66,14 +68,20 @@ def plot_hypnogram(
         xaxis: ``"hours"``, ``"epochs"``, ``"seconds"`` or ``"clock"``.
         start_time: recording start (``datetime``), needed for ``"clock"``.
         rem_bar: also draw REM as a filled bar (Rechtschaffen & Kales style).
+        label: legend label of ``hyp`` (``ref`` is labelled "reference").
+        legend: draw a legend; default: when ``label`` is given.
 
     Returns:
         The Axes.
     """
-    h = to_numpy(hyp).astype(int).reshape(-1)
-    r = to_numpy(ref).astype(int).reshape(-1) if ref is not None else None
-    if r is not None and r.shape != h.shape:
-        raise ValueError(f"hyp and ref lengths differ: {h.shape} vs {r.shape}")
+    h = check_labels(hyp, 5 if n_classes is None else n_classes, what="hyp")
+    r = (
+        check_labels(
+            ref, 5 if n_classes is None else n_classes, n=h.shape[0], what="ref"
+        )
+        if ref is not None
+        else None
+    )
     names, order = stage_scheme(infer_n_classes(h, r, n_classes=n_classes))
     ta = TimeAxis(xaxis, epoch_sec, start_time)
     ax = new_axes(ax)
@@ -126,6 +134,8 @@ def plot_hypnogram(
     ax.set_ylim(-0.5, len(order) - 0.5)
     if n:
         ax.set_xlim(edges[0], edges[-1])
+    if legend or (legend is None and label is not None):
+        ax.legend(loc="upper right", fontsize="x-small", frameon=False)
     ta.format(ax)
     return ax
 
@@ -135,6 +145,10 @@ def check_probs(probs: ArrayLike, atol: float = 1e-3) -> np.ndarray:
     p = to_numpy(probs).astype(float)
     if p.ndim != 2:
         raise ValueError(f"probs must be (n_epochs, n_classes), got shape {p.shape}")
+    if p.shape[1] not in (4, 5) and p.shape[0] in (4, 5):
+        raise ValueError(
+            f"probs has shape {p.shape}: looks transposed, pass (n_epochs, n_classes)"
+        )
     if np.nanmin(p) < -atol or np.nanmax(p) > 1 + atol:
         raise ValueError("probs outside [0, 1]: pass softmax probabilities, not logits")
     s = np.nansum(p, axis=1)
@@ -156,7 +170,7 @@ def plot_hypnodensity(
     xaxis: str = "hours",
     start_time=None,
     show_argmax: bool = True,
-    legend: bool = True,
+    legend="outside",
 ) -> Axes:
     """Stacked per-epoch stage probabilities (hypnodensity, Stephansen et al. 2018).
 
@@ -168,6 +182,9 @@ def plot_hypnodensity(
             to 1 trigger a warning; values outside ``[0, 1]`` raise (logits).
         ref: optional reference stages ``(n,)``.
         epoch_sec: seconds per row of ``probs`` (use e.g. 3 for sub-epoch output).
+        legend: ``"outside"`` (right of the axes, default), ``"inside"``
+            (upper right, keeps panels aligned in multi-panel figures) or
+            ``False``.
     """
     p = check_probs(probs)
     n, c = p.shape
@@ -197,7 +214,7 @@ def plot_hypnodensity(
         )
         strips.append(("argmax", am))
     if ref is not None:
-        strips.append(("ref", to_numpy(ref).astype(int).reshape(-1)))
+        strips.append(("ref", check_labels(ref, c, n=n, what="ref")))
     for i, (_, st) in enumerate(strips):
         cols = np.array(
             [
@@ -207,27 +224,33 @@ def plot_hypnodensity(
                 for s in st
             ]
         )
-        y0 = 1.02 + i * 0.06
+        y0 = 1.03 + i * 0.12
         ax.imshow(
             cols[None, :, :],
             aspect="auto",
-            extent=(edges[0], edges[-1], y0, y0 + 0.05),
+            extent=(edges[0], edges[-1], y0, y0 + 0.1),
             interpolation="nearest",
         )
-    ax.set_ylim(0, 1.02 + 0.06 * len(strips))
-    ax.set_yticks([0, 0.5, 1.0] + [1.045 + 0.06 * i for i in range(len(strips))])
-    ax.set_yticklabels(["0", "0.5", "1"] + [s[0] for s in strips])
+    ax.set_ylim(0, 1.03 + 0.12 * len(strips))
+    # with strips on top, the "1" tick would collide with the first strip label
+    base_t, base_l = (
+        ([0, 0.5], ["0", "0.5"]) if strips else ([0, 0.5, 1.0], ["0", "0.5", "1"])
+    )
+    ax.set_yticks(base_t + [1.08 + 0.12 * i for i in range(len(strips))])
+    ax.set_yticklabels(base_l + [s[0] for s in strips])
     ax.set_xlim(edges[0], edges[-1])
     ax.set_ylabel("P(stage)")
     if legend:
         handles, labels = ax.get_legend_handles_labels()
+        inside = legend == "inside"
         ax.legend(
             handles[::-1],
             labels[::-1],
-            loc="upper left",
-            bbox_to_anchor=(1.0, 1.0),
-            fontsize="small",
-            frameon=False,
+            loc="lower right" if inside else "upper left",
+            bbox_to_anchor=None if inside else (1.0, 1.0),
+            fontsize="x-small" if inside else "small",
+            frameon=inside,
+            ncol=len(labels) if inside else 1,
         )
     ta.format(ax)
     return ax

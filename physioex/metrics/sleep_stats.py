@@ -14,7 +14,8 @@ Definitions (all durations in minutes; epochs from lights off to lights on):
   unscored epochs WASO = SPT - TST.
 * **Final wake**: epochs scored W after the last sleep epoch, up to lights on.
 * **SE** sleep efficiency = TST / TIB (%); **SME** sleep maintenance
-  efficiency = TST / SPT (%).
+  efficiency = sleep within SPT / SPT (%). With ``persistent_min`` some sleep
+  can fall before the persistent onset: it counts in TST, not in SPT or SME.
 * **REM latency**: sleep onset -> first REM epoch (NaN without REM).
 * **Stage %**: each sleep stage as a share of TST; wake as a share of TIB.
 
@@ -97,7 +98,8 @@ def sleep_stats(
         ``trim_excess_wake=False`` before computing statistics.
     """
     h = hyp.detach().cpu().numpy() if hasattr(hyp, "detach") else np.asarray(hyp)
-    h = h.astype(int).reshape(-1)
+    h = np.asarray(h, dtype=float).reshape(-1)
+    h = np.where(np.isfinite(h), h, -1).astype(int)  # NaN = unscored
     if n_classes is None:
         n_classes = 5  # AASM5 is the physioex default; AASM4 must be declared
     if h.max(initial=0) >= n_classes:
@@ -115,6 +117,13 @@ def sleep_stats(
                 "lights off/on unknown: statistics use the whole recording",
                 stacklevel=2,
             )
+    for t in (lights_off, lights_on):
+        if t is not None and abs(t / epoch_sec - round(t / epoch_sec)) > 1e-6:
+            warnings.warn(
+                f"lights time {t} s is not a multiple of epoch_sec={epoch_sec}: "
+                "rounded to the nearest epoch boundary",
+                stacklevel=2,
+            )
     lo = int(round((lights_off or 0.0) / epoch_sec))
     hi = int(round(lights_on / epoch_sec)) if lights_on is not None else h.shape[0]
     if not 0 <= lo <= hi <= h.shape[0]:
@@ -126,6 +135,7 @@ def sleep_stats(
     sleep = scored & (w != 0)
     wake = w == 0
     tib = w.shape[0] * ep_min
+    tib_ok = bool(scored.any())  # all-unscored: SE and wake % undefined
     tst = float(sleep.sum()) * ep_min
     stage_min = {names[c]: float((w == c).sum()) * ep_min for c in range(1, n_classes)}
     nan = math.nan
@@ -140,11 +150,13 @@ def sleep_stats(
             final_wake=float(wake.sum()) * ep_min,
             SOL=nan,
             REM_latency=nan,
-            SE=0.0 if tib else nan,
+            SE=0.0 if tib and tib_ok else nan,
             SME=nan,
             stage_min=stage_min,
             stage_pct_tst={k: nan for k in stage_min},
-            wake_pct_tib=100.0 * wake.sum() * ep_min / tib if tib else nan,
+            wake_pct_tib=float(100.0 * wake.sum() * ep_min / tib)
+            if tib and tib_ok
+            else nan,
             n_unscored=int((~scored).sum()),
             n_classes=n_classes,
         )
@@ -159,6 +171,11 @@ def sleep_stats(
                 onset = i - need + 1
                 break
         if onset is None:
+            warnings.warn(
+                f"no run of {persistent_min} min of sleep: sleep onset falls back "
+                "to the first sleep epoch",
+                stacklevel=2,
+            )
             onset = int(idx[0])
     last = int(idx[-1])
     spt_mask = np.zeros_like(sleep)
@@ -176,10 +193,10 @@ def sleep_stats(
         SOL=onset * ep_min,
         REM_latency=float(rem_idx[0]) * ep_min if rem_idx.size else nan,
         SE=100.0 * tst / tib if tib else nan,
-        SME=100.0 * tst / spt if spt else nan,
+        SME=100.0 * float((sleep & spt_mask).sum()) * ep_min / spt if spt else nan,
         stage_min=stage_min,
         stage_pct_tst={k: 100.0 * v / tst for k, v in stage_min.items()},
-        wake_pct_tib=100.0 * float(wake.sum()) * ep_min / tib if tib else nan,
+        wake_pct_tib=float(100.0 * wake.sum() * ep_min / tib) if tib else nan,
         n_unscored=int((~scored).sum()),
         n_classes=n_classes,
     )

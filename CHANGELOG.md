@@ -44,6 +44,32 @@ that publish to PyPI.
 - Both HSP adapters split 70/15/15 by patient over the whole cohort, so a patient never spans two splits and keeps
   its split under any filter.
 
+### Changed (review of the unreleased `physioex.viz`, 11 hands-on critics)
+- `read_raw` reports the unit it returns (µV after scaling), not the header unit; `channel_info["unit"]` likewise.
+- `sleep_stats`: with `persistent_min`, TST and SME count sleep from the persistent onset (SME could exceed 100 %);
+  NaN epochs are unscored; SE is NaN when nothing is scored; warnings for lights times off the epoch grid and for a
+  missing persistent onset.
+- `to_mne`: non-finite samples become 0 with `BAD_nonfinite` annotations (inf corrupted the FIF), non-voltage
+  channels are `misc`, `meas_date` comes from the start time, annotations past the end are dropped with a warning.
+- `bland_altman_stats` / `plot_bland_altman`: t-based CIs by default (`ci="boot"` keeps the bootstrap, which covered
+  77 % at n=10), regression-based limits of agreement under proportional bias, warnings for dropped pairs and n < 20.
+- Labels are validated everywhere (codes outside `[-1, n_classes)`, length against the reference, `(N, C)` arrays
+  passed as a hypnogram); NaN probabilities no longer break `plot_night`.
+- Colour-blind-safe stage palette (W yellow, REM vermilion, N1/N2/N3 blues, distinct grey levels); events coloured by
+  concept and drawn with their true duration on every row of their modality.
+- `plot_signals`: SpO2 range 50–100 % with a clip marker, per-night gain for autoscaled channels (an apnea stays
+  flat), calibration bars on their row, `xaxis=`, `figsize=`, `stage_labels=`.
+- Spectrograms: windows with missing data are blank (not −300 dB), the image covers the whole recording, `clim=`;
+  `plot_psd_by_stage` skips missing epochs and gains `band="iqr"|"ci"` and `log_f`.
+- Attributions: night view `norm="share"` with an epoch-total ribbon and hatched missing rows; epoch view averages
+  signed relevance over 0.5-s blocks; method comparison by rank (NaN-safe) with block-mean Spearman ρ; time-frequency
+  pixels centred on their bins; colour bars marked "clipped at p99".
+- `night_browser`: real samples for views of about 30 s (`raw_mb`), y range re-fitted on zoom ("y: fixed" button),
+  last epoch drawn to the end, keyboard paging, a cursor across all rows, `xaxis="clock"`, budget warnings.
+- `night_app` draws the same rows as `night_browser` (hypnodensity, events, relevance, filters, negative-up) and shows
+  raw samples up to `n_shown` points per view (default 8000).
+- New `viz.paper(width_mm, font_pt)` for journal-size figures, `viz.show()` for notebooks, `plot_transitions(exclude_self=)`.
+
 ### Documentation
 - wav2sleep: the public Hugging Face checkpoint is a later version than the paper's model (receptive field of about 2 h
   instead of 10 h, about 1 % lower on the original test sets; confirmed by the authors in joncarter1/wav2sleep#2), and

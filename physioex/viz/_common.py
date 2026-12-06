@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import warnings
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
@@ -79,20 +80,113 @@ def infer_n_classes(
 
 
 # ── Figures ─────────────────────────────────────────────────────────────────
+#: Active paper mode (set by :func:`paper`): target figure width in inches.
+_PAPER: Dict[str, Optional[float]] = {"width_in": None}
+
+
+def _sized(figsize) -> Tuple[float, float]:
+    """``figsize``, rescaled to the paper width when :func:`paper` is active."""
+    w, h = figsize
+    target = _PAPER["width_in"]
+    if target is None or w <= 0:
+        return (w, h)
+    return (target, h * target / w)
+
+
+@contextmanager
+def paper(width_mm: float = 180.0, font_pt: float = 8.0):
+    """Context manager for journal-size figures.
+
+    Inside the block every figure that physioex.viz creates itself is
+    ``width_mm`` wide (height scaled with it, so layouts keep their shape) and
+    text is set from ``font_pt``, so labels stay legible after placement
+    (85 mm = one column, 180 mm = two columns). An explicit ``figsize=`` or a
+    ``fig=``/``ax=`` you pass is left alone. Example::
+
+        with viz.paper(width_mm=85):
+            fig, axes = viz.plot_night(night, probs=p)
+            fig.savefig("night.pdf")
+    """
+    import matplotlib as mpl
+
+    rc = {
+        "font.size": font_pt,
+        "axes.titlesize": font_pt,
+        "axes.labelsize": font_pt,
+        "xtick.labelsize": font_pt - 1,
+        "ytick.labelsize": font_pt - 1,
+        "legend.fontsize": font_pt - 1,
+        "legend.title_fontsize": font_pt - 1,
+        "figure.titlesize": font_pt + 1,
+        "axes.linewidth": 0.6,
+        "xtick.major.width": 0.6,
+        "ytick.major.width": 0.6,
+        "xtick.major.size": 2.5,
+        "ytick.major.size": 2.5,
+        "lines.linewidth": 1.0,
+        "hatch.linewidth": 0.5,
+    }
+    prev = _PAPER["width_in"]
+    _PAPER["width_in"] = width_mm / 25.4
+    try:
+        with mpl.rc_context(rc):
+            yield
+    finally:
+        _PAPER["width_in"] = prev
+
+
 def new_axes(ax: Optional[Axes], figsize=(10, 2.5)) -> Axes:
     """Return ``ax`` or a fresh Axes on a pyplot-free Figure."""
     if ax is not None:
         return ax
-    fig = Figure(figsize=figsize, layout="constrained")
+    fig = Figure(figsize=_sized(figsize), layout="constrained")
     return fig.add_subplot()
 
 
 def new_figure(
-    fig: Optional[Union[Figure, SubFigure]], figsize=(12, 6)
+    fig: Optional[Union[Figure, SubFigure]], figsize=(12, 6), explicit=None
 ) -> Union[Figure, SubFigure]:
+    """Return ``fig`` or a fresh pyplot-free Figure.
+
+    ``explicit`` is the caller's ``figsize=`` argument: used as is when given;
+    otherwise the default ``figsize`` is rescaled in :func:`paper` mode.
+    """
     if fig is not None:
         return fig
-    return Figure(figsize=figsize, layout="constrained")
+    size = tuple(explicit) if explicit is not None else _sized(figsize)
+    return Figure(figsize=size, layout="constrained")
+
+
+def show(fig, height: int = 800) -> None:
+    """Display a physioex.viz figure, or a ``night_browser`` HTML file, in Jupyter.
+
+    The figures are pyplot-free, so notebooks do not show them by themselves
+    (a cell returns the ``(fig, axes)`` tuple). ``viz.show(fig)`` renders it
+    as a PNG output; ``viz.show("night.html")`` embeds the browser in an
+    iframe (path relative to the notebook). Outside IPython it raises
+    ``RuntimeError``.
+    """
+    try:
+        from IPython import get_ipython
+        from IPython.display import Image as _IImage
+        from IPython.display import display
+    except ImportError as err:  # pragma: no cover - IPython absent
+        raise RuntimeError("viz.show needs IPython; use fig.savefig(...)") from err
+    if get_ipython() is None:
+        raise RuntimeError(
+            "viz.show works inside IPython/Jupyter; use fig.savefig(...)"
+        )
+    import io
+    import os
+
+    if isinstance(fig, (str, os.PathLike)):
+        from IPython.display import IFrame
+
+        display(IFrame(os.fspath(fig), width="100%", height=height))
+        return
+    buf = io.BytesIO()
+    getattr(fig, "figure", fig).savefig(buf, format="png", dpi=100)
+    display(_IImage(data=buf.getvalue()))
 
 
 # ── Time axis ───────────────────────────────────────────────────────────────
@@ -178,13 +272,21 @@ def minmax_envelope(
 def decimate_columns(
     img: np.ndarray, max_columns: int = 2000
 ) -> Tuple[np.ndarray, int]:
-    """Average adjacent columns (axis 1) until at most ``max_columns`` remain."""
+    """Average adjacent columns (axis 1) until at most ``max_columns`` remain.
+
+    NaN-aware; the last, shorter group is kept (no trailing columns dropped).
+    """
     n = img.shape[1]
     if n <= max_columns:
         return img, 1
     f = int(np.ceil(n / max_columns))
-    m = (n // f) * f
-    out = img[:, :m].reshape(img.shape[0], m // f, f).mean(axis=2)
+    pad = (-n) % f
+    x = np.asarray(img, dtype=float)
+    if pad:
+        x = np.concatenate([x, np.full((x.shape[0], pad), np.nan)], axis=1)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # all-NaN groups stay NaN
+        out = np.nanmean(x.reshape(x.shape[0], -1, f), axis=2)
     return out, f
 
 
@@ -263,6 +365,68 @@ class Night:
             return "adult"
 
 
+def event_color(ev: Dict[str, Any]) -> str:
+    """Display colour of an event: by concept when known, else by family."""
+    from ._constants import CONCEPT_COLORS, EVENT_STYLE
+
+    c = str(ev.get("concept") or "").lower()
+    if ev.get("type") == "respiratory":
+        for key, col in CONCEPT_COLORS:
+            if key in c:
+                return col
+    return EVENT_STYLE.get(ev.get("type"), ("", "#999999"))[1]
+
+
+def event_label(ev: Dict[str, Any]) -> str:
+    """Legend label of an event: the concept for respiratory events, else the family."""
+    if ev.get("type") == "respiratory" and ev.get("concept"):
+        return str(ev["concept"]).replace("_", " ")
+    return str(ev.get("type") or "event").replace("_", " ")
+
+
+def _unique_name(existing: Dict[str, Any], name: str) -> str:
+    """``name``, or ``name #2``, ``name #3``... if already taken."""
+    if name not in existing:
+        return name
+    k = 2
+    while f"{name} #{k}" in existing:
+        k += 1
+    return f"{name} #{k}"
+
+
+def check_labels(
+    labels: ArrayLike, n_classes: int, *, n: Optional[int] = None, what: str = "labels"
+) -> np.ndarray:
+    """Validate a stage sequence: 1-D, integer codes in ``[-1, n_classes)``
+    (``-1`` or NaN = unscored), optional length ``n``. Returns int codes."""
+    x = to_numpy(labels)
+    if x.ndim == 2 and x.shape[1] == 1:
+        x = x[:, 0]
+    if x.ndim != 1:
+        raise ValueError(
+            f"{what} must be 1-D stage codes, got shape {x.shape}"
+            + (
+                "; for (N, C) probabilities use plot_hypnodensity or probs.argmax(-1)"
+                if x.ndim == 2
+                else ""
+            )
+        )
+    x = np.where(np.isfinite(x.astype(float)), x, -1).astype(int)
+    if n is not None and x.shape[0] != n:
+        raise ValueError(f"{what} has {x.shape[0]} epochs, expected {n}")
+    if x.size and (x.max() >= n_classes or x.min() < -1):
+        raise ValueError(
+            f"{what} contain code {int(x.max() if x.max() >= n_classes else x.min())}, "
+            f"outside [-1, {n_classes}) for n_classes={n_classes}"
+        )
+    return x
+
+
+def flatten_events(events: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Drop exact duplicates (same type, concept, onset, duration), keep order."""
+    return dedup_events([events])
+
+
 def dedup_events(per_epoch: Sequence[Sequence[Dict[str, Any]]]) -> List[Dict[str, Any]]:
     """Flatten per-epoch event lists; events spanning epochs appear once."""
     seen, out = set(), []
@@ -326,7 +490,9 @@ def night_from_item(
 
     Amplitudes are labelled in physical units only when they still are: pass
     ``dataset`` so the pipeline of each channel can be inspected, or force it
-    with ``physical=True/False``. Without either, amplitudes are "a.u.".
+    with ``physical=True/False``. Without either, amplitudes are "a.u.",
+    SpO2 and respiration included (the pipeline may have rescaled them).
+    Channels resolving to the same name get a ``#2`` suffix.
     """
     info = item.get("channel_info", {})
     order = item.get("channel_order") or list(item["signals"].keys())
@@ -367,6 +533,7 @@ def night_from_item(
                 and modality not in ("SPO2", "RESP", "PPG", "HR", "POS")
             ):
                 phys, unit = False, "a.u."
+            name = _unique_name(night.signals, name)
             night.signals[name] = Signal(
                 name=name,
                 data=arr.reshape(-1),
@@ -443,6 +610,7 @@ def raw_night(
         meta=meta,
         n_classes=_dataset_n_classes(dataset),
     )
+    found = {str(ch.request) for ch in raw.values()}
     for name, ch in raw.items():
         phys = unit_factor_to_uv(ch.unit) is not None or ch.modality in (
             "SPO2",
@@ -460,6 +628,13 @@ def raw_night(
             physical=phys,
         )
     missing = set(meta.get("missing_channels") or [])
+    unresolved = [str(r) for r in (channels or dataset.channels) if str(r) not in found]
+    if unresolved:
+        warnings.warn(
+            f"requested channel(s) not in the recording: {unresolved}; shown as missing rows",
+            stacklevel=2,
+        )
+    missing |= set(unresolved)
     for req in missing:
         if req not in {s.name for s in night.signals.values()}:
             night.signals[str(req)] = Signal(

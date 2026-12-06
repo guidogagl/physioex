@@ -31,6 +31,7 @@ from physioex.data.readers.edf import (
     probe_edf_header,
     resolve_channels,
     read_channel,
+    _unit_scale_to_uv,
 )
 from physioex.data.presets import get_preset
 from physioex.data.events import (
@@ -49,6 +50,12 @@ logger = logging.getLogger("physioex.data")
 # unscored / corrupt / missing epochs. Any label value outside this set
 # is considered invalid and will be coerced to -1 by ``_sanitize_labels``.
 AASM_VALID_LABELS = (-1, 0, 1, 2, 3, 4)
+
+
+def _reported_unit(unit: str) -> str:
+    """Unit of a channel as returned by the readers: mV/V are converted to µV
+    on read (``readers.edf._unit_scale_to_uv``), so they are reported as "uV"."""
+    return "uV" if _unit_scale_to_uv(str(unit)) != 1.0 else str(unit)
 
 
 def get_data_root() -> Path:
@@ -464,8 +471,10 @@ class BasePhysioDataset(Dataset):
             data, fs = self._read_subject_channel(spec, rc)
             phys = rc.physical
             name = "-".join(map(str, phys)) if isinstance(phys, tuple) else str(phys)
-            unit = header.channel_units.get(
-                header.available_channels[rc._indices[0]] if rc._indices else "", ""
+            unit = _reported_unit(
+                header.channel_units.get(
+                    header.available_channels[rc._indices[0]] if rc._indices else "", ""
+                )
             )
             out[name] = RawChannel(
                 name=name,
@@ -1440,9 +1449,13 @@ class BasePhysioDataset(Dataset):
                 "fs_in": rc.fs_in,
                 "fs_out": fs_out,  # From cache metadata or compilation
                 "is_differential": rc.is_differential,
-                "unit": header.channel_units.get(
-                    header.available_channels[rc._indices[0]] if rc._indices else "",
-                    "",
+                "unit": _reported_unit(
+                    header.channel_units.get(
+                        header.available_channels[rc._indices[0]]
+                        if rc._indices
+                        else "",
+                        "",
+                    )
                 ),
                 "pipeline_hash": pipeline.hash(),
                 "available": True,

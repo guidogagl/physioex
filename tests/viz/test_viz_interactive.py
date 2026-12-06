@@ -1,6 +1,10 @@
 """Interactive night browser (plotly) and live app (plotly-resampler)."""
 
+import base64
+
 import numpy as np
+
+from physioex.viz._constants import SPO2_RANGE
 import pytest
 
 from physioex.viz import Night, Signal
@@ -65,7 +69,12 @@ def test_night_browser_8h_within_budget(tmp_path):
     probs = rng.dirichlet(np.ones(5), n.n_epochs)
     rel = rng.random((n.n_epochs, 2))
     out = ia.night_browser(
-        n, tmp_path / "night.html", probs=probs, rel_night=rel, rel_rows=["ch0", "ch2"]
+        n,
+        tmp_path / "night.html",
+        probs=probs,
+        rel_night=rel,
+        rel_rows=["ch0", "ch2"],
+        raw_mb=0,
     )
     size_mb = out.stat().st_size / 1e6
     assert size_mb <= 20.0
@@ -116,6 +125,36 @@ def test_night_app_builds_without_serving():
     assert len(fig.data) >= 2
 
 
+def test_night_app_parity_with_browser():
+    """Same rows as the browser: hypnodensity, events, relevance, conventions."""
+    import datetime as dt
+
+    pytest.importorskip("plotly_resampler")
+    n = _night(hours=0.5, n_ch=3)
+    n.events = [
+        {"type": "arousal", "concept": "arousal", "onset_sec": 60, "duration_sec": 5}
+    ]
+    n.start_time = dt.datetime(2026, 1, 1, 23, 0)
+    rng = np.random.default_rng(0)
+    probs = rng.dirichlet(np.ones(5), n.n_epochs)
+    rel = rng.random((n.n_epochs, 2))
+    fig = ia.night_app(
+        n, probs=probs, rel_night=rel, rel_rows=["a", "b"], run=False, xaxis="clock"
+    )
+    names = [d.name for d in fig.data]
+    for want in ("N2", "REM", "arousal", "reference", "predicted"):
+        assert want in names
+    assert any(d.type == "heatmap" for d in fig.data)
+    lay = fig.layout
+    flipped = [
+        k for k in lay if k.startswith("yaxis") and lay[k].autorange == "reversed"
+    ]
+    assert len(flipped) >= 2  # EEG/EOG negative-up (+ events/relevance rows)
+    assert lay.xaxis.type == "date"
+    hf = fig.hf_data[0]
+    assert hf["y"].dtype == np.float32
+
+
 def test_night_browser_conventions(tmp_path):
     """EEG/EOG negative-up and display filters, as in the static plot_signals."""
     n = _night(hours=0.25, n_ch=4)
@@ -133,4 +172,67 @@ def test_robust_range_ignores_artefacts():
     lo, hi = ia._robust_range(s, y)
     assert -150 < lo < -50 and 50 < hi < 150
     spo2 = Signal("SpO2", np.full(10, 95.0), 1.0, "%", "SPO2")
-    assert tuple(ia._robust_range(spo2, spo2.data)) == (70.0, 100.0)
+    assert tuple(ia._robust_range(spo2, spo2.data)) == SPO2_RANGE
+
+
+def _payload(html):
+    import json as _json
+    import re
+
+    m = re.search(r"var P = (\[.*?\]);\n", html, re.S)
+    return _json.loads(m.group(1))
+
+
+def test_night_browser_raw_level_last_epoch_and_clock(tmp_path):
+    import datetime as dt
+    import warnings
+
+    n = _night(hours=0.5, n_ch=2)
+    n.start_time = dt.datetime(2026, 1, 1, 22, 30)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # nothing truncated for a short night
+        out = ia.night_browser(n, tmp_path / "c.html", xaxis="clock")
+    html = out.read_text()
+    P = _payload(html)
+    assert all(p["raw"] is not None for p in P)
+    raw = P[0]["raw"]
+    assert len(raw["b64"]) == n.n_epochs
+    # 8-bit chunk round trip within one step
+    import base64
+
+    q = np.frombuffer(base64.b64decode(raw["b64"][2]), np.uint8).astype(float)
+    y = q * raw["scale"][2] + raw["offset"][2]
+    sig = list(n.signals.values())[0]
+    w = raw["w"]
+    from physioex.viz.signals import _display_filter
+    from physioex.viz._constants import DISPLAY_FILTERS
+
+    ref = _display_filter(sig.data.astype(float), sig.fs, DISPLAY_FILTERS[sig.modality])
+    assert np.allclose(y, ref[2 * w : 3 * w], atol=raw["scale"][2])
+    assert '"type":"date"' in html.replace(" ", "")
+    assert "keydown" in html and "y: fit view" in html
+
+
+def test_night_browser_hypnogram_reaches_the_end(tmp_path):
+    go = pytest.importorskip("plotly.graph_objects")
+    n = _night(hours=0.5, n_ch=1)
+    out = ia.night_browser(n, tmp_path / "e.html", raw_mb=0)
+    html = out.read_text()
+    import json as _json
+    import re
+
+    m = re.search(r'Plotly\.newPlot\(\s*"[^"]+",\s*(\[.*?\]),\s*\{', html, re.S)
+    data = _json.loads(m.group(1))
+    hyp = [d for d in data if d.get("name") == "reference"][0]
+    xs = hyp["x"]
+    if isinstance(xs, dict):  # plotly 6 typed arrays
+        xs = np.frombuffer(base64.b64decode(xs["bdata"]), dtype=xs["dtype"])
+    assert float(xs[-1]) * 3600 == pytest.approx(n.n_epochs * n.epoch_sec)
+
+
+def test_night_browser_budget_and_raw_warnings(tmp_path):
+    n = _night(hours=8.0)
+    with pytest.warns(UserWarning) as rec:
+        ia.night_browser(n, tmp_path / "w.html", budget_mb=5.5, raw_mb=1.0)
+    msgs = " ".join(str(w.message) for w in rec)
+    assert "budget_mb=5.5" in msgs and "raw_mb=1" in msgs

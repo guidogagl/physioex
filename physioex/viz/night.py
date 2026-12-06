@@ -8,7 +8,16 @@ import numpy as np
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure, SubFigure
 
-from ._common import ArrayLike, Night, TimeAxis, new_figure, sort_channels, to_numpy
+from ._common import (
+    ArrayLike,
+    Night,
+    TimeAxis,
+    check_labels,
+    event_color,
+    new_figure,
+    sort_channels,
+    to_numpy,
+)
 from ._constants import EVENT_STYLE, UNSCORED_COLOR
 from .attribution import relevance_norm, robust_vmax
 from .hypnogram import check_probs, plot_hypnodensity, plot_hypnogram
@@ -22,11 +31,13 @@ def plot_night(
     *,
     rel_night: Optional[ArrayLike] = None,
     rel_rows: Optional[Sequence[str]] = None,
+    rel_norm: str = "share",
     channel: Optional[str] = None,
     events: bool = True,
     lights_off: Optional[float] = None,
     lights_on: Optional[float] = None,
     xaxis: str = "hours",
+    figsize: Optional[Tuple[float, float]] = None,
     fig: Optional[Union[Figure, SubFigure]] = None,
 ) -> Tuple[Union[Figure, SubFigure], Dict[str, Axes]]:
     """One figure per night, every panel on a shared time axis.
@@ -36,6 +47,10 @@ def plot_night(
     hypnogram (``hyp``, or the argmax of ``probs``), hypnodensity (``probs``),
     one event lane per family, and a ``rel_night`` ``(N, R)`` heatmap of
     ``Σ|R|`` per epoch (see :func:`plot_attribution_night` for its meaning).
+    ``rel_norm="share"`` (default) draws each row's share of the epoch total,
+    so channels on different scales are comparable; ``"global"`` draws raw
+    ``Σ|R|`` on one scale. The epoch totals are in
+    :func:`plot_attribution_night`.
 
     Args:
         lights_off, lights_on: seconds from recording start; drawn as markers.
@@ -48,11 +63,21 @@ def plot_night(
     es = night.epoch_sec
     st = night.start_time
     p = check_probs(probs) if probs is not None else None
-    h = (
-        to_numpy(hyp).astype(int).reshape(-1)
-        if hyp is not None
-        else (np.nanargmax(p, axis=1) if p is not None else None)
-    )
+    nc = p.shape[1] if p is not None else night.n_classes
+    n_ep = night.n_epochs or (p.shape[0] if p is not None else None)
+    if hyp is not None:
+        h = check_labels(hyp, nc, n=n_ep, what="hyp")
+    elif p is not None:
+        bad = np.isnan(p).all(axis=1)
+        h = np.where(bad, -1, np.argmax(np.nan_to_num(p, nan=-1.0), axis=1))
+    else:
+        h = None
+    if night.labels is not None:
+        check_labels(night.labels, nc, what="night.labels")
+    if p is not None and night.labels is not None and p.shape[0] != len(night.labels):
+        raise ValueError(
+            f"probs has {p.shape[0]} epochs, night.labels has {len(night.labels)}"
+        )
 
     spec_src = None
     if channel is not None:
@@ -95,7 +120,7 @@ def plot_night(
             "nothing to draw: night has no signals, labels, and no probs/hyp given"
         )
 
-    fig = new_figure(fig, figsize=(13, sum(heights) + 1.0))
+    fig = new_figure(fig, figsize=(13, sum(heights) + 1.0), explicit=figsize)
     axs = np.atleast_1d(
         fig.subplots(
             len(panels), 1, sharex=True, gridspec_kw={"height_ratios": heights}
@@ -103,7 +128,6 @@ def plot_night(
     )
     out = dict(zip(panels, axs))
     kw = dict(epoch_sec=es, xaxis=xaxis, start_time=st)
-    nc = p.shape[1] if p is not None else night.n_classes
 
     if "spectrogram" in out:
         if hasattr(spec_src, "fs"):
@@ -113,22 +137,28 @@ def plot_night(
         out["spectrogram"].set_title(spec_src.name, loc="left", fontsize="small")
     if "reference" in out:
         plot_hypnogram(night.labels, ax=out["reference"], n_classes=nc, **kw)
-        out["reference"].set_ylabel("reference")
+        out["reference"].set_ylabel("reference", rotation=0, ha="right", va="center")
     if "hypnogram" in out:
         plot_hypnogram(h, ref=night.labels, ax=out["hypnogram"], n_classes=nc, **kw)
-        out["hypnogram"].set_ylabel("predicted")
+        out["hypnogram"].set_ylabel("predicted", rotation=0, ha="right", va="center")
     if "hypnodensity" in out:
         plot_hypnodensity(p, ax=out["hypnodensity"], **kw)
     ta = TimeAxis(xaxis, es, st)
     if "events" in out:
         a = out["events"]
         for i, t in enumerate(ev_types):
-            col = EVENT_STYLE.get(t, ("", "#999999"))[1]
             for e in night.events:
                 if e.get("type") == t:
-                    o, d = float(e["onset_sec"]), max(float(e["duration_sec"]), es / 10)
+                    col = event_color(e)
+                    o, d = float(e["onset_sec"]), float(e["duration_sec"])
+                    # true duration; the outline keeps short events visible
                     a.fill_between(
-                        [ta.x(o), ta.x(o + d)], i - 0.4, i + 0.4, color=col, lw=0
+                        [ta.x(o), ta.x(o + d)],
+                        i - 0.4,
+                        i + 0.4,
+                        facecolor=col,
+                        edgecolor=col,
+                        lw=0.6,
                     )
         a.set_yticks(range(len(ev_types)))
         a.set_yticklabels(ev_types, fontsize="small")
@@ -139,7 +169,17 @@ def plot_night(
         r = np.abs(to_numpy(rel_night).astype(float))
         if night.labels is not None and night.labels.shape[0] == r.shape[0]:
             r[night.labels < 0] = np.nan
-        nrm, cmap = relevance_norm(False, robust_vmax(r))
+        if rel_norm == "share":
+            with np.errstate(all="ignore"):
+                tot = np.nansum(r, axis=1, keepdims=True)
+                r = r / np.where(tot > 0, tot, np.nan)
+            nrm, cmap = relevance_norm(False, 1.0)
+            rel_lab = "share of Σ|R|"
+        elif rel_norm == "global":
+            nrm, cmap = relevance_norm(False, robust_vmax(r))
+            rel_lab = "Σ|R|, p99 clip"
+        else:
+            raise ValueError("rel_norm must be 'share' or 'global'")
         a.set_facecolor(UNSCORED_COLOR)
         im = a.imshow(
             r.T,
@@ -157,7 +197,7 @@ def plot_night(
             else [str(i) for i in range(r.shape[1])],
             fontsize="small",
         )
-        fig.colorbar(im, ax=a, label="Σ|R| (own epoch)", pad=0.01)
+        fig.colorbar(im, ax=a, label=rel_lab, pad=0.01)
 
     for a in axs:
         for t, lab in ((lights_off, "lights off"), (lights_on, "lights on")):

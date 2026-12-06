@@ -22,19 +22,21 @@ HYPNO_ORDER: Dict[int, Tuple[int, ...]] = {
     4: (0, 3, 1, 2),
 }
 
-#: Okabe-Ito based stage colours; the three NREM depths stay distinguishable
-#: in greyscale (light -> dark).
+#: Stage colours (Okabe-Ito based). Chosen so that every pair, unscored
+#: included, stays apart under normal, deutan, protan and tritan vision
+#: (min CIE76 ΔE 28.5, Machado 2009 simulation) and the stages keep distinct
+#: grey levels (L* W 89, N1 70, REM 54, N2 43, N3 17).
 STAGE_COLORS: Dict[str, str] = {
-    "W": "#E69F00",
+    "W": "#F0E442",
     "REM": "#D55E00",
     "N1": "#56B4E9",
-    "N2": "#0072B2",
+    "N2": "#2166AC",
     "N3": "#1B2A49",
     "Light": "#56B4E9",
     "Deep": "#1B2A49",
 }
 #: Colour for unscored / missing epochs and missing channels.
-UNSCORED_COLOR = "#BDBDBD"
+UNSCORED_COLOR = "#9E9E9E"
 
 # ── Channels ────────────────────────────────────────────────────────────────
 #: Row order of a clinical page, by ``ModalityType`` name.
@@ -62,8 +64,9 @@ SENSITIVITY_UV: Dict[str, Tuple[Optional[float], Optional[float]]] = {
     "RESP": (None, None),
     "PPG": (None, None),
 }
-#: Fixed display range for oxygen saturation, in %.
-SPO2_RANGE: Tuple[float, float] = (70.0, 100.0)
+#: Fixed display range for oxygen saturation, in %. Lower values are clipped
+#: and the page reports the minimum.
+SPO2_RANGE: Tuple[float, float] = (50.0, 100.0)
 
 #: Display-only band-pass per modality, (low, high) Hz; ``None`` = no filter.
 DISPLAY_FILTERS: Dict[str, Optional[Tuple[float, float]]] = {
@@ -89,13 +92,24 @@ WINDOW_PRESETS: Dict[str, float] = {
 
 # ── Events ──────────────────────────────────────────────────────────────────
 #: Event family -> (modality row it is drawn on, colour).
+#: Colours avoid the stage palette, so events and stages are never confused.
 EVENT_STYLE: Dict[str, Tuple[str, str]] = {
     "respiratory": ("RESP", "#009E73"),
-    "desaturation": ("SPO2", "#56B4E9"),
+    "desaturation": ("SPO2", "#8C510A"),
     "arousal": ("EEG", "#CC79A7"),
-    "limb_movement": ("LEG", "#F0E442"),
-    "artifact": ("EEG", "#999999"),
+    "limb_movement": ("LEG", "#999933"),
+    "artifact": ("EEG", "#555555"),
 }
+#: Finer colours by event concept (substring match on ``concept``, first hit
+#: wins); events whose concept matches none use their family colour above.
+CONCEPT_COLORS: Tuple[Tuple[str, str], ...] = (
+    ("central", "#7FCDBB"),
+    ("mixed", "#1B7837"),
+    ("hypopnea", "#A6DBA0"),
+    ("obstructive", "#009E73"),
+    ("apnea", "#009E73"),
+    ("rera", "#66A61E"),
+)
 
 # ── Frequency bands (AASM / sleep literature) ───────────────────────────────
 SLEEP_BANDS: Dict[str, Tuple[float, float]] = {
