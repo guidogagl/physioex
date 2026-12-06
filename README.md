@@ -18,7 +18,7 @@ PhysioEx provides a standard, reproducible way to train and evaluate
 state-of-the-art sleep-staging models, so that the effort can go into
 understanding what the models learn rather than into re-implementing them.
 
-- **Data.** Fifteen sleep datasets are read directly from the raw recordings;
+- **Data.** Seventeen sleep datasets are read directly from the raw recordings;
   preprocessing runs lazily, per channel, and is cached on disk.
 - **Models.** Classic sleep-staging architectures, cardiorespiratory models and
   pretrained foundation encoders share one interface; published weights are
@@ -31,6 +31,8 @@ understanding what the models learn rather than into re-implementing them.
   Integrated and Expected Gradients, and their DFT/STFT variants), concept and
   prototype methods, and Layer-wise Relevance Propagation for CNN, recurrent
   and transformer models, with conservation diagnostics.
+- **Visualization.** Headless matplotlib views of signals, hypnograms,
+  hypnodensities and attributions, from one 30-s page to the whole night.
 
 The full documentation is at <https://guidogagl.github.io/physioex/>.
 
