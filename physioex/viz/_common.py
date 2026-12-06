@@ -263,6 +263,25 @@ class Night:
             return "adult"
 
 
+def event_color(ev: Dict[str, Any]) -> str:
+    """Display colour of an event: by concept when known, else by family."""
+    from ._constants import CONCEPT_COLORS, EVENT_STYLE
+
+    c = str(ev.get("concept") or "").lower()
+    if ev.get("type") == "respiratory":
+        for key, col in CONCEPT_COLORS:
+            if key in c:
+                return col
+    return EVENT_STYLE.get(ev.get("type"), ("", "#999999"))[1]
+
+
+def event_label(ev: Dict[str, Any]) -> str:
+    """Legend label of an event: the concept for respiratory events, else the family."""
+    if ev.get("type") == "respiratory" and ev.get("concept"):
+        return str(ev["concept"]).replace("_", " ")
+    return str(ev.get("type") or "event").replace("_", " ")
+
+
 def _unique_name(existing: Dict[str, Any], name: str) -> str:
     """``name``, or ``name #2``, ``name #3``... if already taken."""
     if name not in existing:
