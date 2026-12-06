@@ -64,8 +64,9 @@ SENSITIVITY_UV: Dict[str, Tuple[Optional[float], Optional[float]]] = {
     "RESP": (None, None),
     "PPG": (None, None),
 }
-#: Fixed display range for oxygen saturation, in %.
-SPO2_RANGE: Tuple[float, float] = (70.0, 100.0)
+#: Fixed display range for oxygen saturation, in %. Lower values are clipped
+#: and the page reports the minimum.
+SPO2_RANGE: Tuple[float, float] = (50.0, 100.0)
 
 #: Display-only band-pass per modality, (low, high) Hz; ``None`` = no filter.
 DISPLAY_FILTERS: Dict[str, Optional[Tuple[float, float]]] = {

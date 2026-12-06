@@ -319,14 +319,27 @@ def plot_psd_by_stage(
     fmax: float = 30.0,
     bandwidth: float = 1.0,
     n_classes: Optional[int] = None,
+    band: str = "iqr",
+    log_f: bool = False,
+    n_boot: int = 500,
+    seed: int = 0,
 ) -> Axes:
-    """Median multitaper PSD per sleep stage (dB), with the inter-quartile range shaded.
+    """Median multitaper PSD per sleep stage (dB) with a shaded band.
 
     One PSD per scored epoch (window = epoch, DPSS tapers); epochs and the
     signal must share the same origin (as in a whole-night item or
-    ``raw_night``).
+    ``raw_night``). Epochs with missing data are skipped.
+
+    Args:
+        band: ``"iqr"`` shades the inter-quartile range across epochs (spread);
+            ``"ci"`` shades a 95 % bootstrap confidence interval of the median
+            (``n_boot`` resamples of epochs), to compare stages.
+        log_f: logarithmic frequency axis (starts at the first non-zero bin).
     """
-    from .signals import multitaper_spectrogram
+    from .signals import _to_db, multitaper_spectrogram
+
+    if band not in ("iqr", "ci"):
+        raise ValueError(f"band must be 'iqr' or 'ci', got {band!r}")
 
     if isinstance(signal, Signal):
         fs, unit, data = signal.fs, unit or signal.unit, signal.data
@@ -339,15 +352,23 @@ def plot_psd_by_stage(
         data, fs, win_sec=epoch_sec, step_sec=epoch_sec, bandwidth=bandwidth, fmax=fmax
     )
     n = min(psd.shape[1], h.shape[0])
-    db = 10 * np.log10(np.maximum(psd[:, :n], 1e-30))
-    h = h[:n]
+    db = _to_db(psd[:, :n])
+    h = np.where(np.isfinite(db).all(axis=0), h[:n], -1)  # skip missing epochs
     names, order = stage_scheme(infer_n_classes(h, n_classes=n_classes))
     ax = new_axes(ax, figsize=(6, 4))
+    rng = np.random.default_rng(seed)
     for code in order:
         sel = h == code
         if sel.sum() < 2:
             continue
-        q1, med, q3 = np.percentile(db[:, sel], [25, 50, 75], axis=1)
+        x = db[:, sel]
+        med = np.median(x, axis=1)
+        if band == "iqr":
+            q1, q3 = np.percentile(x, [25, 75], axis=1)
+        else:
+            idx = rng.integers(0, x.shape[1], size=(n_boot, x.shape[1]))
+            boot = np.stack([np.median(x[:, i], axis=1) for i in idx])
+            q1, q3 = np.percentile(boot, [2.5, 97.5], axis=0)
         col = STAGE_COLORS[names[code]]
         ax.plot(f, med, color=col, lw=1.3, label=f"{names[code]} (n={int(sel.sum())})")
         ax.fill_between(f, q1, q3, color=col, alpha=0.15, lw=0)
@@ -365,8 +386,17 @@ def plot_psd_by_stage(
                 va="bottom",
                 fontsize="small",
             )
-    ax.set_xlim(f[0], f[-1])
+    if log_f:
+        ax.set_xscale("log")
+        ax.set_xlim(f[1] if f.shape[0] > 1 else f[0], f[-1])
+    else:
+        ax.set_xlim(f[0], f[-1])
     ax.set_xlabel("Frequency (Hz)")
     ax.set_ylabel(f"PSD (dB {unit or 'a.u.'}²/Hz)")
-    ax.legend(fontsize="x-small", frameon=False)
+    ax.legend(
+        fontsize="x-small",
+        frameon=False,
+        title="median, IQR" if band == "iqr" else "median, 95 % CI",
+        title_fontsize="x-small",
+    )
     return ax

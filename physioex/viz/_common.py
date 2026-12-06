@@ -178,13 +178,21 @@ def minmax_envelope(
 def decimate_columns(
     img: np.ndarray, max_columns: int = 2000
 ) -> Tuple[np.ndarray, int]:
-    """Average adjacent columns (axis 1) until at most ``max_columns`` remain."""
+    """Average adjacent columns (axis 1) until at most ``max_columns`` remain.
+
+    NaN-aware; the last, shorter group is kept (no trailing columns dropped).
+    """
     n = img.shape[1]
     if n <= max_columns:
         return img, 1
     f = int(np.ceil(n / max_columns))
-    m = (n // f) * f
-    out = img[:, :m].reshape(img.shape[0], m // f, f).mean(axis=2)
+    pad = (-n) % f
+    x = np.asarray(img, dtype=float)
+    if pad:
+        x = np.concatenate([x, np.full((x.shape[0], pad), np.nan)], axis=1)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # all-NaN groups stay NaN
+        out = np.nanmean(x.reshape(x.shape[0], -1, f), axis=2)
     return out, f
 
 
