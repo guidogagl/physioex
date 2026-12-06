@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import warnings
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
@@ -79,20 +80,105 @@ def infer_n_classes(
 
 
 # ── Figures ─────────────────────────────────────────────────────────────────
+#: Active paper mode (set by :func:`paper`): target figure width in inches.
+_PAPER: Dict[str, Optional[float]] = {"width_in": None}
+
+
+def _sized(figsize) -> Tuple[float, float]:
+    """``figsize``, rescaled to the paper width when :func:`paper` is active."""
+    w, h = figsize
+    target = _PAPER["width_in"]
+    if target is None or w <= 0:
+        return (w, h)
+    return (target, h * target / w)
+
+
+@contextmanager
+def paper(width_mm: float = 180.0, font_pt: float = 8.0):
+    """Context manager for journal-size figures.
+
+    Inside the block every figure that physioex.viz creates itself is
+    ``width_mm`` wide (height scaled with it, so layouts keep their shape) and
+    text is set from ``font_pt``, so labels stay legible after placement
+    (85 mm = one column, 180 mm = two columns). An explicit ``figsize=`` or a
+    ``fig=``/``ax=`` you pass is left alone. Example::
+
+        with viz.paper(width_mm=85):
+            fig, axes = viz.plot_night(night, probs=p)
+            fig.savefig("night.pdf")
+    """
+    import matplotlib as mpl
+
+    rc = {
+        "font.size": font_pt,
+        "axes.titlesize": font_pt,
+        "axes.labelsize": font_pt,
+        "xtick.labelsize": font_pt - 1,
+        "ytick.labelsize": font_pt - 1,
+        "legend.fontsize": font_pt - 1,
+        "legend.title_fontsize": font_pt - 1,
+        "figure.titlesize": font_pt + 1,
+        "axes.linewidth": 0.6,
+        "xtick.major.width": 0.6,
+        "ytick.major.width": 0.6,
+        "xtick.major.size": 2.5,
+        "ytick.major.size": 2.5,
+        "lines.linewidth": 1.0,
+        "hatch.linewidth": 0.5,
+    }
+    prev = _PAPER["width_in"]
+    _PAPER["width_in"] = width_mm / 25.4
+    try:
+        with mpl.rc_context(rc):
+            yield
+    finally:
+        _PAPER["width_in"] = prev
+
+
 def new_axes(ax: Optional[Axes], figsize=(10, 2.5)) -> Axes:
     """Return ``ax`` or a fresh Axes on a pyplot-free Figure."""
     if ax is not None:
         return ax
-    fig = Figure(figsize=figsize, layout="constrained")
+    fig = Figure(figsize=_sized(figsize), layout="constrained")
     return fig.add_subplot()
 
 
 def new_figure(
-    fig: Optional[Union[Figure, SubFigure]], figsize=(12, 6)
+    fig: Optional[Union[Figure, SubFigure]], figsize=(12, 6), explicit=None
 ) -> Union[Figure, SubFigure]:
+    """Return ``fig`` or a fresh pyplot-free Figure.
+
+    ``explicit`` is the caller's ``figsize=`` argument: used as is when given;
+    otherwise the default ``figsize`` is rescaled in :func:`paper` mode.
+    """
     if fig is not None:
         return fig
-    return Figure(figsize=figsize, layout="constrained")
+    size = tuple(explicit) if explicit is not None else _sized(figsize)
+    return Figure(figsize=size, layout="constrained")
+
+
+def show(fig: Union[Figure, SubFigure]) -> None:
+    """Display a physioex.viz figure inline in a Jupyter notebook.
+
+    The figures are pyplot-free, so notebooks do not show them by themselves
+    (a cell returns the ``(fig, axes)`` tuple). ``viz.show(fig)`` renders it
+    as a PNG output; outside IPython it raises ``RuntimeError``.
+    """
+    try:
+        from IPython import get_ipython
+        from IPython.display import Image as _IImage
+        from IPython.display import display
+    except ImportError as err:  # pragma: no cover - IPython absent
+        raise RuntimeError("viz.show needs IPython; use fig.savefig(...)") from err
+    if get_ipython() is None:
+        raise RuntimeError(
+            "viz.show works inside IPython/Jupyter; use fig.savefig(...)"
+        )
+    import io
+
+    buf = io.BytesIO()
+    getattr(fig, "figure", fig).savefig(buf, format="png", dpi=100)
+    display(_IImage(data=buf.getvalue()))
 
 
 # ── Time axis ───────────────────────────────────────────────────────────────

@@ -215,7 +215,7 @@ def plot_signals(
     sigs = sort_channels(night.signals, channels)
     if not sigs:
         raise ValueError("night has no time-domain signals to draw")
-    fig = new_figure(fig, figsize=figsize or (12, 0.7 * len(sigs) + 1.2))
+    fig = new_figure(fig, figsize=(12, 0.7 * len(sigs) + 1.2), explicit=figsize)
     ax = fig.add_subplot()
     stop = start + float(duration)
     n_rows = len(sigs)

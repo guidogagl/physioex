@@ -19,7 +19,7 @@ from matplotlib.axes import Axes
 from matplotlib.colors import CenteredNorm, Normalize
 from matplotlib.figure import Figure, SubFigure
 
-from ._common import ArrayLike, TimeAxis, new_axes, new_figure, to_numpy
+from ._common import ArrayLike, TimeAxis, check_labels, new_axes, new_figure, to_numpy
 from ._constants import SLEEP_BANDS, UNSCORED_COLOR
 from .hypnogram import plot_hypnogram
 
@@ -51,13 +51,35 @@ def _smooth_abs(r: np.ndarray, fs: float, sigma_sec: float) -> np.ndarray:
     )
 
 
-def _report_ratio(report) -> Optional[float]:
+def _block_mean(r: np.ndarray, fs: float, block_sec: float) -> np.ndarray:
+    """Replace each sample by the mean of its ``block_sec`` block (last axis)."""
+    b = max(1, int(round(block_sec * fs)))
+    n = r.shape[-1]
+    pad = (-n) % b
+    x = np.concatenate([r, np.full(r.shape[:-1] + (pad,), np.nan)], axis=-1)
+    with np.errstate(all="ignore"):
+        import warnings
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            m = np.nanmean(x.reshape(r.shape[:-1] + (-1, b)), axis=-1)
+    return np.repeat(m, b, axis=-1)[..., :n]
+
+
+def _report_ratio(report) -> Optional[str]:
+    """``ΣR/f`` of an LRP conservation report: one value, or median and range."""
     if report is None:
         return None
     r = getattr(report, "ratio", None)
     if r is None:
         return None
-    return float(np.nanmean(to_numpy(r)))
+    v = to_numpy(r).astype(float).ravel()
+    v = v[np.isfinite(v)]
+    if v.size == 0:
+        return None
+    if v.size == 1:
+        return f"ΣR/f = {v[0]:.2f}"
+    return f"ΣR/f = {np.median(v):.2f} (range {v.min():.2f}–{v.max():.2f})"
 
 
 # ── One epoch (with its context) ────────────────────────────────────────────
@@ -72,10 +94,12 @@ def plot_attribution_epoch(
     signed: bool = True,
     norm: str = "global",
     smooth_sec: Optional[float] = None,
+    block_sec: Optional[float] = 0.5,
     method: Optional[str] = None,
     baseline: Optional[str] = None,
     explained: Optional[str] = None,
     report=None,
+    figsize: Optional[Tuple[float, float]] = None,
     fig: Optional[Union[Figure, SubFigure]] = None,
 ) -> Tuple[Union[Figure, SubFigure], Dict[str, Axes]]:
     """Signal (grey) with its relevance strip underneath, per channel.
@@ -94,6 +118,11 @@ def plot_attribution_epoch(
         norm: ``"global"`` (one scale for every channel) or ``"per_channel"``.
         smooth_sec: Gaussian smoothing of ``|R|`` (sigma, seconds); implies
             ``signed=False`` and is noted in the title. Off by default.
+        block_sec: signed relevance is averaged over blocks of this length
+            (default 0.5 s) before drawing. Sample-level relevance flips sign
+            from one sample to the next, so the raw strip reads as noise; the
+            block mean shows which stretches push for or against the class.
+            ``None`` draws every sample. Ignored for ``|R|``.
         method, baseline, explained: text for the title (e.g. ``"IG"``,
             ``"zeros"``, ``"predicted N2"``).
         report: optional LRP ``ConservationReport``; ``ΣR/f`` goes in the title.
@@ -126,15 +155,18 @@ def plot_attribution_epoch(
     missing = set(missing or [])
     xs = x.transpose(1, 0, 2).reshape(C, L * T)
     rs = r.transpose(1, 0, 2).reshape(C, L * T)
+    blocked = None
     if smooth_sec:
         signed = False
         rs = _smooth_abs(rs, fs, smooth_sec)
     elif not signed:
         rs = np.abs(rs)
+    elif block_sec:
+        rs, blocked = _block_mean(rs, fs, block_sec), block_sec
     live = [i for i in range(C) if names[i] not in missing]
     gmax = robust_vmax(*[rs[i] for i in live]) if live else 1.0
 
-    fig = new_figure(fig, figsize=(12, 1.3 * C + 0.8))
+    fig = new_figure(fig, figsize=(12, 1.3 * C + 0.8), explicit=figsize)
     axs = fig.subplots(
         2 * C, 1, sharex=True, gridspec_kw={"height_ratios": [3, 1] * C, "hspace": 0.05}
     )
@@ -210,9 +242,19 @@ def plot_attribution_epoch(
         lab = "relevance" if signed else "|relevance|"
         if smooth_sec:
             lab += f" (smoothed σ={smooth_sec:g} s)"
+        if blocked:
+            lab += f" ({blocked:g}-s mean)"
         if norm == "per_channel":
             lab += " — per-channel scale"
-        fig.colorbar(last_im, ax=list(axs), label=lab, pad=0.01, fraction=0.03)
+        lab += ", clipped at p99"
+        fig.colorbar(
+            last_im,
+            ax=list(axs),
+            label=lab,
+            pad=0.01,
+            fraction=0.03,
+            extend="both" if signed else "max",
+        )
     parts = [
         p
         for p in (
@@ -224,7 +266,7 @@ def plot_attribution_epoch(
     ]
     ratio = _report_ratio(report)
     if ratio is not None:
-        parts.append(f"ΣR/f = {ratio:.2f}")
+        parts.append(ratio)
     if L > 1:
         parts.append(f"target epoch {target_epoch + 1}/{L} (context faded)")
     if parts:
@@ -419,13 +461,22 @@ def plot_tf_attribution(
     ax = new_axes(ax, figsize=(8, 3))
     rr = r if signed else np.abs(r)
     nrm, cmap = relevance_norm(signed, robust_vmax(rr))
-    ext = (t[0], t[-1], f[0], f[-1])
+    # pixel edges half a bin outside the centres, so the image and the
+    # contours (drawn at the centres) line up
+    dt_ = (t[-1] - t[0]) / (T - 1) if T > 1 else 1.0
+    df_ = (f[-1] - f[0]) / (F - 1) if F > 1 else 1.0
+    ext = (t[0] - dt_ / 2, t[-1] + dt_ / 2, f[0] - df_ / 2, f[-1] + df_ / 2)
     if spectrogram is not None:
         s = to_numpy(spectrogram).astype(float)
         s = s.T if axes == "tf" else s
         if s.shape != (F, T):
             raise ValueError(f"spectrogram shape {s.shape} does not match rel {(F, T)}")
-        db = 10 * np.log10(np.maximum(s, 1e-30)) if np.nanmin(s) >= 0 else s
+        if np.nanmin(s) >= 0:  # power: dB, zero power left blank (not -300 dB)
+            with np.errstate(divide="ignore"):
+                db = 10 * np.log10(s)
+            db[~np.isfinite(db)] = np.nan
+        else:  # already in dB or a.u.
+            db = s
         im0 = ax.imshow(
             db,
             aspect="auto",
@@ -468,13 +519,14 @@ def plot_attribution_night(
     rows: str = "channel",
     row_labels: Optional[Sequence[str]] = None,
     signed: bool = False,
-    norm: str = "global",
+    norm: str = "share",
     missing_rows: Optional[Sequence[str]] = None,
     epoch_sec: float = 30.0,
     xaxis: str = "hours",
     start_time=None,
     explained: str = "predicted class",
     n_classes: Optional[int] = None,
+    figsize: Optional[Tuple[float, float]] = None,
     fig: Optional[Union[Figure, SubFigure]] = None,
 ) -> Tuple[Union[Figure, SubFigure], Dict[str, Axes]]:
     """Per-epoch relevance over the whole night, aligned under the hypnogram(s).
@@ -491,10 +543,16 @@ def plot_attribution_night(
         signed: ``False`` (default) = ``|R|`` sums, sequential map. Signed sums
             (diverging map) are allowed only for ``rows="band"``, because signed
             time-domain sums cancel within an epoch.
-        norm: ``"global"`` (default) or ``"per_channel"`` (labelled).
-            ``"per_epoch"`` is refused: it makes a low-confidence epoch look as
-            important as a confident one.
-        missing_rows: row labels to hatch grey (absent channels).
+        norm: ``"share"`` (default): each cell is the row's share of that
+            epoch's total ``Σ|R|``, so rows on different input scales (EEG vs
+            EMG) are comparable; the total itself is drawn in a thin ribbon
+            above, so confidence differences between epochs stay visible.
+            ``"global"``: one scale for every cell (rows on very different
+            scales then hide each other). ``"per_channel"``: each row on its
+            own scale (labelled). ``"per_epoch"`` is refused: without the total
+            it makes a low-confidence epoch look as important as a confident one.
+        missing_rows: row labels to hatch (absent channels); unscored epochs
+            (``ref == -1``) are plain grey.
         explained: which class the relevance explains, for the title.
 
     Returns:
@@ -514,8 +572,8 @@ def plot_attribution_night(
         raise ValueError(
             "norm='per_epoch' is not allowed in the night view (it hides confidence differences)"
         )
-    if norm not in ("global", "per_channel"):
-        raise ValueError("norm must be 'global' or 'per_channel'")
+    if norm not in ("share", "global", "per_channel"):
+        raise ValueError("norm must be 'share', 'global' or 'per_channel'")
     N, R = r.shape
     labels = (
         list(row_labels)
@@ -527,15 +585,20 @@ def plot_attribution_night(
     if not signed:
         r = np.abs(r)
     if ref is not None:
-        rf = to_numpy(ref).astype(int).reshape(-1)
-        if rf.shape[0] != N:
-            raise ValueError("ref length differs from rel_self")
+        rf = check_labels(ref, n_classes or 5, n=N, what="ref")
         r[rf < 0, :] = np.nan
     miss = set(missing_rows or [])
     for i, lab in enumerate(labels):
         if lab in miss:
             r[:, i] = np.nan
-    if norm == "per_channel":
+    total = None
+    if norm == "share":
+        with np.errstate(all="ignore"):
+            total = np.nansum(np.abs(r), axis=1)
+            total[np.isnan(r).all(axis=1)] = np.nan
+            r = r / np.where(total > 0, total, np.nan)[:, None]
+        vmax = 1.0 if not signed else robust_vmax(r)
+    elif norm == "per_channel":
         scale = np.array([robust_vmax(r[:, i]) for i in range(R)])
         r = r / scale[None, :]
         vmax = 1.0
@@ -543,11 +606,13 @@ def plot_attribution_night(
         vmax = robust_vmax(r)
     nrm, cmap = relevance_norm(signed, vmax)
 
-    panels = [
-        k for k, v in (("hypnogram", hyp), ("reference", ref)) if v is not None
-    ] + ["relevance"]
-    heights = [1.2 if p != "relevance" else max(1.5, 0.35 * R) for p in panels]
-    fig = new_figure(fig, figsize=(12, sum(heights) + 0.8))
+    panels = [k for k, v in (("hypnogram", hyp), ("reference", ref)) if v is not None]
+    if total is not None:
+        panels.append("total")
+    panels.append("relevance")
+    hmap = {"relevance": max(1.5, 0.35 * R), "total": 0.35}
+    heights = [hmap.get(p, 1.2) for p in panels]
+    fig = new_figure(fig, figsize=(12, sum(heights) + 0.8), explicit=figsize)
     axs = np.atleast_1d(
         fig.subplots(
             len(panels), 1, sharex=True, gridspec_kw={"height_ratios": heights}
@@ -588,13 +653,62 @@ def plot_attribution_night(
         interpolation="nearest",
         rasterized=True,
     )
+    for i, row_lab in enumerate(labels):
+        if row_lab in miss:  # absent channel: hatched, unlike unscored epochs
+            a.axhspan(
+                i - 0.5, i + 0.5, facecolor="0.85", edgecolor="0.45", hatch="///", lw=0
+            )
+            a.text(
+                0.5,
+                i,
+                "missing",
+                transform=a.get_yaxis_transform(),
+                ha="center",
+                va="center",
+                fontsize="x-small",
+                color="0.3",
+            )
     a.set_yticks(range(R))
     a.set_yticklabels(labels)
     ta.format(a)
-    lab = ("relevance (signed sum)" if signed else "Σ|relevance| per epoch") + (
-        " — per-row scale" if norm == "per_channel" else ""
+    if norm == "share":
+        lab = "share of epoch Σ|R|" if not signed else "relevance / epoch Σ|R|"
+    else:
+        lab = ("relevance (signed sum)" if signed else "Σ|relevance| per epoch") + (
+            " — per-row scale" if norm == "per_channel" else ""
+        )
+    if norm != "share" or signed:
+        lab += ", clipped at p99"
+    fig.colorbar(
+        im,
+        ax=a,
+        label=lab,
+        pad=0.01,
+        extend=("both" if signed else "max")
+        if (norm != "share" or signed)
+        else "neither",
     )
-    fig.colorbar(im, ax=a, label=lab, pad=0.01)
+    if total is not None:
+        at = out["total"]
+        at.set_facecolor(UNSCORED_COLOR)
+        tnrm, tcmap = relevance_norm(False, robust_vmax(total))
+        imt = at.imshow(
+            total[None, :],
+            aspect="auto",
+            extent=(ta.x(0), ta.x(N * epoch_sec), 0, 1),
+            norm=tnrm,
+            cmap="Greys",
+            interpolation="nearest",
+            rasterized=True,
+        )
+        at.set_yticks([0.5])
+        at.set_yticklabels(["Σ|R|"])
+        tv = robust_vmax(total)
+        cb = fig.colorbar(imt, ax=at, pad=0.01, extend="max", aspect=6)
+        cb.set_ticks([tv])
+        cb.set_ticklabels([f"{tv:.3g}"])
+    for ax_ in list(out.values())[:-1]:
+        ax_.set_xlabel("")
     fig.suptitle(
         f"explains: {explained} · own-epoch relevance only (context epochs excluded)",
         fontsize="small",
@@ -608,17 +722,23 @@ def plot_attribution_compare(
     signal: Optional[ArrayLike] = None,
     fs: float = 1.0,
     *,
-    normalization: str = "pooled",
+    normalization: str = "rank",
+    rho_window_sec: Optional[float] = 1.0,
+    figsize: Optional[Tuple[float, float]] = None,
     fig: Optional[Union[Figure, SubFigure]] = None,
 ) -> Tuple[Union[Figure, SubFigure], Dict[str, Axes]]:
     """Several methods' relevance for the same 1-D input, on one time axis.
 
-    ``normalization="pooled"`` shares one signed scale (pooled 99th percentile of
-    ``|R|``) — only meaningful when the methods are on comparable scales;
-    ``"rank"`` maps each method's ``|R|`` to its percentile rank (0..1), which
-    compares *where* methods look, not how much. Each row is labelled with the
-    Spearman correlation of its ``|R|`` with the first method's.
+    ``normalization="rank"`` (default) maps each method's ``|R|`` to its
+    percentile rank (0..1), which compares *where* methods look, not how much,
+    and works whatever the methods' scales. ``"pooled"`` shares one signed
+    scale (pooled 99th percentile of ``|R|``): only meaningful when the methods
+    are on comparable scales (a warning is raised otherwise). NaN stays blank.
+    Each row is labelled with the Spearman correlation of its ``|R|`` with the
+    first method's, computed on ``rho_window_sec`` block means (sample-level
+    correlation mostly measures noise); ``None`` uses single samples.
     """
+    import warnings
     from scipy.stats import spearmanr
 
     if normalization not in ("pooled", "rank"):
@@ -631,13 +751,31 @@ def plot_attribution_compare(
     if normalization == "rank":
         from scipy.stats import rankdata
 
-        arrs_plot = [rankdata(np.abs(a)) / n for a in arrs]
+        arrs_plot = []
+        for a in arrs:
+            ok = np.isfinite(a)
+            rk = np.full(n, np.nan)
+            if ok.any():
+                rk[ok] = rankdata(np.abs(a[ok])) / ok.sum()
+            arrs_plot.append(rk)
         nrm, cmap = relevance_norm(False, 1.0)
     else:
+        scales = np.array([robust_vmax(a) for a in arrs])
+        if scales.max() > 10 * scales.min():
+            warnings.warn(
+                f"methods differ in scale by {scales.max() / scales.min():.0f}x: "
+                "the pooled scale hides the smaller ones; use normalization='rank'"
+            )
         arrs_plot = arrs
         nrm, cmap = relevance_norm(True, robust_vmax(*arrs))
+    if rho_window_sec:
+        arrs_rho = [_block_mean(np.abs(a), fs, rho_window_sec) for a in arrs]
+        b = max(1, int(round(rho_window_sec * fs)))
+        arrs_rho = [a[::b] for a in arrs_rho]
+    else:
+        arrs_rho = [np.abs(a) for a in arrs]
     k = len(names) + (1 if signal is not None else 0)
-    fig = new_figure(fig, figsize=(12, 0.6 * k + 1.0))
+    fig = new_figure(fig, figsize=(12, 0.6 * k + 1.0), explicit=figsize)
     axs = np.atleast_1d(fig.subplots(k, 1, sharex=True))
     out: Dict[str, Axes] = {}
     t_end = n / fs
@@ -662,9 +800,7 @@ def plot_attribution_compare(
         rho = (
             1.0
             if j == 0
-            else spearmanr(
-                np.abs(arrs[0]), np.abs(arrs[j]), nan_policy="omit"
-            ).statistic
+            else spearmanr(arrs_rho[0], arrs_rho[j], nan_policy="omit").statistic
         )
         ax.set_yticks([0.5])
         ax.set_yticklabels([f"{name}\nρ={rho:.2f}" if j else name])

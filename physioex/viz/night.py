@@ -31,11 +31,13 @@ def plot_night(
     *,
     rel_night: Optional[ArrayLike] = None,
     rel_rows: Optional[Sequence[str]] = None,
+    rel_norm: str = "share",
     channel: Optional[str] = None,
     events: bool = True,
     lights_off: Optional[float] = None,
     lights_on: Optional[float] = None,
     xaxis: str = "hours",
+    figsize: Optional[Tuple[float, float]] = None,
     fig: Optional[Union[Figure, SubFigure]] = None,
 ) -> Tuple[Union[Figure, SubFigure], Dict[str, Axes]]:
     """One figure per night, every panel on a shared time axis.
@@ -45,6 +47,10 @@ def plot_night(
     hypnogram (``hyp``, or the argmax of ``probs``), hypnodensity (``probs``),
     one event lane per family, and a ``rel_night`` ``(N, R)`` heatmap of
     ``Σ|R|`` per epoch (see :func:`plot_attribution_night` for its meaning).
+    ``rel_norm="share"`` (default) draws each row's share of the epoch total,
+    so channels on different scales are comparable; ``"global"`` draws raw
+    ``Σ|R|`` on one scale. The epoch totals are in
+    :func:`plot_attribution_night`.
 
     Args:
         lights_off, lights_on: seconds from recording start; drawn as markers.
@@ -114,7 +120,7 @@ def plot_night(
             "nothing to draw: night has no signals, labels, and no probs/hyp given"
         )
 
-    fig = new_figure(fig, figsize=(13, sum(heights) + 1.0))
+    fig = new_figure(fig, figsize=(13, sum(heights) + 1.0), explicit=figsize)
     axs = np.atleast_1d(
         fig.subplots(
             len(panels), 1, sharex=True, gridspec_kw={"height_ratios": heights}
@@ -163,7 +169,17 @@ def plot_night(
         r = np.abs(to_numpy(rel_night).astype(float))
         if night.labels is not None and night.labels.shape[0] == r.shape[0]:
             r[night.labels < 0] = np.nan
-        nrm, cmap = relevance_norm(False, robust_vmax(r))
+        if rel_norm == "share":
+            with np.errstate(all="ignore"):
+                tot = np.nansum(r, axis=1, keepdims=True)
+                r = r / np.where(tot > 0, tot, np.nan)
+            nrm, cmap = relevance_norm(False, 1.0)
+            rel_lab = "share of epoch Σ|R| (own epoch)"
+        elif rel_norm == "global":
+            nrm, cmap = relevance_norm(False, robust_vmax(r))
+            rel_lab = "Σ|R| (own epoch), clipped at p99"
+        else:
+            raise ValueError("rel_norm must be 'share' or 'global'")
         a.set_facecolor(UNSCORED_COLOR)
         im = a.imshow(
             r.T,
@@ -181,7 +197,7 @@ def plot_night(
             else [str(i) for i in range(r.shape[1])],
             fontsize="small",
         )
-        fig.colorbar(im, ax=a, label="Σ|R| (own epoch)", pad=0.01)
+        fig.colorbar(im, ax=a, label=rel_lab, pad=0.01)
 
     for a in axs:
         for t, lab in ((lights_off, "lights off"), (lights_on, "lights on")):

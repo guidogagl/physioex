@@ -153,3 +153,86 @@ def test_decimate_columns_keeps_tail_and_ignores_nan():
     out, f = decimate_columns(img, 4)
     assert f == 3 and out.shape == (2, 4)
     assert out[0, 0] == 1.5 and out[1, -1] == 9.0
+
+
+# ── attribution ─────────────────────────────────────────────────────────────
+from physioex.viz import paper  # noqa: E402
+from physioex.viz.attribution import (  # noqa: E402
+    plot_attribution_compare,
+    plot_attribution_epoch,
+    plot_attribution_night,
+    plot_tf_attribution,
+)
+
+
+def test_compare_rank_is_nan_safe_and_pooled_warns():
+    rng = np.random.default_rng(0)
+    a = rng.normal(size=1000)
+    b = 1e3 * rng.normal(size=1000)
+    a[5] = np.nan
+    fig, ax = plot_attribution_compare({"IG": a, "LRP": b}, fs=100.0)
+    img = ax["IG"].images[0].get_array()
+    assert np.isfinite(img).sum() == 999
+    with pytest.warns(UserWarning, match="differ in scale"):
+        plot_attribution_compare({"IG": a, "LRP": b}, fs=100.0, normalization="pooled")
+
+
+def test_night_share_norm_total_ribbon_and_hatched_missing():
+    rng = np.random.default_rng(0)
+    r = np.abs(rng.normal(size=(100, 3))) * np.array([1.0, 1000.0, 1.0])
+    ref = np.full(100, 2)
+    ref[:5] = -1
+    fig, ax = plot_attribution_night(
+        r, ref=ref, row_labels=["EEG", "EOG", "EMG"], missing_rows=["EMG"]
+    )
+    assert "total" in ax
+    img = np.ma.filled(ax["relevance"].images[0].get_array().astype(float), np.nan)
+    assert np.nanmax(img) <= 1.0 + 1e-9
+    assert np.isnan(img[:, :5]).all()  # unscored epochs
+    assert np.isnan(img[2]).all()  # missing row
+    hatched = [p for p in ax["relevance"].patches if p.get_hatch() == "///"]
+    assert len(hatched) == 1
+
+
+def test_epoch_block_mean_and_report_range():
+    from types import SimpleNamespace
+
+    fs = 100.0
+    x = np.random.default_rng(0).normal(size=(3, 1, 3000))
+    r = np.random.default_rng(1).normal(size=(3, 1, 3000))
+    rep = SimpleNamespace(ratio=np.array([0.98, 1.0, 0.4]))
+    fig, ax = plot_attribution_epoch(x, r, fs, report=rep)
+    strip = ax["rel:ch0"].images[0].get_array()[0]
+    assert np.unique(strip[:50]).size == 1  # 0.5-s block = 50 samples
+    assert "range 0.40–1.00" in fig._suptitle.get_text()
+
+
+def test_tf_extent_is_centred_on_bins():
+    r = np.random.default_rng(0).normal(size=(5, 4))
+    ax = plot_tf_attribution(r, freqs=[0, 1, 2, 3, 4], times=[0, 2, 4, 6])
+    assert ax.images[0].get_extent() == [-1.0, 7.0, -0.5, 4.5]
+    ax.figure.clf()
+
+
+def test_paper_mode_width_and_fonts():
+    import matplotlib as mpl
+
+    with paper(width_mm=85, font_pt=7):
+        fig, _ = plot_signals(_night(), start=0, duration=30)
+        assert mpl.rcParams["font.size"] == 7
+    assert fig.get_figwidth() == pytest.approx(85 / 25.4)
+    fig, _ = plot_signals(_night(), start=0, duration=30, figsize=(5, 3))
+    assert tuple(fig.get_size_inches()) == (5, 3)
+
+
+def test_transitions_exclude_self():
+    from physioex.viz.agreement import plot_transitions
+
+    hyp = np.array([0, 0, 1, 2, 2, 2, 3, 2, 4, 4, 0])
+    ax = plot_transitions(hyp, exclude_self=True)
+    t = ax.images[0].get_array()
+    t = np.ma.filled(t.astype(float), np.nan)
+    assert np.isnan(np.diag(t)).all()
+    rows = np.nansum(t, axis=1)
+    assert np.allclose(rows[rows > 0], 1.0)
+    ax.figure.clf()

@@ -279,12 +279,26 @@ def transition_matrix(hyp: ArrayLike, n_classes: Optional[int] = None) -> np.nda
 
 
 def plot_transitions(
-    hyp: ArrayLike, ax: Optional[Axes] = None, *, n_classes: Optional[int] = None
+    hyp: ArrayLike,
+    ax: Optional[Axes] = None,
+    *,
+    n_classes: Optional[int] = None,
+    exclude_self: bool = False,
 ) -> Axes:
-    """Stage-transition matrix (from row to column), in hypnogram display order."""
+    """Stage-transition matrix (from row to column), in hypnogram display order.
+
+    ``exclude_self=True`` drops the diagonal (staying in the same stage) and
+    renormalises each row, so the shades show where a stage goes when it
+    changes; the diagonal dominates otherwise (N2→N2 is often above 0.9).
+    """
     t = transition_matrix(hyp, n_classes)
     names, order = stage_scheme(t.shape[0])
     t = t[np.ix_(order, order)]
+    if exclude_self:
+        t = t.copy()
+        np.fill_diagonal(t, np.nan)
+        with np.errstate(all="ignore"):
+            t = t / np.nansum(t, axis=1, keepdims=True)
     ax = new_axes(ax, figsize=(4.2, 3.6))
     im = ax.imshow(t, vmin=0, vmax=1, cmap="Greys")
     for i in range(t.shape[0]):
@@ -304,7 +318,14 @@ def plot_transitions(
     ax.set_yticks(range(len(lab)), lab)
     ax.set_xlabel("to")
     ax.set_ylabel("from")
-    ax.figure.colorbar(im, ax=ax, label="P(next | current)", fraction=0.046)
+    ax.figure.colorbar(
+        im,
+        ax=ax,
+        label="P(next | current, stage changes)"
+        if exclude_self
+        else "P(next | current)",
+        fraction=0.046,
+    )
     return ax
 
 

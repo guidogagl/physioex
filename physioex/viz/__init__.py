@@ -22,7 +22,7 @@ interactive HTML of a night (plotly) and ``night_app`` serves a live one
 (plotly-resampler); both import their optional dependency lazily. The API is provisional until physioex 2.1.0.
 """
 
-from ._common import Night, Signal, night_from_item, raw_night
+from ._common import Night, Signal, night_from_item, paper, raw_night, show
 from .agreement import (
     bland_altman_stats,
     plot_bland_altman,
@@ -50,6 +50,8 @@ from .night import plot_night
 from .signals import multitaper_spectrogram, plot_epoch, plot_signals, plot_spectrogram
 
 __all__ = [
+    "paper",
+    "show",
     "plot_hypnogram",
     "plot_hypnodensity",
     "plot_signals",
