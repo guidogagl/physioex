@@ -329,3 +329,11 @@ def test_missing_channels_from_subject_meta():
     }
     n = night_from_item(item)
     assert n.signals["C4-M1"].available and not n.signals["EMG"].available
+
+
+def test_eeg_rows_frontal_central_occipital():
+    from physioex.viz._common import sort_channels
+
+    sig = lambda n, m: Signal(n, np.zeros(10), 1.0, "uV", m)  # noqa: E731
+    order = sort_channels({n: sig(n, m) for n, m in [("EMG chin", "EMG"), ("EEG O2-M1", "EEG"), ("EEG C4-M1", "EEG"), ("EEG F4-M1", "EEG"), ("EOG E1-M2", "EOG")]})
+    assert [s.name for s in order] == ["EEG F4-M1", "EEG C4-M1", "EEG O2-M1", "EOG E1-M2", "EMG chin"]

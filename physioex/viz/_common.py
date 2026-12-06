@@ -390,7 +390,7 @@ def sort_channels(
             else len(MODALITY_ORDER)
         )
         region = (
-            {"F": 0, "C": 1, "O": 2}.get(s.name[:1].upper(), 3)
+            {"F": 0, "C": 1, "O": 2}.get(s.name.split()[-1][:1].upper(), 3)
             if s.modality == "EEG"
             else 0
         )
