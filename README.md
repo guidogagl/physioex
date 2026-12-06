@@ -36,6 +36,11 @@ understanding what the models learn rather than into re-implementing them.
   sleep statistics and Bland-Altman agreement across nights; a whole night as
   one offline, zoomable HTML file, down to the raw samples; export to MNE.
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/guidogagl/physioex/main/docs/_static/viz_demo.gif"
+       alt="physioex.viz: the night browser on one HMC night, zooming to the real samples, then static figures" width="85%">
+</p>
+
 The full documentation is at <https://guidogagl.github.io/physioex/>.
 
 ## Installation
