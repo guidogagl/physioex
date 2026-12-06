@@ -6,6 +6,16 @@ backend, and when no target is given the figure is a pyplot-free
 `matplotlib.figure.Figure`, saved with `fig.savefig(...)`. The API is
 provisional until physioex 2.1.0.
 
+```{figure} ../_static/viz_demo.gif
+:alt: The night browser on one HMC night, zooming from the whole night to one 30-s epoch, then three static figures.
+:width: 100%
+
+One HMC night (PhysioNet) in `night_browser`, with the predictions and
+own-epoch LRP relevance of the pretrained ProtoSleepNet: the whole night,
+a zoom to the real samples of one epoch, paging with the arrow keys, then
+static figures from `plot_night`, `plot_epoch` and `plot_tf_attribution`.
+```
+
 ## Which function do I use?
 
 | I want to see | Function | Input |
