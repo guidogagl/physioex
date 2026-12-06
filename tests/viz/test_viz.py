@@ -305,3 +305,27 @@ def test_composite_into_subfigure():
     sf = fig.subfigures(1, 2)
     out_fig, axs = plot_attribution_night(RNG.random((10, 2)), fig=sf[0])
     assert out_fig is sf[0]
+
+
+def test_channel_label_uses_physical_name():
+    from physioex.viz._common import _channel_label
+
+    assert _channel_label({"physical": ["C4", "M1"], "original_name": "EEG"}, "EEG_0") == "C4-M1"
+    assert _channel_label({"physical": "EEG Fpz-Cz", "original_name": "EEG"}, "EEG_0") == "EEG Fpz-Cz"
+    assert _channel_label({"physical": None, "original_name": "EMG"}, "EMG_0") == "EMG"
+
+
+def test_missing_channels_from_subject_meta():
+    item = {
+        "signals": {"EEG_0": torch.zeros(2, 60), "EMG_0": torch.zeros(2, 60)},
+        "channel_order": ["EEG_0", "EMG_0"],
+        "channel_info": {
+            "EEG_0": {"original_name": "EEG", "physical": "C4-M1", "modality": "EEG", "fs_out": 2.0},
+            "EMG_0": {"original_name": "EMG", "physical": None, "modality": "EMG", "fs_out": 2.0},
+        },
+        "labels": torch.tensor([0, 2]),
+        "subject": {"missing_channels": ["EMG"]},
+        "events": [[], []],
+    }
+    n = night_from_item(item)
+    assert n.signals["C4-M1"].available and not n.signals["EMG"].available

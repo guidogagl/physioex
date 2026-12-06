@@ -292,6 +292,16 @@ def _pipeline_steps(dataset, pipeline_hash: Optional[str]) -> Optional[List[str]
     return None
 
 
+def _channel_label(ci: Dict[str, Any], key: str) -> str:
+    """Display name of a channel: the resolved physical channel (``C4-M1``), else the request."""
+    phys = ci.get("physical")
+    if isinstance(phys, (list, tuple)) and phys:
+        return "-".join(str(p) for p in phys)
+    if isinstance(phys, str) and phys:
+        return phys
+    return str(ci.get("original_name", key))
+
+
 def night_from_item(
     item: Dict[str, Any],
     dataset=None,
@@ -324,9 +334,11 @@ def night_from_item(
     for key in order:
         arr = to_numpy(item["signals"][key]).astype(np.float32, copy=False)
         ci = info.get(key, {})
-        name = str(ci.get("original_name", key))
+        name = _channel_label(ci, key)
         modality = str(ci.get("modality", key.rsplit("_", 1)[0])).upper()
-        available = bool(ci.get("available", True)) and name not in missing
+        available = bool(ci.get("available", True)) and not (
+            {name, str(ci.get("original_name", key))} & missing
+        )
         steps = _pipeline_steps(dataset, ci.get("pipeline_hash"))
         if arr.ndim == 2:
             fs = ci.get("fs_out") or (arr.shape[1] / epoch_sec)

@@ -251,7 +251,12 @@ def plot_signals(
             )
         if drawn:
             ax.legend(
-                loc="upper right", fontsize="x-small", frameon=False, ncols=len(drawn)
+                loc="lower left",
+                bbox_to_anchor=(0.0, 1.0),
+                fontsize="x-small",
+                frameon=False,
+                ncols=len(drawn),
+                borderaxespad=0.1,
             )
 
     ax.set_yticks(range(n_rows))
