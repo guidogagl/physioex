@@ -474,6 +474,7 @@ def plot_attribution_night(
     xaxis: str = "hours",
     start_time=None,
     explained: str = "predicted class",
+    n_classes: Optional[int] = None,
     fig: Optional[Union[Figure, SubFigure]] = None,
 ) -> Tuple[Union[Figure, SubFigure], Dict[str, Axes]]:
     """Per-epoch relevance over the whole night, aligned under the hypnogram(s).
@@ -561,6 +562,7 @@ def plot_attribution_night(
             epoch_sec=epoch_sec,
             xaxis=xaxis,
             start_time=start_time,
+            n_classes=n_classes,
         )
         out["hypnogram"].set_ylabel("predicted")
     if ref is not None:
@@ -570,6 +572,7 @@ def plot_attribution_night(
             epoch_sec=epoch_sec,
             xaxis=xaxis,
             start_time=start_time,
+            n_classes=n_classes,
         )
         out["reference"].set_ylabel("reference")
     ta = TimeAxis(xaxis, epoch_sec, start_time)

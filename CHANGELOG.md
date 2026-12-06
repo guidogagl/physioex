@@ -7,6 +7,15 @@ that publish to PyPI.
 ## Unreleased
 
 ### Added
+- `BasePhysioDataset.read_raw(subject, channels=None)`: one subject's channels as stored (native rate, physical unit,
+  no pipeline or cache), as `RawChannel` objects keyed by physical name.
+- `physioex.metrics.sleep_stats`: TIB, TST, SPT, WASO, final wake, SOL, REM latency, SE, SME and stage minutes and
+  percentages, with lights-off/on windows and written definitions (equal to YASA's except REM latency, counted from
+  sleep onset as in the AASM manual).
+- `physioex.viz`: `raw_night` (a night from the raw recording), `to_mne` (MNE `RawArray` with stages and events as
+  annotations), `plot_bland_altman` (Menghini et al. 2021: bootstrap CIs, proportional bias, heteroscedasticity),
+  `plot_transitions`, `plot_psd_by_stage`. Hypnograms are read as AASM 5-class unless `n_classes=4` is given.
+- New optional extra `physioex[mne]`; `physioex[datasets]` now points to it.
 - `physioex.viz` (provisional API): headless matplotlib plots of signals, predictions and attributions.
   `plot_signals` / `plot_epoch` (clinical page: modality row order, negative-up EEG/EOG, adult and pediatric
   sensitivities, display filters, event spans, missing-channel rows), `plot_spectrogram` (multitaper),

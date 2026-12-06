@@ -121,9 +121,18 @@ def test_removed_deps_absent_from_core(pyproject, pkg):
         ("legacy", "pytorch_lightning"),
         ("foundation", "transformers"),
         ("datasets", "mne"),
+        ("mne", "mne"),
     ],
 )
 def test_optional_extras_layout(pyproject, extra, pkg):
     extras = pyproject["project"]["optional-dependencies"]
     assert extra in extras, f"missing extra [{extra}]"
-    assert _has(extras[extra], pkg), f"{pkg} not in [{extra}]"
+    # resolve self-references such as "physioex[mne]" (one level is enough here)
+    deps = []
+    for d in extras[extra]:
+        if d.startswith("physioex["):
+            for name in d[len("physioex[") : -1].split(","):
+                deps.extend(extras.get(name.strip(), []))
+        else:
+            deps.append(d)
+    assert _has(deps, pkg), f"{pkg} not in [{extra}]"

@@ -64,17 +64,18 @@ def stage_scheme(n_classes: int) -> Tuple[Tuple[str, ...], Tuple[int, ...]]:
 def infer_n_classes(
     *hyps: Optional[np.ndarray], n_classes: Optional[int] = None
 ) -> int:
+    """Number of stage classes: ``n_classes`` if given, else 5 (AASM5, the
+    physioex default). A label above 4 is an error. Pass ``n_classes=4`` for
+    AASM4 hypnograms: it cannot be told apart from an AASM5 night without
+    N3/REM by looking at the labels."""
     if n_classes is not None:
         return int(n_classes)
-    mx = max(
-        (
-            int(np.nanmax(h))
-            for h in hyps
-            if h is not None and np.size(h) and np.nanmax(h) >= 0
-        ),
-        default=4,
-    )
-    return 5 if mx >= 4 else 4
+    for h in hyps:
+        if h is not None and np.size(h) and np.nanmax(h) > 4:
+            raise ValueError(
+                f"stage label {int(np.nanmax(h))} > 4: not an AASM hypnogram"
+            )
+    return 5
 
 
 # ── Figures ─────────────────────────────────────────────────────────────────
@@ -240,6 +241,7 @@ class Night:
     epoch_sec: float = 30.0
     start_time: Optional[_dt.datetime] = None
     meta: Dict[str, Any] = field(default_factory=dict)
+    n_classes: int = 5
 
     @property
     def n_epochs(self) -> int:
@@ -302,6 +304,14 @@ def _channel_label(ci: Dict[str, Any], key: str) -> str:
     return str(ci.get("original_name", key))
 
 
+def _dataset_n_classes(dataset) -> int:
+    """4 when the dataset applies the AASM4 label transform, else 5."""
+    from physioex.data.labels import get_label_transform
+
+    t = getattr(dataset, "label_transform", None)
+    return 4 if t is not None and t is get_label_transform("aasm4") else 5
+
+
 def night_from_item(
     item: Dict[str, Any],
     dataset=None,
@@ -325,6 +335,8 @@ def night_from_item(
     if epoch_sec is None:
         epoch_sec = float(getattr(dataset, "epoch_length_sec", 30.0) or 30.0)
     night = Night(epoch_sec=float(epoch_sec), meta=meta)
+    if dataset is not None:
+        night.n_classes = _dataset_n_classes(dataset)
 
     labels = item.get("labels")
     if labels is not None:
@@ -397,3 +409,68 @@ def sort_channels(
         return (m, region, s.name)
 
     return sorted(signals.values(), key=key)
+
+
+def raw_night(
+    dataset, subject=None, channels=None, epoch_sec: Optional[float] = None
+) -> Night:
+    """Build a :class:`Night` from the raw recording of one subject.
+
+    Signals come from ``dataset.read_raw`` (native rate, physical units, no
+    pipeline), so amplitudes and spectrograms are those of the recording.
+    Labels and events are the dataset's own, aligned on the same origin.
+
+    Note:
+        With ``trim_excess_wake=True`` (the dataset default) long wake before
+        and after sleep is relabelled ``-1``; build the dataset with
+        ``trim_excess_wake=False`` when the wake periods matter (display of
+        the whole night, sleep statistics).
+    """
+    from physioex.data.events import events_to_dicts
+
+    spec = dataset._spec_for(subject)
+    raw = dataset.read_raw(spec.subject_id, channels=channels)
+    if epoch_sec is None:
+        epoch_sec = float(getattr(dataset, "epoch_length_sec", 30.0) or 30.0)
+    meta = dict(dataset.get_subject_metadata(spec.subject_id) or {})
+    labels = np.asarray(dataset._get_labels(spec), dtype=int)
+    transform = getattr(dataset, "label_transform", None)
+    if transform is not None:
+        labels = np.asarray(transform(labels), dtype=int)
+    night = Night(
+        labels=labels,
+        epoch_sec=float(epoch_sec),
+        meta=meta,
+        n_classes=_dataset_n_classes(dataset),
+    )
+    for name, ch in raw.items():
+        phys = unit_factor_to_uv(ch.unit) is not None or ch.modality in (
+            "SPO2",
+            "RESP",
+            "PPG",
+            "HR",
+            "POS",
+        )
+        night.signals[name] = Signal(
+            name=name,
+            data=np.asarray(ch.data, dtype=np.float32),
+            fs=ch.fs,
+            unit=ch.unit if phys else "a.u.",
+            modality=ch.modality,
+            physical=phys,
+        )
+    missing = set(meta.get("missing_channels") or [])
+    for req in missing:
+        if req not in {s.name for s in night.signals.values()}:
+            night.signals[str(req)] = Signal(
+                name=str(req),
+                data=np.zeros(1, np.float32),
+                fs=1.0,
+                modality=str(req).upper(),
+                available=False,
+            )
+    night.events = sorted(
+        events_to_dicts(dataset.get_subject_events(spec.subject_id) or []),
+        key=lambda e: e["onset_sec"],
+    )
+    return night

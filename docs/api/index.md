@@ -18,6 +18,7 @@ on-disk cache, EDF/annotation readers and sleep-event helpers.
    physioex.data.BasePhysioDataset
    physioex.data.MultiDataset
    physioex.data.SubjectSpec
+   physioex.data.RawChannel
    physioex.data.PreprocessingStep
    physioex.data.PreprocessingPipeline
    physioex.data.CompiledPipeline
@@ -170,6 +171,25 @@ Static plots of signals, predictions and attributions (provisional API).
    physioex.viz.attribution.plot_attribution_compare
    physioex.viz.attribution.sg_band_edges
    physioex.viz.night_from_item
+   physioex.viz.raw_night
+   physioex.viz.to_mne
+   physioex.viz.plot_bland_altman
+   physioex.viz.agreement.bland_altman_stats
+   physioex.viz.agreement.plot_transitions
+   physioex.viz.agreement.plot_psd_by_stage
+```
+
+## `physioex.metrics`
+
+Clinical summary statistics computed from hypnograms.
+
+```{eval-rst}
+.. autosummary::
+   :toctree: _generated
+   :nosignatures:
+
+   physioex.metrics.sleep_stats
+   physioex.metrics.SleepStats
 ```
 
 ## `physioex.explain`

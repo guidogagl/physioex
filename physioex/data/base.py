@@ -81,6 +81,23 @@ class SubjectSpec:
     external_meta: Dict[str, Any] = field(default_factory=dict)
 
 
+@dataclass
+class RawChannel:
+    """One channel read at its native rate, before any pipeline (``read_raw``).
+
+    ``name`` is the resolved physical channel (``"C4-M1"``, or ``"F4-M1"`` for a
+    differential pair built from two EDF signals); ``request`` is what was asked
+    for (``"EEG"``); ``unit`` is the header's physical dimension.
+    """
+
+    name: str
+    data: np.ndarray
+    fs: float
+    unit: str
+    modality: str
+    request: str
+
+
 class BasePhysioDataset(Dataset):
     """Abstract base class for lazy-loading EDF-based sleep datasets.
 
@@ -367,18 +384,8 @@ class BasePhysioDataset(Dataset):
     def probe(self, subject: Union[int, str, None] = None) -> Dict[str, Any]:
         """Return discovered channels + metadata for a subject (int index,
         string id, or ``None`` = first)."""
-        if subject is None:
-            spec = self._subjects[0]
-        elif isinstance(subject, int):
-            spec = self._subjects[subject]
-        else:
-            matches = [s for s in self._subjects if s.subject_id == subject]
-            if not matches:
-                raise KeyError(f"Subject {subject!r} not found")
-            spec = matches[0]
-        header = self._headers.get(spec.subject_id)
-        if header is None:
-            header = self._load_or_probe_header(spec)
+        spec = self._spec_for(subject)
+        header = self._header_for(spec)
         return {
             "subject_id": spec.subject_id,
             "available_channels": list(header.available_channels),
@@ -387,6 +394,88 @@ class BasePhysioDataset(Dataset):
             "patient_meta": dict(header.patient_meta),
             "duration_sec": header.duration_sec,
         }
+
+    def _spec_for(self, subject: Union[int, str, None]) -> SubjectSpec:
+        """Subject by flat index, by id, or the first one (``None``)."""
+        if subject is None:
+            return self._subjects[0]
+        if isinstance(subject, (int, np.integer)):
+            return self._subjects[int(subject)]
+        matches = [s for s in self._subjects if s.subject_id == subject]
+        if not matches:
+            raise KeyError(f"Subject {subject!r} not found")
+        return matches[0]
+
+    def _header_for(self, spec: SubjectSpec) -> EDFHeader:
+        header = self._headers.get(spec.subject_id)
+        if header is None:
+            header = self._load_or_probe_header(spec)
+        return header
+
+    def read_raw(
+        self,
+        subject: Union[int, str, None] = None,
+        channels: Optional[List[Union[str, Tuple[str, str]]]] = None,
+    ) -> Dict[str, RawChannel]:
+        """Read whole-recording channels at their native rate, without any pipeline.
+
+        Unlike ``__getitem__``, nothing is filtered, resampled, normalised,
+        epoched or cached: this is the signal as stored, in its physical unit,
+        from sample 0 of the recording (the same origin as epoch 0 of the
+        labels). Use it for display (``physioex.viz.raw_night``) or for export.
+
+        Args:
+            subject: flat subject index, subject id, or ``None`` for the first.
+            channels: channel requests, resolved like the constructor's
+                ``channels`` (modality names, physical names or
+                ``(a, b)`` differential pairs). Default: the dataset's own
+                requests, with the resolution already made for this subject.
+
+        Returns:
+            Ordered dict ``{physical name: RawChannel}``; requests that cannot
+            be resolved for this subject are left out.
+        """
+        spec = self._spec_for(subject)
+        header = self._header_for(spec)
+        if channels is None:
+            requests = list(self.channels)
+            resolved = self._resolved.get(spec.subject_id)
+            if resolved is None:
+                resolved = resolve_channels(
+                    requests,
+                    header.available_channels,
+                    header.channel_fs,
+                    preferences=self.CHANNEL_PREFERENCES,
+                    allow_missing=True,
+                )
+        else:
+            requests = list(channels)
+            resolved = resolve_channels(
+                requests,
+                header.available_channels,
+                header.channel_fs,
+                preferences=self.CHANNEL_PREFERENCES,
+                allow_missing=True,
+            )
+        out: Dict[str, RawChannel] = OrderedDict()
+        for req, rc in zip(requests, resolved):
+            if rc is None:
+                continue
+            data, fs = self._read_subject_channel(spec, rc)
+            phys = rc.physical
+            name = "-".join(map(str, phys)) if isinstance(phys, tuple) else str(phys)
+            unit = header.channel_units.get(
+                header.available_channels[rc._indices[0]] if rc._indices else "", ""
+            )
+            out[name] = RawChannel(
+                name=name,
+                data=np.asarray(data),
+                fs=float(fs),
+                unit=str(unit),
+                modality=infer_channel_modality(str(req)).name,
+                request=str(req),
+            )
+        return out
 
     def available_channels(self) -> Dict[str, int]:
         """Return all unique channel names found across the dataset with their
@@ -1315,9 +1404,14 @@ class BasePhysioDataset(Dataset):
                     self.cache_name, spec.subject_id, rc.physical, pipeline.hash()
                 )
                 if signal_path.exists():
-                    meta = self.cache.load_json(self.cache.signal_meta_path(
-                        self.cache_name, spec.subject_id, rc.physical, pipeline.hash()
-                    ))
+                    meta = self.cache.load_json(
+                        self.cache.signal_meta_path(
+                            self.cache_name,
+                            spec.subject_id,
+                            rc.physical,
+                            pipeline.hash(),
+                        )
+                    )
                     if meta:
                         fs_out = meta.get("fs_out")
 

@@ -20,6 +20,11 @@ backend, and when no target is given the figure is a pyplot-free
 | relevance per frequency band | `viz.attribution.plot_band_attribution` | SpectralGradients `(n_bands, n)` |
 | time-frequency relevance | `viz.attribution.plot_tf_attribution` | STFT relevance `(F, T)` |
 | several methods side by side | `viz.attribution.plot_attribution_compare` | `{name: relevance}` |
+| the raw recording instead of the pipeline output | `raw_night` | dataset + subject |
+| the night in the MNE browser, or as a FIF file | `to_mne` | `Night` |
+| how far predicted sleep statistics are from the reference | `plot_bland_altman` | per-night values or `SleepStats` |
+| stage transitions | `viz.agreement.plot_transitions` | stages `(N,)` |
+| the spectrum of each stage | `viz.agreement.plot_psd_by_stage` | 1-D signal + stages |
 
 Panel functions (`plot_hypnogram`, `plot_hypnodensity`, `plot_spectrogram`) take
 `ax=` and return the Axes. Composites take `fig=` (a `Figure` or a `SubFigure`,
@@ -51,6 +56,47 @@ viz never runs a model. Whole-night models expose `predict_night`
 item and apply `softmax` to the logits before calling `plot_hypnodensity`
 (logits are refused).
 
+### From the raw recording
+
+`raw_night(ds, subject)` builds the same `Night` from `ds.read_raw`: native
+sampling rates, physical units, no pipeline. Use it when the pipeline output
+is normalised or a spectrogram and you want to see the recording itself.
+Datasets built with `trim_excess_wake=True` (the default) mark long wake before
+and after sleep as unscored; build them with `trim_excess_wake=False` for whole-
+night displays and statistics.
+
+### In MNE
+
+`to_mne(night)` returns an `mne.io.RawArray`: voltages in volts, channels at
+different rates resampled to the highest one, stages and events as
+annotations. The MNE browser (`raw.plot()`) needs a display, so it is for a
+desktop session; on a server, save the file with `raw.save("night_raw.fif")`
+and open it elsewhere. Needs `mne` (`pip install "physioex[mne]"`).
+
+## Sleep statistics and agreement
+
+`physioex.metrics.sleep_stats(hyp, epoch_sec, lights_off=..., lights_on=...)`
+returns TIB, TST, SPT, WASO, final wake, SOL, REM latency, SE, SME and the
+stage minutes and percentages, with the definitions written in its docstring.
+They match YASA's `sleep_statistics` except REM latency, which is counted from
+sleep onset (AASM) rather than from lights off. Without lights-off and
+lights-on times the whole recording is used, with a warning. Hypnograms are
+read as AASM 5-class unless `n_classes=4` is passed.
+
+`plot_bland_altman(ref, pred, metric)` follows Menghini et al. (2021): one
+point per night, bias and limits of agreement with bootstrap 95 % confidence
+intervals, the proportional-bias line when its slope is significant, and a
+heteroscedasticity flag. It warns when one subject contributes several nights.
+
+```python
+from physioex.metrics import sleep_stats
+from physioex.viz import plot_bland_altman
+
+ref = [sleep_stats(h, lights_off=lo, lights_on=ln) for h, lo, ln in reference]
+pred = [sleep_stats(h, lights_off=lo, lights_on=ln) for h, lo, ln in predicted]
+ax = plot_bland_altman(ref, pred, "TST")
+```
+
 ## Display conventions
 
 * **Hypnogram**: W, REM, N1, N2, N3 from top to bottom (W, REM, Light, Deep with
@@ -69,6 +115,10 @@ item and apply `softmax` to the logits before calling `plot_hypnodensity`
   channels are an empty labelled row, never a flat zero trace.
 * **Events** are drawn on the channel they are scored on: respiratory on the
   airflow row, arousals on EEG, limb movements on leg EMG, desaturations on SpO2.
+* **Stage scheme**: hypnograms are read as AASM 5-class (W, N1, N2, N3, REM)
+  unless `n_classes=4` is passed or the dataset uses the `aasm4` label
+  transform; the two cannot be told apart from the labels of a night without
+  N3 or REM.
 * **Time axis**: `xaxis="hours"` (default), `"epochs"`, `"seconds"` or `"clock"`
   (needs the recording start time), the same in every panel.
 
