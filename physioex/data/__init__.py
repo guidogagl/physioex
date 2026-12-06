@@ -35,7 +35,7 @@ from physioex.data.steps import (
 )
 from physioex.data.presets import get_preset, available_presets, PRESETS
 from physioex.data.labels import get_label_transform, AASM4_CLASS_NAMES
-from physioex.data.base import BasePhysioDataset, SubjectSpec
+from physioex.data.base import BasePhysioDataset, RawChannel, SubjectSpec
 from physioex.data.multi import MultiDataset
 from physioex.data.sampling import site_balanced_weights, make_site_sampler
 from physioex.data.cache import ChannelCache, SCHEMA_VERSION
@@ -85,6 +85,7 @@ __all__ = [
     # Dataset base
     "BasePhysioDataset",
     "SubjectSpec",
+    "RawChannel",
     "MultiDataset",
     # Sampling
     "site_balanced_weights",

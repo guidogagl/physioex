@@ -103,6 +103,7 @@ def plot_night(
     )
     out = dict(zip(panels, axs))
     kw = dict(epoch_sec=es, xaxis=xaxis, start_time=st)
+    nc = p.shape[1] if p is not None else night.n_classes
 
     if "spectrogram" in out:
         if hasattr(spec_src, "fs"):
@@ -111,10 +112,10 @@ def plot_night(
             plot_image(spec_src, ax=out["spectrogram"], **kw)
         out["spectrogram"].set_title(spec_src.name, loc="left", fontsize="small")
     if "reference" in out:
-        plot_hypnogram(night.labels, ax=out["reference"], **kw)
+        plot_hypnogram(night.labels, ax=out["reference"], n_classes=nc, **kw)
         out["reference"].set_ylabel("reference")
     if "hypnogram" in out:
-        plot_hypnogram(h, ref=night.labels, ax=out["hypnogram"], **kw)
+        plot_hypnogram(h, ref=night.labels, ax=out["hypnogram"], n_classes=nc, **kw)
         out["hypnogram"].set_ylabel("predicted")
     if "hypnodensity" in out:
         plot_hypnodensity(p, ax=out["hypnodensity"], **kw)

@@ -208,7 +208,7 @@ def plot_signals(
             ax.axvline(s, color="0.92", lw=0.5, zorder=0)
     names = None
     if night.labels is not None:
-        names, _ = stage_scheme(5 if night.labels.max(initial=0) >= 4 else 4)
+        names, _ = stage_scheme(night.n_classes)
     for e in range(e_first, e_last + 1):
         ax.axvline(e * es, color="0.6", lw=0.8, zorder=0)
         if e < e_last and duration / es <= 20:

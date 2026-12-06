@@ -403,3 +403,17 @@ def test_i0003_wrapped_stamps_and_shifted_grid(tmp_path):
     assert ds._read_subject_labels(spec).tolist() == [0, 1, 2, 3, 3, 4, -1, -1, 2, -1]
     arousal = next(e for e in ds._read_subject_events(spec) if e.type == "arousal")
     assert arousal.onset_sec == pytest.approx(65.0)
+
+
+def test_read_raw_hsp(challenge_root, i0003_root, tmp_path):
+    ped = _ped(i0003_root, tmp_path)
+    sid = "sub-I0003000000002_ses-1"
+    raw = ped.read_raw(sid)
+    eeg = next(c for c in raw.values() if c.modality == "EEG")
+    assert eeg.fs == FS and eeg.data.shape[0] == 300 * FS and "-" in eeg.name
+    assert abs(float(np.max(eeg.data)) - 50.0) < 0.5  # µV, untouched by any pipeline
+    only = ped.read_raw(sid, channels=["EOG"])
+    assert [c.modality for c in only.values()] == ["EOG"]
+    ch = _challenge(challenge_root, tmp_path)
+    r = ch.read_raw(0)
+    assert len(r) == 1 and next(iter(r.values())).request == "EEG"
