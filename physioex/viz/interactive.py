@@ -24,7 +24,13 @@ from typing import Dict, List, Optional, Sequence, Union
 import numpy as np
 
 from ._common import ArrayLike, Night, sort_channels, stage_scheme, to_numpy
-from ._constants import DISPLAY_FILTERS, EVENT_STYLE, NEGATIVE_UP, STAGE_COLORS
+from ._constants import (
+    DISPLAY_FILTERS,
+    EVENT_STYLE,
+    NEGATIVE_UP,
+    SPO2_RANGE,
+    STAGE_COLORS,
+)
 from .signals import _display_filter
 
 #: Candidate pyramid bin widths in seconds, coarse to fine.
@@ -159,6 +165,20 @@ _JS = r"""
   });
 })();
 """
+
+
+def _robust_range(sig, y: np.ndarray):
+    """Initial y range: fixed for SpO2, else median +/- 1.1 x the 99th
+    percentile of the deviation, so a few artefacts do not flatten the night
+    (double-click restores the full range)."""
+    if sig.modality == "SPO2" and sig.physical:
+        return SPO2_RANGE
+    y = y[np.isfinite(y)]
+    if y.size == 0:
+        return -1.0, 1.0
+    med = float(np.median(y))
+    half = 1.1 * float(np.percentile(np.abs(y - med), 99)) or 1.0
+    return med - half, med + half
 
 
 def night_browser(
@@ -321,9 +341,11 @@ def night_browser(
             )
             unit = obj.unit if obj.physical and obj.unit else "a.u."
             flip = negative_up and obj.modality in NEGATIVE_UP
+            lo, hi = _robust_range(obj, y)
             fig.update_yaxes(
                 title_text=f"{obj.name}<br>({unit}" + (", neg. up)" if flip else ")"),
-                autorange="reversed" if flip else True,
+                range=[hi, lo] if flip else [lo, hi],
+                autorange=False,
                 row=r,
                 col=1,
             )

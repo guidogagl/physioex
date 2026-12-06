@@ -119,13 +119,18 @@ def test_night_app_builds_without_serving():
 def test_night_browser_conventions(tmp_path):
     """EEG/EOG negative-up and display filters, as in the static plot_signals."""
     n = _night(hours=0.25, n_ch=4)
-    n.events = []  # the event lane is also drawn top-down
-    n.signals["ch0"].data[:] += 500.0  # DC offset: removed by the EEG band-pass
     out = ia.night_browser(n, tmp_path / "c.html")
     html = out.read_text()
-    assert (
-        html.count('"autorange":"reversed"') == 3
-    )  # ch0, ch1 (EEG), ch2 (EOG); not EMG
-    assert "neg. up" in html
+    assert html.count("neg. up") == 3  # ch0, ch1 (EEG), ch2 (EOG); not EMG
     raw = ia.night_browser(n, tmp_path / "r.html", filters=False, negative_up=False)
-    assert '"autorange":"reversed"' not in raw.read_text()
+    assert "neg. up" not in raw.read_text()
+
+
+def test_robust_range_ignores_artefacts():
+    y = np.random.default_rng(0).normal(0, 30, 10_000)
+    y[:5] = 5000.0
+    s = Signal("C4", y, 1.0, "uV", "EEG")
+    lo, hi = ia._robust_range(s, y)
+    assert -150 < lo < -50 and 50 < hi < 150
+    spo2 = Signal("SpO2", np.full(10, 95.0), 1.0, "%", "SPO2")
+    assert tuple(ia._robust_range(spo2, spo2.data)) == (70.0, 100.0)
