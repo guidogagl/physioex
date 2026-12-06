@@ -1,0 +1,6 @@
+﻿physioex.metrics.sleep\_stats
+=============================
+
+.. currentmodule:: physioex.metrics
+
+.. autofunction:: sleep_stats

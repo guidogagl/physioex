@@ -160,6 +160,20 @@ time-domain presets yield `(L, C, T)` samples, while spectrogram presets
 train/validation/test subject splits (70/15/15, seeded by `42 + fold`). See the
 API reference for the exact return types.
 
+## Reading the raw recording
+
+`read_raw(subject, channels=None)` returns the channels of one subject as
+stored, at their native rate and in their physical unit, with no pipeline,
+epoching or cache: a dict `{physical name: RawChannel}` with `data`, `fs`,
+`unit`, `modality` and the `request` it resolved. Sample 0 is the origin of
+epoch 0 of the labels. It is meant for display (`physioex.viz.raw_night`) and
+export (`physioex.viz.to_mne`), not for training.
+
+```python
+raw = ds.read_raw(0)                          # the dataset's own channel requests
+eeg = ds.read_raw(0, channels=["EEG"])         # or any request, resolved for this subject
+```
+
 ## Whole nights and cardiorespiratory signals
 
 With `sequence_length=0` (or any value `<= 0`) an item is one whole night, and
@@ -268,7 +282,7 @@ See the [Training](train/train.md) page and the
 ```{eval-rst}
 .. autoclass:: physioex.data.BasePhysioDataset
    :no-index:
-   :members: __getitem__, __len__, split, get_splits, probe,
+   :members: __getitem__, __len__, split, get_splits, probe, read_raw,
              available_channels, get_n_subjects, get_subjects,
              get_subject_events, close
    :show-inheritance:

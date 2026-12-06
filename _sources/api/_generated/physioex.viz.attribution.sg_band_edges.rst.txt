@@ -1,0 +1,6 @@
+﻿physioex.viz.attribution.sg\_band\_edges
+========================================
+
+.. currentmodule:: physioex.viz.attribution
+
+.. autofunction:: sg_band_edges

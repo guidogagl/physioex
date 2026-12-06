@@ -1,0 +1,6 @@
+﻿physioex.viz.agreement.plot\_transitions
+========================================
+
+.. currentmodule:: physioex.viz.agreement
+
+.. autofunction:: plot_transitions

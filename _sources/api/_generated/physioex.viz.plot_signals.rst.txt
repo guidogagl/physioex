@@ -1,0 +1,6 @@
+﻿physioex.viz.plot\_signals
+==========================
+
+.. currentmodule:: physioex.viz
+
+.. autofunction:: plot_signals

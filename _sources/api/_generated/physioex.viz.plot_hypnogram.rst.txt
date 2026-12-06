@@ -1,0 +1,6 @@
+﻿physioex.viz.plot\_hypnogram
+============================
+
+.. currentmodule:: physioex.viz
+
+.. autofunction:: plot_hypnogram

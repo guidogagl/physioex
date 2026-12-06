@@ -1,0 +1,6 @@
+﻿physioex.viz.attribution.plot\_attribution\_compare
+===================================================
+
+.. currentmodule:: physioex.viz.attribution
+
+.. autofunction:: plot_attribution_compare

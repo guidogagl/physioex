@@ -1,0 +1,6 @@
+﻿physioex.viz.plot\_attribution\_night
+=====================================
+
+.. currentmodule:: physioex.viz
+
+.. autofunction:: plot_attribution_night

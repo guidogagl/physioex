@@ -1,0 +1,33 @@
+﻿physioex.data.RawChannel
+========================
+
+.. currentmodule:: physioex.data
+
+.. autoclass:: RawChannel
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~RawChannel.__init__
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~RawChannel.name
+      ~RawChannel.data
+      ~RawChannel.fs
+      ~RawChannel.unit
+      ~RawChannel.modality
+      ~RawChannel.request
+   
+   

@@ -1,0 +1,6 @@
+﻿physioex.viz.attribution.plot\_tf\_attribution
+==============================================
+
+.. currentmodule:: physioex.viz.attribution
+
+.. autofunction:: plot_tf_attribution

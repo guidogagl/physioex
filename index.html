@@ -33,6 +33,7 @@
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="_static/mystnb.4510f1fc1dee50b3e5859aac5469c37c29e427902b24a333a5f9fcb2f0b3ac41.css" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="_static/plot_directive.css" />
     <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=95c83b7e" />
     <link rel="stylesheet" type="text/css" href="_static/custom.css?v=885a8570" />
   
@@ -387,7 +388,7 @@
 state-of-the-art sleep-staging models, so that the effort can go into
 understanding what the models learn rather than into re-implementing them.</p>
 <ul class="simple">
-<li><p><strong>Data.</strong> Fifteen sleep datasets are read directly from the raw recordings;
+<li><p><strong>Data.</strong> Seventeen sleep datasets are read directly from the raw recordings;
 preprocessing runs lazily, per channel, and is cached on disk.</p></li>
 <li><p><strong>Models.</strong> Classic sleep-staging architectures, cardiorespiratory models and
 pretrained foundation encoders share one interface; published weights are
@@ -400,6 +401,8 @@ pretrained EEG and biosignal backbones.</p></li>
 Integrated and Expected Gradients, and their DFT/STFT variants), concept and
 prototype methods, and Layer-wise Relevance Propagation for CNN, recurrent
 and transformer models, with conservation diagnostics.</p></li>
+<li><p><strong>Visualization.</strong> Headless matplotlib views of signals, hypnograms,
+hypnodensities and attributions, from one 30-s page to the whole night.</p></li>
 </ul>
 <p>The full documentation is at <a class="reference external" href="https://guidogagl.github.io/physioex/">https://guidogagl.github.io/physioex/</a>.</p>
 </section>

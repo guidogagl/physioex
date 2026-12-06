@@ -1,0 +1,6 @@
+﻿physioex.viz.to\_mne
+====================
+
+.. currentmodule:: physioex.viz
+
+.. autofunction:: to_mne

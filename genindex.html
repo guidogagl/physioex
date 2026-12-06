@@ -32,6 +32,7 @@
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="_static/mystnb.4510f1fc1dee50b3e5859aac5469c37c29e427902b24a333a5f9fcb2f0b3ac41.css" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="_static/plot_directive.css" />
     <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=95c83b7e" />
     <link rel="stylesheet" type="text/css" href="_static/custom.css?v=885a8570" />
   
@@ -441,6 +442,8 @@ window.addEventListener("load", () => mermaid.run());
 </li>
         <li><a href="api/_generated/physioex.data.PreprocessingStep.html#physioex.data.PreprocessingStep.__init__">(physioex.data.PreprocessingStep method)</a>
 </li>
+        <li><a href="api/_generated/physioex.data.RawChannel.html#physioex.data.RawChannel.__init__">(physioex.data.RawChannel method)</a>
+</li>
         <li><a href="api/_generated/physioex.data.Resample.html#physioex.data.Resample.__init__">(physioex.data.Resample method)</a>
 </li>
         <li><a href="api/_generated/physioex.data.ResolvedChannel.html#physioex.data.ResolvedChannel.__init__">(physioex.data.ResolvedChannel method)</a>
@@ -456,6 +459,8 @@ window.addEventListener("load", () => mermaid.run());
         <li><a href="api/_generated/physioex.data.ZScore.html#physioex.data.ZScore.__init__">(physioex.data.ZScore method)</a>
 </li>
         <li><a href="api/_generated/physioex.data.ZScoreNormalize.html#physioex.data.ZScoreNormalize.__init__">(physioex.data.ZScoreNormalize method)</a>
+</li>
+        <li><a href="api/_generated/physioex.metrics.SleepStats.html#physioex.metrics.SleepStats.__init__">(physioex.metrics.SleepStats method)</a>
 </li>
         <li><a href="api/_generated/physioex.models.BENDREncoder.html#physioex.models.BENDREncoder.__init__">(physioex.models.BENDREncoder method)</a>
 </li>
@@ -518,10 +523,12 @@ window.addEventListener("load", () => mermaid.run());
 </li>
       <li><a href="api/_generated/physioex.data.CompiledStep.html#physioex.data.CompiledStep.apply">apply (physioex.data.CompiledStep attribute)</a>
 </li>
-      <li><a href="api/_generated/physioex.train.replication.html#physioex.train.replication.PaperTarget.assert_">assert_ (physioex.train.replication.PaperTarget attribute)</a>
+      <li><a href="api/_generated/physioex.metrics.SleepStats.html#physioex.metrics.SleepStats.as_dict">as_dict() (physioex.metrics.SleepStats method)</a>
 </li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/_generated/physioex.train.replication.html#physioex.train.replication.PaperTarget.assert_">assert_ (physioex.train.replication.PaperTarget attribute)</a>
+</li>
       <li><a href="api/_generated/physioex.data.ChannelCache.html#physioex.data.ChannelCache.atomic_save_array">atomic_save_array() (physioex.data.ChannelCache method)</a>
 </li>
       <li><a href="api/_generated/physioex.explain.lrp.html#physioex.explain.lrp.LRPMultiheadAttention.attention_weights">attention_weights() (physioex.explain.lrp.LRPMultiheadAttention method)</a>
@@ -553,6 +560,8 @@ window.addEventListener("load", () => mermaid.run());
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/_generated/physioex.models.BIOTEncoder.html#physioex.models.BIOTEncoder">BIOTEncoder (class in physioex.models)</a>
+</li>
+      <li><a href="api/_generated/physioex.viz.agreement.bland_altman_stats.html#physioex.viz.agreement.bland_altman_stats">bland_altman_stats() (in module physioex.viz.agreement)</a>
 </li>
       <li><a href="api/_generated/physioex.models.jones_ecg.JonesECGNet.html#physioex.models.jones_ecg.JonesECGNet.build_additional">build_additional() (physioex.models.jones_ecg.JonesECGNet static method)</a>
 </li>
@@ -1021,6 +1030,8 @@ window.addEventListener("load", () => mermaid.run());
 </li>
       <li><a href="api/_generated/physioex.models.NeuroLMEncoder.html#physioex.models.NeuroLMEncoder">NeuroLMEncoder (class in physioex.models)</a>
 </li>
+      <li><a href="api/_generated/physioex.viz.night_from_item.html#physioex.viz.night_from_item">night_from_item() (in module physioex.viz)</a>
+</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/_generated/physioex.explain.foundational.html#physioex.explain.foundational.NoFilter">NoFilter (class in physioex.explain.foundational)</a>
@@ -1087,8 +1098,6 @@ window.addEventListener("load", () => mermaid.run());
         <li><a href="api/_generated/physioex.train.replication.html#module-physioex.train.replication">module</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li>
     physioex.train.stats
 
@@ -1097,6 +1106,36 @@ window.addEventListener("load", () => mermaid.run());
 </li>
       </ul></li>
       <li><a href="api/_generated/physioex.explain.lrp.html#physioex.explain.lrp.physioex_composite">physioex_composite() (in module physioex.explain.lrp)</a>
+</li>
+      <li><a href="api/_generated/physioex.viz.attribution.plot_attribution_compare.html#physioex.viz.attribution.plot_attribution_compare">plot_attribution_compare() (in module physioex.viz.attribution)</a>
+</li>
+      <li><a href="api/_generated/physioex.viz.plot_attribution_epoch.html#physioex.viz.plot_attribution_epoch">plot_attribution_epoch() (in module physioex.viz)</a>
+</li>
+      <li><a href="api/_generated/physioex.viz.plot_attribution_night.html#physioex.viz.plot_attribution_night">plot_attribution_night() (in module physioex.viz)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/_generated/physioex.viz.attribution.plot_band_attribution.html#physioex.viz.attribution.plot_band_attribution">plot_band_attribution() (in module physioex.viz.attribution)</a>
+</li>
+      <li><a href="api/_generated/physioex.viz.plot_bland_altman.html#physioex.viz.plot_bland_altman">plot_bland_altman() (in module physioex.viz)</a>
+</li>
+      <li><a href="api/_generated/physioex.viz.plot_epoch.html#physioex.viz.plot_epoch">plot_epoch() (in module physioex.viz)</a>
+</li>
+      <li><a href="api/_generated/physioex.viz.plot_hypnodensity.html#physioex.viz.plot_hypnodensity">plot_hypnodensity() (in module physioex.viz)</a>
+</li>
+      <li><a href="api/_generated/physioex.viz.plot_hypnogram.html#physioex.viz.plot_hypnogram">plot_hypnogram() (in module physioex.viz)</a>
+</li>
+      <li><a href="api/_generated/physioex.viz.plot_night.html#physioex.viz.plot_night">plot_night() (in module physioex.viz)</a>
+</li>
+      <li><a href="api/_generated/physioex.viz.agreement.plot_psd_by_stage.html#physioex.viz.agreement.plot_psd_by_stage">plot_psd_by_stage() (in module physioex.viz.agreement)</a>
+</li>
+      <li><a href="api/_generated/physioex.viz.plot_signals.html#physioex.viz.plot_signals">plot_signals() (in module physioex.viz)</a>
+</li>
+      <li><a href="api/_generated/physioex.viz.plot_spectrogram.html#physioex.viz.plot_spectrogram">plot_spectrogram() (in module physioex.viz)</a>
+</li>
+      <li><a href="api/_generated/physioex.viz.attribution.plot_tf_attribution.html#physioex.viz.attribution.plot_tf_attribution">plot_tf_attribution() (in module physioex.viz.attribution)</a>
+</li>
+      <li><a href="api/_generated/physioex.viz.agreement.plot_transitions.html#physioex.viz.agreement.plot_transitions">plot_transitions() (in module physioex.viz.agreement)</a>
 </li>
       <li><a href="api/_generated/physioex.train.metrics.html#physioex.train.metrics.pooled_kappa">pooled_kappa() (in module physioex.train.metrics)</a>
 </li>
@@ -1140,16 +1179,22 @@ window.addEventListener("load", () => mermaid.run());
 </li>
       <li><a href="api/_generated/physioex.explain.lrp.html#physioex.explain.lrp.ConservationReport.ratio">ratio (physioex.explain.lrp.ConservationReport attribute)</a>
 </li>
+      <li><a href="api/_generated/physioex.viz.raw_night.html#physioex.viz.raw_night">raw_night() (in module physioex.viz)</a>
+</li>
+      <li><a href="api/_generated/physioex.data.RawChannel.html#physioex.data.RawChannel">RawChannel (class in physioex.data)</a>
+</li>
+      <li><a href="api/_generated/physioex.data.BasePhysioDataset.html#physioex.data.BasePhysioDataset.read_raw">read_raw() (physioex.data.BasePhysioDataset method)</a>
+</li>
       <li><a href="api/_generated/physioex.train.metrics.html#physioex.train.metrics.recall_score">recall_score() (in module physioex.train.metrics)</a>
 </li>
       <li><a href="api/_generated/physioex.train.metrics.html#physioex.train.metrics.record_confusion_matrix">record_confusion_matrix() (in module physioex.train.metrics)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/_generated/physioex.explain.lrp.html#physioex.explain.lrp.register_lrp_adapter">register_lrp_adapter() (in module physioex.explain.lrp)</a>
 </li>
       <li><a href="api/_generated/physioex.explain.lrp.html#physioex.explain.lrp.ConservationReport.relevance_sum">relevance_sum (physioex.explain.lrp.ConservationReport attribute)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/_generated/physioex.train.replication.html#physioex.train.replication.replication_kwargs">replication_kwargs() (in module physioex.train.replication)</a>
 </li>
       <li><a href="api/_generated/physioex.train.replication.html#physioex.train.replication.PaperTarget.requires">requires (physioex.train.replication.PaperTarget attribute)</a>
@@ -1174,13 +1219,19 @@ window.addEventListener("load", () => mermaid.run());
 </li>
       <li><a href="api/_generated/physioex.models.seqsleepnet.SeqSleepNet.html#physioex.models.seqsleepnet.SeqSleepNet">SeqSleepNet (class in physioex.models.seqsleepnet)</a>
 </li>
+      <li><a href="api/_generated/physioex.viz.attribution.sg_band_edges.html#physioex.viz.attribution.sg_band_edges">sg_band_edges() (in module physioex.viz.attribution)</a>
+</li>
       <li><a href="api/_generated/physioex.models.SJEEncoder.html#physioex.models.SJEEncoder">SJEEncoder (class in physioex.models)</a>
+</li>
+      <li><a href="api/_generated/physioex.metrics.sleep_stats.html#physioex.metrics.sleep_stats">sleep_stats() (in module physioex.metrics)</a>
 </li>
       <li><a href="api/_generated/physioex.data.SleepEvent.html#physioex.data.SleepEvent">SleepEvent (class in physioex.data)</a>
 </li>
       <li><a href="api/_generated/physioex.models.SleepFMEncoder.html#physioex.models.SleepFMEncoder">SleepFMEncoder (class in physioex.models)</a>
 </li>
       <li><a href="api/_generated/physioex.models.sleepppgnet.SleepPPGNet.html#physioex.models.sleepppgnet.SleepPPGNet">SleepPPGNet (class in physioex.models.sleepppgnet)</a>
+</li>
+      <li><a href="api/_generated/physioex.metrics.SleepStats.html#physioex.metrics.SleepStats">SleepStats (class in physioex.metrics)</a>
 </li>
       <li><a href="api/_generated/physioex.models.sleeptransformer.SleepTransformer.html#physioex.models.sleeptransformer.SleepTransformer">SleepTransformer (class in physioex.models.sleeptransformer)</a>
 </li>
@@ -1252,10 +1303,12 @@ window.addEventListener("load", () => mermaid.run());
 </li>
       <li><a href="api/_generated/physioex.models.tinysleepnet.TinySleepNet.html#physioex.models.tinysleepnet.TinySleepNet">TinySleepNet (class in physioex.models.tinysleepnet)</a>
 </li>
-      <li><a href="api/_generated/physioex.train.replication.html#physioex.train.replication.PaperTarget.tolerance">tolerance (physioex.train.replication.PaperTarget attribute)</a>
+      <li><a href="api/_generated/physioex.viz.to_mne.html#physioex.viz.to_mne">to_mne() (in module physioex.viz)</a>
 </li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/_generated/physioex.train.replication.html#physioex.train.replication.PaperTarget.tolerance">tolerance (physioex.train.replication.PaperTarget attribute)</a>
+</li>
       <li><a href="api/_generated/physioex.explain.foundational.html#physioex.explain.foundational.CSDResult.top_band_hz">top_band_hz() (physioex.explain.foundational.CSDResult method)</a>
 </li>
       <li><a href="api/_generated/physioex.explain.foundational.html#physioex.explain.foundational.TopKSpecificity">TopKSpecificity (class in physioex.explain.foundational)</a>

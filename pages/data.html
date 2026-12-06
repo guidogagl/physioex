@@ -33,6 +33,7 @@
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="../_static/mystnb.4510f1fc1dee50b3e5859aac5469c37c29e427902b24a333a5f9fcb2f0b3ac41.css" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/plot_directive.css" />
     <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=95c83b7e" />
     <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=885a8570" />
   
@@ -360,6 +361,7 @@
 </ul>
 </details></li>
 <li class="toctree-l1"><a class="reference internal" href="explain/explain.html">Explain Module</a></li>
+<li class="toctree-l1"><a class="reference internal" href="viz.html">Visualization</a></li>
 </ul>
 </div>
 </nav></div>
@@ -602,6 +604,19 @@ time-domain presets yield <code class="docutils literal notranslate"><span class
 <p><code class="docutils literal notranslate"><span class="pre">BasePhysioDataset.split(fold)</span></code> and <code class="docutils literal notranslate"><span class="pre">get_splits(fold)</span></code> produce reproducible
 train/validation/test subject splits (70/15/15, seeded by <code class="docutils literal notranslate"><span class="pre">42</span> <span class="pre">+</span> <span class="pre">fold</span></code>). See the
 API reference for the exact return types.</p>
+</section>
+<section id="reading-the-raw-recording">
+<h2>Reading the raw recording<a class="headerlink" href="#reading-the-raw-recording" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">read_raw(subject,</span> <span class="pre">channels=None)</span></code> returns the channels of one subject as
+stored, at their native rate and in their physical unit, with no pipeline,
+epoching or cache: a dict <code class="docutils literal notranslate"><span class="pre">{physical</span> <span class="pre">name:</span> <span class="pre">RawChannel}</span></code> with <code class="docutils literal notranslate"><span class="pre">data</span></code>, <code class="docutils literal notranslate"><span class="pre">fs</span></code>,
+<code class="docutils literal notranslate"><span class="pre">unit</span></code>, <code class="docutils literal notranslate"><span class="pre">modality</span></code> and the <code class="docutils literal notranslate"><span class="pre">request</span></code> it resolved. Sample 0 is the origin of
+epoch 0 of the labels. It is meant for display (<code class="docutils literal notranslate"><span class="pre">physioex.viz.raw_night</span></code>) and
+export (<code class="docutils literal notranslate"><span class="pre">physioex.viz.to_mne</span></code>), not for training.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">raw</span> <span class="o">=</span> <span class="n">ds</span><span class="o">.</span><span class="n">read_raw</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>                          <span class="c1"># the dataset's own channel requests</span>
+<span class="n">eeg</span> <span class="o">=</span> <span class="n">ds</span><span class="o">.</span><span class="n">read_raw</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">channels</span><span class="o">=</span><span class="p">[</span><span class="s2">"EEG"</span><span class="p">])</span>         <span class="c1"># or any request, resolved for this subject</span>
+</pre></div>
+</div>
 </section>
 <section id="whole-nights-and-cardiorespiratory-signals">
 <h2>Whole nights and cardiorespiratory signals<a class="headerlink" href="#whole-nights-and-cardiorespiratory-signals" title="Link to this heading">#</a></h2>
@@ -925,6 +940,34 @@ string id, or <code class="docutils literal notranslate"><span class="pre">None<
 
 <dl class="py method">
 <dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">read_raw</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">subject</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">channels</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physioex/data/base.html#BasePhysioDataset.read_raw"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<dd><p>Read whole-recording channels at their native rate, without any pipeline.</p>
+<p>Unlike <code class="docutils literal notranslate"><span class="pre">__getitem__</span></code>, nothing is filtered, resampled, normalised,
+epoched or cached: this is the signal as stored, in its physical unit,
+from sample 0 of the recording (the same origin as epoch 0 of the
+labels). Use it for display (<code class="docutils literal notranslate"><span class="pre">physioex.viz.raw_night</span></code>) or for export.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>subject</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – flat subject index, subject id, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for the first.</p></li>
+<li><p><strong>channels</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><em>List</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><em>Tuple</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>] </em><em>| </em><em>None</em>) – channel requests, resolved like the constructor’s
+<code class="docutils literal notranslate"><span class="pre">channels</span></code> (modality names, physical names or
+<code class="docutils literal notranslate"><span class="pre">(a,</span> <span class="pre">b)</span></code> differential pairs). Default: the dataset’s own
+requests, with the resolution already made for this subject.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Ordered dict <code class="docutils literal notranslate"><span class="pre">{physical</span> <span class="pre">name:</span> <span class="pre">RawChannel}</span></code>; requests that cannot
+be resolved for this subject are left out.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Dict" title="(in Python v3.15)"><em>Dict</em></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>, <a class="reference internal" href="../api/_generated/physioex.data.RawChannel.html#physioex.data.RawChannel" title="physioex.data.base.RawChannel"><em>RawChannel</em></a>]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py">
 <span class="sig-name descname"><span class="pre">split</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fold</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physioex/data/base.html#BasePhysioDataset.split"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
 <dd><p>Return train/valid/test indices compatible with
 <code class="docutils literal notranslate"><span class="pre">physioex/data/dataset.py:PhysioExDataset.split</span></code>.</p>
@@ -1151,6 +1194,7 @@ The collate sorts channels by (modality, index) for deterministic ordering.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#resolving-a-dataset-by-name">Resolving a dataset by name</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#instantiating-a-dataset">Instantiating a dataset</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#splitting">Splitting</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reading-the-raw-recording">Reading the raw recording</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#whole-nights-and-cardiorespiratory-signals">Whole nights and cardiorespiratory signals</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#merging-datasets">Merging datasets</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#balancing-sites-with-very-different-sizes">Balancing sites with very different sizes</a></li>

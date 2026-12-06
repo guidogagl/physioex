@@ -1,0 +1,6 @@
+﻿physioex.viz.plot\_night
+========================
+
+.. currentmodule:: physioex.viz
+
+.. autofunction:: plot_night

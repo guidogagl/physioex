@@ -1,0 +1,6 @@
+﻿physioex.viz.attribution.plot\_band\_attribution
+================================================
+
+.. currentmodule:: physioex.viz.attribution
+
+.. autofunction:: plot_band_attribution

@@ -1,0 +1,6 @@
+﻿physioex.viz.agreement.bland\_altman\_stats
+===========================================
+
+.. currentmodule:: physioex.viz.agreement
+
+.. autofunction:: bland_altman_stats

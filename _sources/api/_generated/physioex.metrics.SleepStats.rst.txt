@@ -1,0 +1,42 @@
+﻿physioex.metrics.SleepStats
+===========================
+
+.. currentmodule:: physioex.metrics
+
+.. autoclass:: SleepStats
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~SleepStats.__init__
+      ~SleepStats.as_dict
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~SleepStats.n_classes
+      ~SleepStats.n_unscored
+      ~SleepStats.wake_pct_tib
+      ~SleepStats.TIB
+      ~SleepStats.TST
+      ~SleepStats.SPT
+      ~SleepStats.WASO
+      ~SleepStats.final_wake
+      ~SleepStats.SOL
+      ~SleepStats.REM_latency
+      ~SleepStats.SE
+      ~SleepStats.SME
+      ~SleepStats.stage_min
+      ~SleepStats.stage_pct_tst
+   
+   

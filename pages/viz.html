@@ -1,0 +1,792 @@
+
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" data-theme="light">
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Visualization &#8212; PhysioEx</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "light";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "light";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="../_static/mystnb.4510f1fc1dee50b3e5859aac5469c37c29e427902b24a333a5f9fcb2f0b3ac41.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/plot_directive.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=885a8570" />
+  
+  <!-- So that users can add custom icons -->
+  <script src="../_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
+
+    <script src="../_static/documentation_options.js?v=5929fcd5"></script>
+    <script src="../_static/doctools.js?v=9bcbadda"></script>
+    <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=f281be69"></script>
+    <script src="../_static/design-tabs.js?v=f930bc37"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'pages/viz';</script>
+    <link rel="icon" href="../_static/logo_bar.svg"/>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Related Works" href="../related/index.html" />
+    <link rel="prev" title="Explain Module" href="explain/explain.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="" />
+  </head>
+  
+  
+  <body data-bs-spy="scroll" data-bs-target=".bd-toc-nav" data-offset="180" data-bs-root-margin="0px 0px -60%" data-default-mode="light">
+
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+    
+    
+    
+    <img src="../_static/logo_bar.svg" class="logo__image only-light" alt="PhysioEx - Home"/>
+    <img src="../_static/logo_bar.svg" class="logo__image only-dark pst-js-only" alt="PhysioEx - Home"/>
+  
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="user_guide.html">
+    User Guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../related/index.html">
+    Related Works
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../api/index.html">
+    API Reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="contribute.html">
+    Contributing to PhysioEx
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="Light"></i>
+  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="Dark"></i>
+  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+</button></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/guidogagl/physioex" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">GitHub</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://guidogagl.github.io/" title="Website" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-globe fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">Website</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="user_guide.html">
+    User Guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../related/index.html">
+    Related Works
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../api/index.html">
+    API Reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="contribute.html">
+    Contributing to PhysioEx
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="Light"></i>
+  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="Dark"></i>
+  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+</button></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/guidogagl/physioex" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">GitHub</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://guidogagl.github.io/" title="Website" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-globe fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">Website</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item">
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="data.html">Data</a></li>
+<li class="toctree-l1"><a class="reference internal" href="preprocess.html">Preprocessing</a></li>
+<li class="toctree-l1"><a class="reference internal" href="train/train.html">Training (programmatic API)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="train/cli.html">Command-line interface of the train module</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="train/networks.html">Model architectures</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="train/networks/chambon2018.html"><code class="docutils literal notranslate"><span class="pre">Chambon2018</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="train/networks/protosleepnet.html"><code class="docutils literal notranslate"><span class="pre">ProtoSleepNet</span></code> and <code class="docutils literal notranslate"><span class="pre">ProtoSleepTransformer</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="train/networks/wav2sleep.html"><code class="docutils literal notranslate"><span class="pre">Wav2Sleep</span></code> (Carter &amp; Tarassenko, 2024)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="train/networks/jones_ecg.html"><code class="docutils literal notranslate"><span class="pre">JonesECGNet</span></code> (Jones, Itti &amp; Sheth, 2024)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="train/networks/sleepppgnet.html"><code class="docutils literal notranslate"><span class="pre">SleepPPGNet</span></code> (Kotzen et al., 2023) — replica weights</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1"><a class="reference internal" href="explain/explain.html">Explain Module</a></li>
+<li class="toctree-l1 current active"><a class="current reference internal" href="#">Visualization</a></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-home"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="user_guide.html" class="nav-link">User Guide</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Visualization</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section class="tex2jax_ignore mathjax_ignore" id="visualization">
+<h1>Visualization<a class="headerlink" href="#visualization" title="Link to this heading">#</a></h1>
+<p><code class="docutils literal notranslate"><span class="pre">physioex.viz</span></code> draws PSG signals, model predictions and attributions with
+matplotlib. It is headless-safe: no function calls <code class="docutils literal notranslate"><span class="pre">plt.show()</span></code> or changes the
+backend, and when no target is given the figure is a pyplot-free
+<code class="docutils literal notranslate"><span class="pre">matplotlib.figure.Figure</span></code>, saved with <code class="docutils literal notranslate"><span class="pre">fig.savefig(...)</span></code>. The API is
+<strong>provisional</strong> until physioex 2.1.0.</p>
+<section id="which-function-do-i-use">
+<h2>Which function do I use?<a class="headerlink" href="#which-function-do-i-use" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>I want to see</p></th>
+<th class="head"><p>Function</p></th>
+<th class="head"><p>Input</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>a 30-s page, or a few minutes, of the signals</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">plot_signals</span></code>, <code class="docutils literal notranslate"><span class="pre">plot_epoch</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Night</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>a whole-night spectrogram</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">plot_spectrogram</span></code></p></td>
+<td><p>1-D signal + <code class="docutils literal notranslate"><span class="pre">fs</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>stages over the night</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">plot_hypnogram</span></code></p></td>
+<td><p>stages <code class="docutils literal notranslate"><span class="pre">(N,)</span></code>, optional <code class="docutils literal notranslate"><span class="pre">ref</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>model probabilities over the night</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">plot_hypnodensity</span></code></p></td>
+<td><p>probabilities <code class="docutils literal notranslate"><span class="pre">(N,</span> <span class="pre">C)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>everything for one night on one time axis</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">plot_night</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Night</span></code> + <code class="docutils literal notranslate"><span class="pre">probs</span></code> / <code class="docutils literal notranslate"><span class="pre">hyp</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>why the model scored one epoch</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">plot_attribution_epoch</span></code></p></td>
+<td><p>input and relevance <code class="docutils literal notranslate"><span class="pre">(L,</span> <span class="pre">C,</span> <span class="pre">T)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>which channels matter, epoch by epoch</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">plot_attribution_night</span></code></p></td>
+<td><p>own-epoch relevance <code class="docutils literal notranslate"><span class="pre">(N,</span> <span class="pre">R)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>relevance per frequency band</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">viz.attribution.plot_band_attribution</span></code></p></td>
+<td><p>SpectralGradients <code class="docutils literal notranslate"><span class="pre">(n_bands,</span> <span class="pre">n)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>time-frequency relevance</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">viz.attribution.plot_tf_attribution</span></code></p></td>
+<td><p>STFT relevance <code class="docutils literal notranslate"><span class="pre">(F,</span> <span class="pre">T)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>several methods side by side</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">viz.attribution.plot_attribution_compare</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{name:</span> <span class="pre">relevance}</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>the raw recording instead of the pipeline output</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">raw_night</span></code></p></td>
+<td><p>dataset + subject</p></td>
+</tr>
+<tr class="row-odd"><td><p>the night in the MNE browser, or as a FIF file</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">to_mne</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Night</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>how far predicted sleep statistics are from the reference</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">plot_bland_altman</span></code></p></td>
+<td><p>per-night values or <code class="docutils literal notranslate"><span class="pre">SleepStats</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>stage transitions</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">viz.agreement.plot_transitions</span></code></p></td>
+<td><p>stages <code class="docutils literal notranslate"><span class="pre">(N,)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>the spectrum of each stage</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">viz.agreement.plot_psd_by_stage</span></code></p></td>
+<td><p>1-D signal + stages</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Panel functions (<code class="docutils literal notranslate"><span class="pre">plot_hypnogram</span></code>, <code class="docutils literal notranslate"><span class="pre">plot_hypnodensity</span></code>, <code class="docutils literal notranslate"><span class="pre">plot_spectrogram</span></code>) take
+<code class="docutils literal notranslate"><span class="pre">ax=</span></code> and return the Axes. Composites take <code class="docutils literal notranslate"><span class="pre">fig=</span></code> (a <code class="docutils literal notranslate"><span class="pre">Figure</span></code> or a <code class="docutils literal notranslate"><span class="pre">SubFigure</span></code>,
+for multi-panel paper figures) and return <code class="docutils literal notranslate"><span class="pre">(fig,</span> <span class="pre">axes_dict)</span></code>.</p>
+</section>
+<section id="from-a-dataset-item">
+<h2>From a dataset item<a class="headerlink" href="#from-a-dataset-item" title="Link to this heading">#</a></h2>
+<p>Night views need a whole night: build the dataset with <code class="docutils literal notranslate"><span class="pre">sequence_length=0</span></code> and
+turn an item into a <code class="docutils literal notranslate"><span class="pre">Night</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_dataset</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">physioex.viz</span><span class="w"> </span><span class="kn">import</span> <span class="n">night_from_item</span><span class="p">,</span> <span class="n">plot_night</span><span class="p">,</span> <span class="n">plot_epoch</span>
+
+<span class="n">ds</span> <span class="o">=</span> <span class="n">get_dataset</span><span class="p">(</span><span class="s2">"hmc"</span><span class="p">)(</span><span class="n">sequence_length</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">channels</span><span class="o">=</span><span class="p">[</span><span class="s2">"EEG"</span><span class="p">,</span> <span class="s2">"EOG"</span><span class="p">,</span> <span class="s2">"EMG"</span><span class="p">])</span>
+<span class="n">night</span> <span class="o">=</span> <span class="n">night_from_item</span><span class="p">(</span><span class="n">ds</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">dataset</span><span class="o">=</span><span class="n">ds</span><span class="p">)</span>   <span class="c1"># dataset= lets viz read the pipeline</span>
+<span class="n">fig</span><span class="p">,</span> <span class="n">axes</span> <span class="o">=</span> <span class="n">plot_night</span><span class="p">(</span><span class="n">night</span><span class="p">,</span> <span class="n">probs</span><span class="o">=</span><span class="n">probs</span><span class="p">)</span>   <span class="c1"># probs: (n_epochs, 5) softmax output</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">savefig</span><span class="p">(</span><span class="s2">"night.png"</span><span class="p">,</span> <span class="n">dpi</span><span class="o">=</span><span class="mi">150</span><span class="p">)</span>
+<span class="n">fig</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">plot_epoch</span><span class="p">(</span><span class="n">night</span><span class="p">,</span> <span class="n">epoch</span><span class="o">=</span><span class="mi">412</span><span class="p">,</span> <span class="n">context</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Amplitudes are labelled in µV only when the pipeline kept physical units. With
+a normalising pipeline (<code class="docutils literal notranslate"><span class="pre">ZScore</span></code>, spectrogram presets), or without <code class="docutils literal notranslate"><span class="pre">dataset=</span></code>,
+they are shown as “a.u.”. Spectrogram-pipeline channels <code class="docutils literal notranslate"><span class="pre">(L,</span> <span class="pre">T,</span> <span class="pre">F)</span></code> are kept as
+images and drawn by <code class="docutils literal notranslate"><span class="pre">plot_night</span></code> as the pipeline output.</p>
+<p>viz never runs a model. Whole-night models expose <code class="docutils literal notranslate"><span class="pre">predict_night</span></code>
+(wav2sleep, SleepPPG-Net, Jones ECG); for a sequence model, run it over the
+item and apply <code class="docutils literal notranslate"><span class="pre">softmax</span></code> to the logits before calling <code class="docutils literal notranslate"><span class="pre">plot_hypnodensity</span></code>
+(logits are refused).</p>
+<section id="from-the-raw-recording">
+<h3>From the raw recording<a class="headerlink" href="#from-the-raw-recording" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">raw_night(ds,</span> <span class="pre">subject)</span></code> builds the same <code class="docutils literal notranslate"><span class="pre">Night</span></code> from <code class="docutils literal notranslate"><span class="pre">ds.read_raw</span></code>: native
+sampling rates, physical units, no pipeline. Use it when the pipeline output
+is normalised or a spectrogram and you want to see the recording itself.
+Datasets built with <code class="docutils literal notranslate"><span class="pre">trim_excess_wake=True</span></code> (the default) mark long wake before
+and after sleep as unscored; build them with <code class="docutils literal notranslate"><span class="pre">trim_excess_wake=False</span></code> for whole-
+night displays and statistics.</p>
+</section>
+<section id="in-mne">
+<h3>In MNE<a class="headerlink" href="#in-mne" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">to_mne(night)</span></code> returns an <code class="docutils literal notranslate"><span class="pre">mne.io.RawArray</span></code>: voltages in volts, channels at
+different rates resampled to the highest one, stages and events as
+annotations. The MNE browser (<code class="docutils literal notranslate"><span class="pre">raw.plot()</span></code>) needs a display, so it is for a
+desktop session; on a server, save the file with <code class="docutils literal notranslate"><span class="pre">raw.save(&quot;night_raw.fif&quot;)</span></code>
+and open it elsewhere. Needs <code class="docutils literal notranslate"><span class="pre">mne</span></code> (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;physioex[mne]&quot;</span></code>).</p>
+</section>
+</section>
+<section id="sleep-statistics-and-agreement">
+<h2>Sleep statistics and agreement<a class="headerlink" href="#sleep-statistics-and-agreement" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">physioex.metrics.sleep_stats(hyp,</span> <span class="pre">epoch_sec,</span> <span class="pre">lights_off=...,</span> <span class="pre">lights_on=...)</span></code>
+returns TIB, TST, SPT, WASO, final wake, SOL, REM latency, SE, SME and the
+stage minutes and percentages, with the definitions written in its docstring.
+They match YASA’s <code class="docutils literal notranslate"><span class="pre">sleep_statistics</span></code> except REM latency, which is counted from
+sleep onset (AASM) rather than from lights off. Without lights-off and
+lights-on times the whole recording is used, with a warning. Hypnograms are
+read as AASM 5-class unless <code class="docutils literal notranslate"><span class="pre">n_classes=4</span></code> is passed.</p>
+<p><code class="docutils literal notranslate"><span class="pre">plot_bland_altman(ref,</span> <span class="pre">pred,</span> <span class="pre">metric)</span></code> follows Menghini et al. (2021): one
+point per night, bias and limits of agreement with bootstrap 95 % confidence
+intervals, the proportional-bias line when its slope is significant, and a
+heteroscedasticity flag. It warns when one subject contributes several nights.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">physioex.metrics</span><span class="w"> </span><span class="kn">import</span> <span class="n">sleep_stats</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">physioex.viz</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_bland_altman</span>
+
+<span class="n">ref</span> <span class="o">=</span> <span class="p">[</span><span class="n">sleep_stats</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="n">lights_off</span><span class="o">=</span><span class="n">lo</span><span class="p">,</span> <span class="n">lights_on</span><span class="o">=</span><span class="n">ln</span><span class="p">)</span> <span class="k">for</span> <span class="n">h</span><span class="p">,</span> <span class="n">lo</span><span class="p">,</span> <span class="n">ln</span> <span class="ow">in</span> <span class="n">reference</span><span class="p">]</span>
+<span class="n">pred</span> <span class="o">=</span> <span class="p">[</span><span class="n">sleep_stats</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="n">lights_off</span><span class="o">=</span><span class="n">lo</span><span class="p">,</span> <span class="n">lights_on</span><span class="o">=</span><span class="n">ln</span><span class="p">)</span> <span class="k">for</span> <span class="n">h</span><span class="p">,</span> <span class="n">lo</span><span class="p">,</span> <span class="n">ln</span> <span class="ow">in</span> <span class="n">predicted</span><span class="p">]</span>
+<span class="n">ax</span> <span class="o">=</span> <span class="n">plot_bland_altman</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">pred</span><span class="p">,</span> <span class="s2">"TST"</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="display-conventions">
+<h2>Display conventions<a class="headerlink" href="#display-conventions" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><strong>Hypnogram</strong>: W, REM, N1, N2, N3 from top to bottom (W, REM, Light, Deep with
+4 classes); REM is drawn as a thick red segment; unscored epochs (<code class="docutils literal notranslate"><span class="pre">-1</span></code>) are a
+gap with a hatched span, never a line at W. With <code class="docutils literal notranslate"><span class="pre">ref=</span></code>, disagreements are
+shaded.</p></li>
+<li><p><strong>Hypnodensity</strong>: stages stacked in the same order, W on top (Stephansen et
+al. 2018). Rows that do not sum to 1 trigger a warning and are drawn as given.</p></li>
+<li><p><strong>Signal pages</strong>: rows ordered EEG (F, C, O), EOG, chin EMG, ECG, leg EMG,
+airflow and effort, SpO2. EEG and EOG are drawn negative-up. Each row is
+labelled with the amplitude of half a row height (adult: EEG/EOG 75 µV, EMG
+50 µV, ECG 1 mV; pediatric EEG/EOG 150 µV, chosen from the subject’s age);
+SpO2 spans 70–100 %; respiration is autoscaled. Display band-pass filters
+(EEG/EOG 0.3–35 Hz, EMG 10–100 Hz, ECG 0.3–70 Hz, respiration 0.1–15 Hz) are
+zero-phase and skipped for channels the pipeline already filtered. Missing
+channels are an empty labelled row, never a flat zero trace.</p></li>
+<li><p><strong>Events</strong> are drawn on the channel they are scored on: respiratory on the
+airflow row, arousals on EEG, limb movements on leg EMG, desaturations on SpO2.</p></li>
+<li><p><strong>Stage scheme</strong>: hypnograms are read as AASM 5-class (W, N1, N2, N3, REM)
+unless <code class="docutils literal notranslate"><span class="pre">n_classes=4</span></code> is passed or the dataset uses the <code class="docutils literal notranslate"><span class="pre">aasm4</span></code> label
+transform; the two cannot be told apart from the labels of a night without
+N3 or REM.</p></li>
+<li><p><strong>Time axis</strong>: <code class="docutils literal notranslate"><span class="pre">xaxis=&quot;hours&quot;</span></code> (default), <code class="docutils literal notranslate"><span class="pre">&quot;epochs&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;seconds&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;clock&quot;</span></code>
+(needs the recording start time), the same in every panel.</p></li>
+</ul>
+</section>
+<section id="attributions">
+<h2>Attributions<a class="headerlink" href="#attributions" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">plot_attribution_epoch</span></code> takes the relevance that explains <strong>one target
+epoch</strong>: for a sequence model this covers all <code class="docutils literal notranslate"><span class="pre">L</span></code> input epochs, so the
+context epochs are faded and the target is framed. The method, baseline and
+explained class go in the title; an LRP <code class="docutils literal notranslate"><span class="pre">ConservationReport</span></code> adds <code class="docutils literal notranslate"><span class="pre">ΣR/f</span></code>.</p></li>
+<li><p>Signed relevance uses a diverging map centred at 0 with symmetric limits;
+absolute relevance uses a sequential map from 0. Limits are the 99th
+percentile of <code class="docutils literal notranslate"><span class="pre">|R|</span></code> over everything drawn (<code class="docutils literal notranslate"><span class="pre">norm=&quot;global&quot;</span></code>); a per-channel
+scale is available and labelled.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">plot_attribution_night</span></code> shows, for each epoch, the relevance of that epoch’s
+own input for its own prediction, summed as <code class="docutils literal notranslate"><span class="pre">Σ|R|</span></code> per channel (or signed per
+band). Relevance taken from context epochs is not included. Per-epoch
+normalisation is refused: it would make an uncertain epoch look as important
+as a confident one. Unscored epochs and missing channels are masked.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">plot_band_attribution</span></code> draws the model’s own bands with their real widths,
+rebuilt with <code class="docutils literal notranslate"><span class="pre">sg_band_edges(fs,</span> <span class="pre">signal_length,</span> <span class="pre">freq_step)</span></code> exactly as
+<code class="docutils literal notranslate"><span class="pre">SpectralGradients</span></code> groups the DFT bins; the sleep bands δ θ α σ β are shaded
+for orientation.</p></li>
+</ul>
+</section>
+<section id="examples">
+<h2>Examples<a class="headerlink" href="#examples" title="Link to this heading">#</a></h2>
+<p>These figures use synthetic data and are generated when the docs are built. Passing a pyplot figure as <code class="docutils literal notranslate"><span class="pre">fig=</span></code>
+is how to use the composites inside a notebook or a figure of your own.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">physioex.viz</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_night</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">physioex.viz._common</span><span class="w"> </span><span class="kn">import</span> <span class="n">Night</span><span class="p">,</span> <span class="n">Signal</span>
+
+<span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">n</span><span class="p">,</span> <span class="n">fs</span> <span class="o">=</span> <span class="mi">480</span><span class="p">,</span> <span class="mi">64</span>
+<span class="n">t</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n</span> <span class="o">*</span> <span class="mi">30</span> <span class="o">*</span> <span class="n">fs</span><span class="p">)</span> <span class="o">/</span> <span class="n">fs</span>
+<span class="n">slow</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="mf">1.0</span> <span class="o">*</span> <span class="n">t</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="mi">40</span> <span class="o">*</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="n">t</span> <span class="o">/</span> <span class="mi">5400</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mf">0.3</span><span class="p">))</span>
+<span class="n">eeg</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="n">t</span><span class="o">.</span><span class="n">size</span><span class="p">)</span> <span class="o">+</span> <span class="n">slow</span>
+<span class="n">hyp</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">2</span> <span class="o">+</span> <span class="mf">1.5</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">/</span> <span class="mi">180</span><span class="p">)),</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
+<span class="n">probs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">((</span><span class="n">n</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span> <span class="mf">0.05</span><span class="p">)</span>
+<span class="n">probs</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n</span><span class="p">),</span> <span class="n">hyp</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.8</span>
+<span class="n">night</span> <span class="o">=</span> <span class="n">Night</span><span class="p">(</span><span class="n">signals</span><span class="o">=</span><span class="p">{</span><span class="s2">"C4-M1"</span><span class="p">:</span> <span class="n">Signal</span><span class="p">(</span><span class="s2">"C4-M1"</span><span class="p">,</span> <span class="n">eeg</span><span class="p">,</span> <span class="n">fs</span><span class="p">,</span> <span class="s2">"uV"</span><span class="p">,</span> <span class="s2">"EEG"</span><span class="p">)},</span> <span class="n">labels</span><span class="o">=</span><span class="n">hyp</span><span class="p">)</span>
+<span class="n">fig</span><span class="p">,</span> <span class="n">axes</span> <span class="o">=</span> <span class="n">plot_night</span><span class="p">(</span><span class="n">night</span><span class="p">,</span> <span class="n">probs</span><span class="o">=</span><span class="n">probs</span><span class="p">,</span> <span class="n">fig</span><span class="o">=</span><span class="n">plt</span><span class="o">.</span><span class="n">figure</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">7</span><span class="p">),</span> <span class="n">layout</span><span class="o">=</span><span class="s2">"constrained"</span><span class="p">))</span>
+</pre></div>
+</div>
+<figure class="align-default">
+<img alt="../_images/viz-night.png" class="plot-directive" src="../_images/viz-night.png" />
+</figure>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">physioex.viz</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_attribution_epoch</span>
+
+<span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">fs</span><span class="p">,</span> <span class="n">T</span> <span class="o">=</span> <span class="mi">100</span><span class="p">,</span> <span class="mi">3000</span>
+<span class="n">x</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">T</span><span class="p">))</span>
+<span class="n">rel</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+<span class="n">rel</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1200</span><span class="p">:</span><span class="mi">1500</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">hanning</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span>
+<span class="n">rel</span> <span class="o">+=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mf">0.05</span><span class="p">,</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<span class="n">fig</span><span class="p">,</span> <span class="n">axes</span> <span class="o">=</span> <span class="n">plot_attribution_epoch</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">rel</span><span class="p">,</span> <span class="n">fs</span><span class="p">,</span> <span class="n">channel_names</span><span class="o">=</span><span class="p">[</span><span class="s2">"C4-M1"</span><span class="p">,</span> <span class="s2">"E1-M2"</span><span class="p">],</span>
+                                   <span class="n">method</span><span class="o">=</span><span class="s2">"Integrated Gradients"</span><span class="p">,</span> <span class="n">baseline</span><span class="o">=</span><span class="s2">"zeros"</span><span class="p">,</span>
+                                   <span class="n">explained</span><span class="o">=</span><span class="s2">"predicted N2"</span><span class="p">,</span>
+                                   <span class="n">fig</span><span class="o">=</span><span class="n">plt</span><span class="o">.</span><span class="n">figure</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span> <span class="n">layout</span><span class="o">=</span><span class="s2">"constrained"</span><span class="p">))</span>
+</pre></div>
+</div>
+<figure class="align-default">
+<img alt="../_images/viz-attribution.png" class="plot-directive" src="../_images/viz-attribution.png" />
+</figure>
+</section>
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="explain/explain.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Explain Module</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="../related/index.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Related Works</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav class="bd-toc-nav page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="visible nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#which-function-do-i-use">Which function do I use?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#from-a-dataset-item">From a dataset item</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#from-the-raw-recording">From the raw recording</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#in-mne">In MNE</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#sleep-statistics-and-agreement">Sleep statistics and agreement</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#display-conventions">Display conventions</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#attributions">Attributions</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#examples">Examples</a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+  <div role="note" aria-label="source link">
+    <h3>This Page</h3>
+    <ul class="this-page-menu">
+      <li><a href="../_sources/pages/viz.md.txt"
+            rel="nofollow">Show Source</a></li>
+    </ul>
+   </div></div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2023, Guido Gagliardi.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.1.3.
+    <br/>
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.16.1.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

@@ -1,0 +1,6 @@
+﻿physioex.viz.agreement.plot\_psd\_by\_stage
+===========================================
+
+.. currentmodule:: physioex.viz.agreement
+
+.. autofunction:: plot_psd_by_stage

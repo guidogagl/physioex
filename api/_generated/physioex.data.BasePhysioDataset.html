@@ -33,6 +33,7 @@
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="../../_static/mystnb.4510f1fc1dee50b3e5859aac5469c37c29e427902b24a333a5f9fcb2f0b3ac41.css" />
     <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../../_static/plot_directive.css" />
     <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
     <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=885a8570" />
   
@@ -350,6 +351,7 @@
 <li class="toctree-l1 current active"><a class="current reference internal" href="#">physioex.data.BasePhysioDataset</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.data.MultiDataset.html">physioex.data.MultiDataset</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.data.SubjectSpec.html">physioex.data.SubjectSpec</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.data.RawChannel.html">physioex.data.RawChannel</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.data.PreprocessingStep.html">physioex.data.PreprocessingStep</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.data.PreprocessingPipeline.html">physioex.data.PreprocessingPipeline</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.data.CompiledPipeline.html">physioex.data.CompiledPipeline</a></li>
@@ -430,6 +432,31 @@
 <li class="toctree-l1"><a class="reference internal" href="physioex.train.replication.html">physioex.train.replication</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.train.stats.html">physioex.train.stats</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.train.progress.html">physioex.train.progress</a></li>
+</ul>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="physioex.viz.plot_hypnogram.html">physioex.viz.plot_hypnogram</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.viz.plot_hypnodensity.html">physioex.viz.plot_hypnodensity</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.viz.plot_signals.html">physioex.viz.plot_signals</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.viz.plot_epoch.html">physioex.viz.plot_epoch</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.viz.plot_spectrogram.html">physioex.viz.plot_spectrogram</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.viz.plot_night.html">physioex.viz.plot_night</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.viz.plot_attribution_epoch.html">physioex.viz.plot_attribution_epoch</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.viz.plot_attribution_night.html">physioex.viz.plot_attribution_night</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.viz.attribution.plot_band_attribution.html">physioex.viz.attribution.plot_band_attribution</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.viz.attribution.plot_tf_attribution.html">physioex.viz.attribution.plot_tf_attribution</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.viz.attribution.plot_attribution_compare.html">physioex.viz.attribution.plot_attribution_compare</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.viz.attribution.sg_band_edges.html">physioex.viz.attribution.sg_band_edges</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.viz.night_from_item.html">physioex.viz.night_from_item</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.viz.raw_night.html">physioex.viz.raw_night</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.viz.to_mne.html">physioex.viz.to_mne</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.viz.plot_bland_altman.html">physioex.viz.plot_bland_altman</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.viz.agreement.bland_altman_stats.html">physioex.viz.agreement.bland_altman_stats</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.viz.agreement.plot_transitions.html">physioex.viz.agreement.plot_transitions</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.viz.agreement.plot_psd_by_stage.html">physioex.viz.agreement.plot_psd_by_stage</a></li>
+</ul>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="physioex.metrics.sleep_stats.html">physioex.metrics.sleep_stats</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.metrics.SleepStats.html">physioex.metrics.SleepStats</a></li>
 </ul>
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="physioex.explain.foundational.html">physioex.explain.foundational</a></li>
@@ -600,7 +627,10 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="#physioex.data.BasePhysioDataset.probe" title="physioex.data.BasePhysioDataset.probe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">probe</span></code></a>([subject])</p></td>
 <td><p>Return discovered channels + metadata for a subject (int index, string id, or <code class="docutils literal notranslate"><span class="pre">None</span></code> = first).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#physioex.data.BasePhysioDataset.split" title="physioex.data.BasePhysioDataset.split"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split</span></code></a>([fold])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#physioex.data.BasePhysioDataset.read_raw" title="physioex.data.BasePhysioDataset.read_raw"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_raw</span></code></a>([subject, channels])</p></td>
+<td><p>Read whole-recording channels at their native rate, without any pipeline.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#physioex.data.BasePhysioDataset.split" title="physioex.data.BasePhysioDataset.split"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split</span></code></a>([fold])</p></td>
 <td><p>Return train/valid/test indices compatible with <code class="docutils literal notranslate"><span class="pre">physioex/data/dataset.py:PhysioExDataset.split</span></code>.</p></td>
 </tr>
 </tbody>
@@ -815,6 +845,34 @@ string id, or <code class="docutils literal notranslate"><span class="pre">None<
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="physioex.data.BasePhysioDataset.read_raw">
+<span class="sig-name descname"><span class="pre">read_raw</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">subject</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">channels</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/physioex/data/base.html#BasePhysioDataset.read_raw"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physioex.data.BasePhysioDataset.read_raw" title="Link to this definition">#</a></dt>
+<dd><p>Read whole-recording channels at their native rate, without any pipeline.</p>
+<p>Unlike <code class="docutils literal notranslate"><span class="pre">__getitem__</span></code>, nothing is filtered, resampled, normalised,
+epoched or cached: this is the signal as stored, in its physical unit,
+from sample 0 of the recording (the same origin as epoch 0 of the
+labels). Use it for display (<code class="docutils literal notranslate"><span class="pre">physioex.viz.raw_night</span></code>) or for export.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>subject</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – flat subject index, subject id, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for the first.</p></li>
+<li><p><strong>channels</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><em>List</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><em>Tuple</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>] </em><em>| </em><em>None</em>) – channel requests, resolved like the constructor’s
+<code class="docutils literal notranslate"><span class="pre">channels</span></code> (modality names, physical names or
+<code class="docutils literal notranslate"><span class="pre">(a,</span> <span class="pre">b)</span></code> differential pairs). Default: the dataset’s own
+requests, with the resolution already made for this subject.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Ordered dict <code class="docutils literal notranslate"><span class="pre">{physical</span> <span class="pre">name:</span> <span class="pre">RawChannel}</span></code>; requests that cannot
+be resolved for this subject are left out.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Dict" title="(in Python v3.15)"><em>Dict</em></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>, <a class="reference internal" href="physioex.data.RawChannel.html#physioex.data.RawChannel" title="physioex.data.base.RawChannel"><em>RawChannel</em></a>]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="physioex.data.BasePhysioDataset.split">
 <span class="sig-name descname"><span class="pre">split</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fold</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/physioex/data/base.html#BasePhysioDataset.split"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physioex.data.BasePhysioDataset.split" title="Link to this definition">#</a></dt>
 <dd><p>Return train/valid/test indices compatible with
@@ -901,6 +959,7 @@ for all subjects.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#physioex.data.BasePhysioDataset.labels_cache_name"><code class="docutils literal notranslate"><span class="pre">BasePhysioDataset.labels_cache_name</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#physioex.data.BasePhysioDataset.memmap_cache_stats"><code class="docutils literal notranslate"><span class="pre">BasePhysioDataset.memmap_cache_stats()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#physioex.data.BasePhysioDataset.probe"><code class="docutils literal notranslate"><span class="pre">BasePhysioDataset.probe()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#physioex.data.BasePhysioDataset.read_raw"><code class="docutils literal notranslate"><span class="pre">BasePhysioDataset.read_raw()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#physioex.data.BasePhysioDataset.split"><code class="docutils literal notranslate"><span class="pre">BasePhysioDataset.split()</span></code></a></li>
 </ul>
 </li>

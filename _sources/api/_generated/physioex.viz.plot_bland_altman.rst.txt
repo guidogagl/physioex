@@ -1,0 +1,6 @@
+﻿physioex.viz.plot\_bland\_altman
+================================
+
+.. currentmodule:: physioex.viz
+
+.. autofunction:: plot_bland_altman

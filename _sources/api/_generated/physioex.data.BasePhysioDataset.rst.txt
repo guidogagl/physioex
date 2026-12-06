@@ -24,6 +24,7 @@
       ~BasePhysioDataset.get_subjects
       ~BasePhysioDataset.memmap_cache_stats
       ~BasePhysioDataset.probe
+      ~BasePhysioDataset.read_raw
       ~BasePhysioDataset.split
    
    

@@ -1,0 +1,6 @@
+﻿physioex.viz.plot\_attribution\_epoch
+=====================================
+
+.. currentmodule:: physioex.viz
+
+.. autofunction:: plot_attribution_epoch

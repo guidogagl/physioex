@@ -32,6 +32,7 @@
     <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="../../../_static/mystnb.4510f1fc1dee50b3e5859aac5469c37c29e427902b24a333a5f9fcb2f0b3ac41.css" />
     <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/plot_directive.css" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=95c83b7e" />
     <link rel="stylesheet" type="text/css" href="../../../_static/custom.css?v=885a8570" />
   
@@ -486,6 +487,26 @@ window.addEventListener("load", () => mermaid.run());
 
 
 
+<div class="viewcode-block" id="RawChannel">
+<a class="viewcode-back" href="../../../api/_generated/physioex.data.RawChannel.html#physioex.data.RawChannel">[docs]</a>
+<span class="nd">@dataclass</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">RawChannel</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""One channel read at its native rate, before any pipeline (``read_raw``).</span>
+
+<span class="sd">    ``name`` is the resolved physical channel (``"C4-M1"``, or ``"F4-M1"`` for a</span>
+<span class="sd">    differential pair built from two EDF signals); ``request`` is what was asked</span>
+<span class="sd">    for (``"EEG"``); ``unit`` is the header's physical dimension.</span>
+<span class="sd">    """</span>
+
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">data</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+    <span class="n">fs</span><span class="p">:</span> <span class="nb">float</span>
+    <span class="n">unit</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">modality</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">request</span><span class="p">:</span> <span class="nb">str</span></div>
+
+
+
 <div class="viewcode-block" id="BasePhysioDataset">
 <a class="viewcode-back" href="../../../pages/data.html#physioex.data.BasePhysioDataset">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">BasePhysioDataset</span><span class="p">(</span><span class="n">Dataset</span><span class="p">):</span>
@@ -785,18 +806,8 @@ window.addEventListener("load", () => mermaid.run());
     <span class="k">def</span><span class="w"> </span><span class="nf">probe</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">subject</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Return discovered channels + metadata for a subject (int index,</span>
 <span class="sd">        string id, or ``None`` = first)."""</span>
-        <span class="k">if</span> <span class="n">subject</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">spec</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_subjects</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">subject</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
-            <span class="n">spec</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_subjects</span><span class="p">[</span><span class="n">subject</span><span class="p">]</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">matches</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_subjects</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">subject_id</span> <span class="o">==</span> <span class="n">subject</span><span class="p">]</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="n">matches</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Subject </span><span class="si">{</span><span class="n">subject</span><span class="si">!r}</span><span class="s2"> not found"</span><span class="p">)</span>
-            <span class="n">spec</span> <span class="o">=</span> <span class="n">matches</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="n">header</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">header</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">header</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_load_or_probe_header</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
+        <span class="n">spec</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_spec_for</span><span class="p">(</span><span class="n">subject</span><span class="p">)</span>
+        <span class="n">header</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_header_for</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
         <span class="k">return</span> <span class="p">{</span>
             <span class="s2">"subject_id"</span><span class="p">:</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">,</span>
             <span class="s2">"available_channels"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">header</span><span class="o">.</span><span class="n">available_channels</span><span class="p">),</span>
@@ -805,6 +816,91 @@ window.addEventListener("load", () => mermaid.run());
             <span class="s2">"patient_meta"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">header</span><span class="o">.</span><span class="n">patient_meta</span><span class="p">),</span>
             <span class="s2">"duration_sec"</span><span class="p">:</span> <span class="n">header</span><span class="o">.</span><span class="n">duration_sec</span><span class="p">,</span>
         <span class="p">}</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_spec_for</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">subject</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="kc">None</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">SubjectSpec</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Subject by flat index, by id, or the first one (``None``)."""</span>
+        <span class="k">if</span> <span class="n">subject</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_subjects</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">subject</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">)):</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_subjects</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">subject</span><span class="p">)]</span>
+        <span class="n">matches</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_subjects</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">subject_id</span> <span class="o">==</span> <span class="n">subject</span><span class="p">]</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">matches</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Subject </span><span class="si">{</span><span class="n">subject</span><span class="si">!r}</span><span class="s2"> not found"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">matches</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_header_for</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">spec</span><span class="p">:</span> <span class="n">SubjectSpec</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EDFHeader</span><span class="p">:</span>
+        <span class="n">header</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">header</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">header</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_load_or_probe_header</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">header</span>
+
+<div class="viewcode-block" id="BasePhysioDataset.read_raw">
+<a class="viewcode-back" href="../../../pages/data.html#physioex.data.BasePhysioDataset.read_raw">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">read_raw</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">subject</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">channels</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">RawChannel</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Read whole-recording channels at their native rate, without any pipeline.</span>
+
+<span class="sd">        Unlike ``__getitem__``, nothing is filtered, resampled, normalised,</span>
+<span class="sd">        epoched or cached: this is the signal as stored, in its physical unit,</span>
+<span class="sd">        from sample 0 of the recording (the same origin as epoch 0 of the</span>
+<span class="sd">        labels). Use it for display (``physioex.viz.raw_night``) or for export.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            subject: flat subject index, subject id, or ``None`` for the first.</span>
+<span class="sd">            channels: channel requests, resolved like the constructor's</span>
+<span class="sd">                ``channels`` (modality names, physical names or</span>
+<span class="sd">                ``(a, b)`` differential pairs). Default: the dataset's own</span>
+<span class="sd">                requests, with the resolution already made for this subject.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Ordered dict ``{physical name: RawChannel}``; requests that cannot</span>
+<span class="sd">            be resolved for this subject are left out.</span>
+<span class="sd">        """</span>
+        <span class="n">spec</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_spec_for</span><span class="p">(</span><span class="n">subject</span><span class="p">)</span>
+        <span class="n">header</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_header_for</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">channels</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">requests</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">channels</span><span class="p">)</span>
+            <span class="n">resolved</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolved</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">resolved</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">resolved</span> <span class="o">=</span> <span class="n">resolve_channels</span><span class="p">(</span>
+                    <span class="n">requests</span><span class="p">,</span>
+                    <span class="n">header</span><span class="o">.</span><span class="n">available_channels</span><span class="p">,</span>
+                    <span class="n">header</span><span class="o">.</span><span class="n">channel_fs</span><span class="p">,</span>
+                    <span class="n">preferences</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">CHANNEL_PREFERENCES</span><span class="p">,</span>
+                    <span class="n">allow_missing</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">requests</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">channels</span><span class="p">)</span>
+            <span class="n">resolved</span> <span class="o">=</span> <span class="n">resolve_channels</span><span class="p">(</span>
+                <span class="n">requests</span><span class="p">,</span>
+                <span class="n">header</span><span class="o">.</span><span class="n">available_channels</span><span class="p">,</span>
+                <span class="n">header</span><span class="o">.</span><span class="n">channel_fs</span><span class="p">,</span>
+                <span class="n">preferences</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">CHANNEL_PREFERENCES</span><span class="p">,</span>
+                <span class="n">allow_missing</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="n">out</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">RawChannel</span><span class="p">]</span> <span class="o">=</span> <span class="n">OrderedDict</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">req</span><span class="p">,</span> <span class="n">rc</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">requests</span><span class="p">,</span> <span class="n">resolved</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">rc</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">data</span><span class="p">,</span> <span class="n">fs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read_subject_channel</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">rc</span><span class="p">)</span>
+            <span class="n">phys</span> <span class="o">=</span> <span class="n">rc</span><span class="o">.</span><span class="n">physical</span>
+            <span class="n">name</span> <span class="o">=</span> <span class="s2">"-"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">phys</span><span class="p">))</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">phys</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">phys</span><span class="p">)</span>
+            <span class="n">unit</span> <span class="o">=</span> <span class="n">header</span><span class="o">.</span><span class="n">channel_units</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+                <span class="n">header</span><span class="o">.</span><span class="n">available_channels</span><span class="p">[</span><span class="n">rc</span><span class="o">.</span><span class="n">_indices</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span> <span class="k">if</span> <span class="n">rc</span><span class="o">.</span><span class="n">_indices</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span>
+            <span class="p">)</span>
+            <span class="n">out</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">RawChannel</span><span class="p">(</span>
+                <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+                <span class="n">data</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">data</span><span class="p">),</span>
+                <span class="n">fs</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">fs</span><span class="p">),</span>
+                <span class="n">unit</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">unit</span><span class="p">),</span>
+                <span class="n">modality</span><span class="o">=</span><span class="n">infer_channel_modality</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">req</span><span class="p">))</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                <span class="n">request</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">req</span><span class="p">),</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">out</span></div>
 
 
 <div class="viewcode-block" id="BasePhysioDataset.available_channels">
@@ -1758,9 +1854,14 @@ window.addEventListener("load", () => mermaid.run());
                     <span class="bp">self</span><span class="o">.</span><span class="n">cache_name</span><span class="p">,</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">,</span> <span class="n">rc</span><span class="o">.</span><span class="n">physical</span><span class="p">,</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">hash</span><span class="p">()</span>
                 <span class="p">)</span>
                 <span class="k">if</span> <span class="n">signal_path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-                    <span class="n">meta</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">load_json</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">signal_meta_path</span><span class="p">(</span>
-                        <span class="bp">self</span><span class="o">.</span><span class="n">cache_name</span><span class="p">,</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">,</span> <span class="n">rc</span><span class="o">.</span><span class="n">physical</span><span class="p">,</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">hash</span><span class="p">()</span>
-                    <span class="p">))</span>
+                    <span class="n">meta</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">load_json</span><span class="p">(</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">signal_meta_path</span><span class="p">(</span>
+                            <span class="bp">self</span><span class="o">.</span><span class="n">cache_name</span><span class="p">,</span>
+                            <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">,</span>
+                            <span class="n">rc</span><span class="o">.</span><span class="n">physical</span><span class="p">,</span>
+                            <span class="n">pipeline</span><span class="o">.</span><span class="n">hash</span><span class="p">(),</span>
+                        <span class="p">)</span>
+                    <span class="p">)</span>
                     <span class="k">if</span> <span class="n">meta</span><span class="p">:</span>
                         <span class="n">fs_out</span> <span class="o">=</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fs_out"</span><span class="p">)</span>
 

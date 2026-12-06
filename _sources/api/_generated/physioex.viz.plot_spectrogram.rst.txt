@@ -1,0 +1,6 @@
+﻿physioex.viz.plot\_spectrogram
+==============================
+
+.. currentmodule:: physioex.viz
+
+.. autofunction:: plot_spectrogram
