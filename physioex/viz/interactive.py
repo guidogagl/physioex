@@ -322,7 +322,7 @@ def night_browser(
             unit = obj.unit if obj.physical and obj.unit else "a.u."
             flip = negative_up and obj.modality in NEGATIVE_UP
             fig.update_yaxes(
-                title_text=f"{obj.name} ({unit})" + (", neg. up" if flip else ""),
+                title_text=f"{obj.name}<br>({unit}" + (", neg. up)" if flip else ")"),
                 autorange="reversed" if flip else True,
                 row=r,
                 col=1,
@@ -407,12 +407,14 @@ def night_browser(
                     colorscale="Magma",
                     reversescale=True,
                     customdata=np.tile(np.arange(rr.shape[0]), (rr.shape[1], 1)),
+                    text=np.tile(np.arange(1, rr.shape[0] + 1), (rr.shape[1], 1)),
                     colorbar=dict(title="Σ|R|", len=0.2, y=0.08),
-                    hovertemplate="epoch %{customdata}<br>%{y}: %{z:.3g}<extra></extra>",
+                    hovertemplate="epoch %{text}<br>%{y}: %{z:.3g}<extra></extra>",
                 ),
                 row=r,
                 col=1,
             )
+            fig.update_yaxes(autorange="reversed", row=r, col=1)  # first row on top
         trace_i += 1
 
     fig.update_xaxes(title_text="Time (h)", row=len(rows), col=1)
