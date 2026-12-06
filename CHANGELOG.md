@@ -7,6 +7,13 @@ that publish to PyPI.
 ## Unreleased
 
 ### Added
+- `physioex.viz` (provisional API): headless matplotlib plots of signals, predictions and attributions.
+  `plot_signals` / `plot_epoch` (clinical page: modality row order, negative-up EEG/EOG, adult and pediatric
+  sensitivities, display filters, event spans, missing-channel rows), `plot_spectrogram` (multitaper),
+  `plot_hypnogram` (W, REM, N1, N2, N3; unscored as gaps; disagreement with a reference shaded), `plot_hypnodensity`,
+  `plot_night` (all of them on one time axis), `plot_attribution_epoch` (target epoch framed, context faded, signed
+  relevance centred at 0), `plot_attribution_night` (own-epoch Σ|R| per channel or band under the hypnogram),
+  band, time-frequency and method-comparison views. `night_from_item` turns a whole-night item into the input.
 - `HSPChallengeDataset` (`"hsp_challenge"`): the HSP nights of the PhysioNet/Moody Challenge 2026 Kaggle release
   (S0001 MGH, I0002, I0006; 6,600 EDF nights). Health groups as in the Alzheimer/Parkinson adapters: `group="CI"` /
   `"NCI"` from `Cognitive_Impairment`, plus `site`, `annotations="expert"|"caisr"` and `min_duration_hours`. Stages,

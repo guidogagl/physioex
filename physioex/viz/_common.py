@@ -1,0 +1,387 @@
+"""Shared helpers: array conversion, figure creation, time axes, decimation and
+the ``Night`` container built from a dataset item.
+
+Nothing here touches pyplot state: figures are created as
+:class:`matplotlib.figure.Figure` objects, so no window opens, no global
+backend changes and nothing has to be closed by the caller.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import warnings
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+
+import numpy as np
+from matplotlib.axes import Axes
+from matplotlib.figure import Figure, SubFigure
+
+from ._constants import (
+    AASM4_NAMES,
+    AASM5_NAMES,
+    HYPNO_ORDER,
+    MODALITY_ORDER,
+    PHYSICAL_UNITS,
+)
+
+ArrayLike = Any  # numpy array, torch tensor or nested sequence
+
+#: Pipeline step classes that change amplitude units (output is no longer µV).
+_AMPLITUDE_STEPS = (
+    "ZScore",
+    "ZScoreNormalize",
+    "Clip",
+    "XSleepNetSpectrogram",
+    "JonesECGPreprocess",
+)
+#: Pipeline step classes that already filter the signal.
+_FILTER_STEPS = ("BandpassFilter", "HighPassFilter", "NotchFilter", "ChebyshevLowpass")
+
+
+# ── Arrays ──────────────────────────────────────────────────────────────────
+def to_numpy(x: ArrayLike, dtype=None) -> np.ndarray:
+    """Convert a torch tensor / sequence to a numpy array (detached, on CPU)."""
+    if x is None:
+        return None
+    if hasattr(x, "detach"):
+        x = x.detach().cpu().numpy()
+    arr = np.asarray(x)
+    return arr.astype(dtype, copy=False) if dtype is not None else arr
+
+
+def stage_scheme(n_classes: int) -> Tuple[Tuple[str, ...], Tuple[int, ...]]:
+    """Return ``(class_names, display_order)`` for 4 or 5 classes."""
+    if n_classes == 5:
+        return AASM5_NAMES, HYPNO_ORDER[5]
+    if n_classes == 4:
+        return AASM4_NAMES, HYPNO_ORDER[4]
+    raise ValueError(
+        f"Only 4- and 5-class staging is supported, got n_classes={n_classes}"
+    )
+
+
+def infer_n_classes(
+    *hyps: Optional[np.ndarray], n_classes: Optional[int] = None
+) -> int:
+    if n_classes is not None:
+        return int(n_classes)
+    mx = max(
+        (
+            int(np.nanmax(h))
+            for h in hyps
+            if h is not None and np.size(h) and np.nanmax(h) >= 0
+        ),
+        default=4,
+    )
+    return 5 if mx >= 4 else 4
+
+
+# ── Figures ─────────────────────────────────────────────────────────────────
+def new_axes(ax: Optional[Axes], figsize=(10, 2.5)) -> Axes:
+    """Return ``ax`` or a fresh Axes on a pyplot-free Figure."""
+    if ax is not None:
+        return ax
+    fig = Figure(figsize=figsize, layout="constrained")
+    return fig.add_subplot()
+
+
+def new_figure(
+    fig: Optional[Union[Figure, SubFigure]], figsize=(12, 6)
+) -> Union[Figure, SubFigure]:
+    if fig is not None:
+        return fig
+    return Figure(figsize=figsize, layout="constrained")
+
+
+# ── Time axis ───────────────────────────────────────────────────────────────
+class TimeAxis:
+    """Map seconds-from-recording-start to x coordinates.
+
+    ``xaxis`` is ``"hours"`` (default), ``"epochs"`` (1-based epoch number at the
+    epoch start), ``"seconds"`` or ``"clock"`` (needs ``start_time``).
+    """
+
+    def __init__(
+        self,
+        xaxis: str = "hours",
+        epoch_sec: float = 30.0,
+        start_time: Optional[_dt.datetime] = None,
+    ):
+        if xaxis not in ("hours", "epochs", "seconds", "clock"):
+            raise ValueError(f"xaxis must be hours|epochs|seconds|clock, got {xaxis!r}")
+        if xaxis == "clock" and start_time is None:
+            raise ValueError("xaxis='clock' needs start_time")
+        self.xaxis, self.epoch_sec, self.start_time = (
+            xaxis,
+            float(epoch_sec),
+            start_time,
+        )
+
+    def x(self, sec: ArrayLike) -> np.ndarray:
+        s = np.asarray(sec, dtype=float)
+        if self.xaxis == "hours":
+            return s / 3600.0
+        if self.xaxis == "epochs":
+            return s / self.epoch_sec + 1.0
+        if self.xaxis == "seconds":
+            return s
+        import matplotlib.dates as mdates
+
+        return mdates.date2num(self.start_time) + s / 86400.0
+
+    @property
+    def label(self) -> str:
+        return {
+            "hours": "Time (h)",
+            "epochs": "Epoch",
+            "seconds": "Time (s)",
+            "clock": "Clock time",
+        }[self.xaxis]
+
+    def format(self, ax: Axes) -> None:
+        ax.set_xlabel(self.label)
+        if self.xaxis == "clock":
+            import matplotlib.dates as mdates
+
+            ax.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M"))
+
+
+# ── Decimation ──────────────────────────────────────────────────────────────
+def minmax_envelope(
+    y: np.ndarray, max_points: int = 4000
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Min/max envelope of ``y`` in at most ``max_points // 2`` bins.
+
+    Returns ``(bin_index_centre, ymin, ymax)`` with indices in sample units, so
+    the caller converts them to time. NaNs are ignored inside a bin.
+    """
+    y = np.asarray(y, dtype=float)
+    n = y.shape[0]
+    n_bins = max(1, max_points // 2)
+    if n <= max_points:
+        idx = np.arange(n, dtype=float)
+        return idx, y, y
+    width = int(np.ceil(n / n_bins))
+    pad = width * n_bins - n
+    yp = np.concatenate([y, np.full(pad, np.nan)]) if pad else y
+    blocks = yp.reshape(n_bins, width)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        lo, hi = np.nanmin(blocks, axis=1), np.nanmax(blocks, axis=1)
+    centre = np.arange(n_bins) * width + (width - 1) / 2.0
+    keep = centre < n
+    return centre[keep], lo[keep], hi[keep]
+
+
+def decimate_columns(
+    img: np.ndarray, max_columns: int = 2000
+) -> Tuple[np.ndarray, int]:
+    """Average adjacent columns (axis 1) until at most ``max_columns`` remain."""
+    n = img.shape[1]
+    if n <= max_columns:
+        return img, 1
+    f = int(np.ceil(n / max_columns))
+    m = (n // f) * f
+    out = img[:, :m].reshape(img.shape[0], m // f, f).mean(axis=2)
+    return out, f
+
+
+# ── Units ───────────────────────────────────────────────────────────────────
+def unit_factor_to_uv(unit: Optional[str]) -> Optional[float]:
+    """Factor converting ``unit`` to µV, or ``None`` if not a physical voltage."""
+    if not unit:
+        return None
+    return PHYSICAL_UNITS.get(str(unit).strip().lower())
+
+
+# ── Night container ─────────────────────────────────────────────────────────
+@dataclass
+class Signal:
+    """One continuous channel: ``data`` is 1-D, sampled at ``fs`` Hz."""
+
+    name: str
+    data: np.ndarray
+    fs: float
+    unit: str = ""
+    modality: str = "OTHER"
+    available: bool = True
+    physical: bool = True
+    prefiltered: bool = False
+
+    @property
+    def duration(self) -> float:
+        return self.data.shape[0] / self.fs
+
+
+@dataclass
+class Image:
+    """A per-epoch 2-D pipeline output, e.g. a spectrogram, stacked over epochs.
+
+    ``data`` has shape ``(n_epochs, n_time, n_freq)``; ``freqs`` is ``None`` when
+    the frequency axis of the preset is unknown (then axes show bin indices).
+    """
+
+    name: str
+    data: np.ndarray
+    modality: str = "OTHER"
+    freqs: Optional[np.ndarray] = None
+    available: bool = True
+
+
+@dataclass
+class Night:
+    """Everything a night-level plot needs, in plain numpy."""
+
+    signals: Dict[str, Signal] = field(default_factory=dict)
+    images: Dict[str, Image] = field(default_factory=dict)
+    labels: Optional[np.ndarray] = None
+    events: List[Dict[str, Any]] = field(default_factory=list)
+    epoch_sec: float = 30.0
+    start_time: Optional[_dt.datetime] = None
+    meta: Dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def n_epochs(self) -> int:
+        if self.labels is not None:
+            return int(self.labels.shape[0])
+        for s in self.signals.values():
+            return int(round(s.duration / self.epoch_sec))
+        for im in self.images.values():
+            return int(im.data.shape[0])
+        return 0
+
+    @property
+    def population(self) -> str:
+        """``"pediatric"`` when the subject metadata says age < 18, else ``"adult"``."""
+        age = self.meta.get("age")
+        try:
+            return "pediatric" if age is not None and float(age) < 18 else "adult"
+        except (TypeError, ValueError):
+            return "adult"
+
+
+def dedup_events(per_epoch: Sequence[Sequence[Dict[str, Any]]]) -> List[Dict[str, Any]]:
+    """Flatten per-epoch event lists; events spanning epochs appear once."""
+    seen, out = set(), []
+    for lst in per_epoch or []:
+        for ev in lst or []:
+            key = (
+                ev.get("type"),
+                ev.get("concept"),
+                round(float(ev["onset_sec"]), 6),
+                round(float(ev["duration_sec"]), 6),
+            )
+            if key not in seen:
+                seen.add(key)
+                out.append(dict(ev))
+    out.sort(key=lambda e: e["onset_sec"])
+    return out
+
+
+def _pipeline_steps(dataset, pipeline_hash: Optional[str]) -> Optional[List[str]]:
+    """Step class names of the dataset pipeline with ``pipeline_hash`` (or None)."""
+    if dataset is None or pipeline_hash is None:
+        return None
+    for pipe in getattr(dataset, "_pipelines_spec", {}).values():
+        try:
+            if pipe.hash() == pipeline_hash:
+                return [type(s).__name__ for s in pipe.steps]
+        except Exception:  # pragma: no cover - defensive, foreign pipeline objects
+            continue
+    return None
+
+
+def night_from_item(
+    item: Dict[str, Any],
+    dataset=None,
+    physical: Optional[bool] = None,
+    epoch_sec: Optional[float] = None,
+) -> Night:
+    """Build a :class:`Night` from a ``BasePhysioDataset`` item.
+
+    Use a whole-night item (dataset built with ``sequence_length=0``) for night
+    plots. Time-domain channels ``(L, T)`` are concatenated into one signal;
+    2-D pipeline outputs ``(L, T, F)`` become :class:`Image` entries.
+
+    Amplitudes are labelled in physical units only when they still are: pass
+    ``dataset`` so the pipeline of each channel can be inspected, or force it
+    with ``physical=True/False``. Without either, amplitudes are "a.u.".
+    """
+    info = item.get("channel_info", {})
+    order = item.get("channel_order") or list(item["signals"].keys())
+    meta = dict(item.get("subject") or {})
+    missing = set(meta.get("missing_channels") or [])
+    if epoch_sec is None:
+        epoch_sec = float(getattr(dataset, "epoch_length_sec", 30.0) or 30.0)
+    night = Night(epoch_sec=float(epoch_sec), meta=meta)
+
+    labels = item.get("labels")
+    if labels is not None:
+        lab = to_numpy(labels).astype(int)
+        night.labels = lab if lab.ndim == 1 else None
+
+    for key in order:
+        arr = to_numpy(item["signals"][key]).astype(np.float32, copy=False)
+        ci = info.get(key, {})
+        name = str(ci.get("original_name", key))
+        modality = str(ci.get("modality", key.rsplit("_", 1)[0])).upper()
+        available = bool(ci.get("available", True)) and name not in missing
+        steps = _pipeline_steps(dataset, ci.get("pipeline_hash"))
+        if arr.ndim == 2:
+            fs = ci.get("fs_out") or (arr.shape[1] / epoch_sec)
+            if physical is not None:
+                phys = physical
+            elif steps is not None:
+                phys = not any(s in _AMPLITUDE_STEPS for s in steps)
+            else:
+                phys = False
+            unit = str(ci.get("unit", "")) if phys else "a.u."
+            if (
+                phys
+                and unit_factor_to_uv(unit) is None
+                and modality not in ("SPO2", "RESP", "PPG", "HR", "POS")
+            ):
+                phys, unit = False, "a.u."
+            night.signals[name] = Signal(
+                name=name,
+                data=arr.reshape(-1),
+                fs=float(fs),
+                unit=unit,
+                modality=modality,
+                available=available,
+                physical=phys,
+                prefiltered=bool(steps and any(s in _FILTER_STEPS for s in steps)),
+            )
+        elif arr.ndim == 3:
+            night.images[name] = Image(
+                name=name, data=arr, modality=modality, available=available
+            )
+        else:
+            raise ValueError(f"channel {key!r}: unsupported per-item shape {arr.shape}")
+
+    night.events = dedup_events(item.get("events") or [])
+    return night
+
+
+def sort_channels(
+    signals: Dict[str, Signal], channels: Optional[Sequence[str]] = None
+) -> List[Signal]:
+    """Clinical row order: by modality (``MODALITY_ORDER``), then EEG F/C/O, then name."""
+    if channels is not None:
+        return [signals[c] for c in channels]
+
+    def key(s: Signal):
+        m = (
+            MODALITY_ORDER.index(s.modality)
+            if s.modality in MODALITY_ORDER
+            else len(MODALITY_ORDER)
+        )
+        region = (
+            {"F": 0, "C": 1, "O": 2}.get(s.name[:1].upper(), 3)
+            if s.modality == "EEG"
+            else 0
+        )
+        return (m, region, s.name)
+
+    return sorted(signals.values(), key=key)

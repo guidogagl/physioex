@@ -30,6 +30,7 @@ extensions = [
     "sphinx_design",           # {tab-set}, cards, grids
     "sphinx_copybutton",
     "sphinxcontrib.mermaid",
+    "matplotlib.sphinxext.plot_directive",  # physioex.viz examples, rendered at build
     "related_works",           # local: the {related-works} card gallery (docs/_ext/)
 ]
 
@@ -126,3 +127,9 @@ html_context = {
     "github_repo": "physioex",
     "github_version": "physioex-dev",
 }
+
+# -- matplotlib plot directive (physioex.viz examples) -------------------------
+plot_include_source = True
+plot_html_show_source_link = False
+plot_html_show_formats = False
+plot_formats = [("png", 100)]

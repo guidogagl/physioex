@@ -18,6 +18,7 @@ PACKAGES = [
     "physioex.explain.foundational",
     "physioex.explain.posthoc",
     "physioex.explain.prototypes.posthoc",
+    "physioex.viz",
 ]
 
 

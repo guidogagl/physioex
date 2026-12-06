@@ -20,4 +20,5 @@ train/train
 train/cli
 train/networks
 explain/explain
+viz
 ```

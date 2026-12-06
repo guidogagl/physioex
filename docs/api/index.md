@@ -148,6 +148,30 @@ Metrics, statistics and progress helpers are documented at module level:
    physioex.train.progress
 ```
 
+## `physioex.viz`
+
+Static plots of signals, predictions and attributions (provisional API).
+
+```{eval-rst}
+.. autosummary::
+   :toctree: _generated
+   :nosignatures:
+
+   physioex.viz.plot_hypnogram
+   physioex.viz.plot_hypnodensity
+   physioex.viz.plot_signals
+   physioex.viz.plot_epoch
+   physioex.viz.plot_spectrogram
+   physioex.viz.plot_night
+   physioex.viz.plot_attribution_epoch
+   physioex.viz.plot_attribution_night
+   physioex.viz.attribution.plot_band_attribution
+   physioex.viz.attribution.plot_tf_attribution
+   physioex.viz.attribution.plot_attribution_compare
+   physioex.viz.attribution.sg_band_edges
+   physioex.viz.night_from_item
+```
+
 ## `physioex.explain`
 
 Post-hoc attribution, the foundational Conceptual Spectral Decomposition (CSD),
