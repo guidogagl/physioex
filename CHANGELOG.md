@@ -4,7 +4,7 @@ All notable changes to PhysioEx are documented here. Versions follow the
 `physioex.__version__` string (read dynamically by the build) and the `v*` git tags
 that publish to PyPI.
 
-## Unreleased
+## 2.1.0 — 2026-12-06
 
 ### Added
 - `physioex.viz.night_browser`: a whole night as one offline interactive HTML file (plotly, embedded, no CDN):
