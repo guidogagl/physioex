@@ -1,0 +1,6 @@
+﻿physioex.viz.interactive.top\_relevance\_epochs
+===============================================
+
+.. currentmodule:: physioex.viz.interactive
+
+.. autofunction:: top_relevance_epochs

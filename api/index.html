@@ -449,6 +449,10 @@
 <li class="toctree-l1"><a class="reference internal" href="_generated/physioex.viz.night_from_item.html">physioex.viz.night_from_item</a></li>
 <li class="toctree-l1"><a class="reference internal" href="_generated/physioex.viz.raw_night.html">physioex.viz.raw_night</a></li>
 <li class="toctree-l1"><a class="reference internal" href="_generated/physioex.viz.to_mne.html">physioex.viz.to_mne</a></li>
+<li class="toctree-l1"><a class="reference internal" href="_generated/physioex.viz.night_browser.html">physioex.viz.night_browser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="_generated/physioex.viz.night_app.html">physioex.viz.night_app</a></li>
+<li class="toctree-l1"><a class="reference internal" href="_generated/physioex.viz.interactive.export_epoch_pages.html">physioex.viz.interactive.export_epoch_pages</a></li>
+<li class="toctree-l1"><a class="reference internal" href="_generated/physioex.viz.interactive.top_relevance_epochs.html">physioex.viz.interactive.top_relevance_epochs</a></li>
 <li class="toctree-l1"><a class="reference internal" href="_generated/physioex.viz.plot_bland_altman.html">physioex.viz.plot_bland_altman</a></li>
 <li class="toctree-l1"><a class="reference internal" href="_generated/physioex.viz.agreement.bland_altman_stats.html">physioex.viz.agreement.bland_altman_stats</a></li>
 <li class="toctree-l1"><a class="reference internal" href="_generated/physioex.viz.agreement.plot_transitions.html">physioex.viz.agreement.plot_transitions</a></li>
@@ -845,6 +849,18 @@ statistics helpers, pluggable logging, and the three console-script entry points
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="_generated/physioex.viz.to_mne.html#physioex.viz.to_mne" title="physioex.viz.to_mne"><code class="xref py py-obj docutils literal notranslate"><span class="pre">physioex.viz.to_mne</span></code></a></p></td>
 <td><p>Convert a night to <code class="docutils literal notranslate"><span class="pre">mne.io.RawArray</span></code> with stages and events as annotations.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="_generated/physioex.viz.night_browser.html#physioex.viz.night_browser" title="physioex.viz.night_browser"><code class="xref py py-obj docutils literal notranslate"><span class="pre">physioex.viz.night_browser</span></code></a></p></td>
+<td><p>Write the night as one self-contained, offline, zoomable HTML file.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="_generated/physioex.viz.night_app.html#physioex.viz.night_app" title="physioex.viz.night_app"><code class="xref py py-obj docutils literal notranslate"><span class="pre">physioex.viz.night_app</span></code></a></p></td>
+<td><p>Live full-resolution browser (plotly-resampler + Dash), bound to <code class="docutils literal notranslate"><span class="pre">host</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="_generated/physioex.viz.interactive.export_epoch_pages.html#physioex.viz.interactive.export_epoch_pages" title="physioex.viz.interactive.export_epoch_pages"><code class="xref py py-obj docutils literal notranslate"><span class="pre">physioex.viz.interactive.export_epoch_pages</span></code></a></p></td>
+<td><p>Write a <code class="xref py py-func docutils literal notranslate"><span class="pre">plot_epoch()</span></code> PNG per epoch and return <code class="docutils literal notranslate"><span class="pre">{epoch:</span> <span class="pre">relative</span> <span class="pre">file</span> <span class="pre">name}</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="_generated/physioex.viz.interactive.top_relevance_epochs.html#physioex.viz.interactive.top_relevance_epochs" title="physioex.viz.interactive.top_relevance_epochs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">physioex.viz.interactive.top_relevance_epochs</span></code></a></p></td>
+<td><p>Epoch indices with the largest total <code class="docutils literal notranslate"><span class="pre">Σ|R|</span></code> (NaN-safe), largest first.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="_generated/physioex.viz.plot_bland_altman.html#physioex.viz.plot_bland_altman" title="physioex.viz.plot_bland_altman"><code class="xref py py-obj docutils literal notranslate"><span class="pre">physioex.viz.plot_bland_altman</span></code></a></p></td>
 <td><p>Bland-Altman plot (see <code class="xref py py-func docutils literal notranslate"><span class="pre">bland_altman_stats()</span></code>).</p></td>

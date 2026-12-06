@@ -1,0 +1,6 @@
+﻿physioex.viz.interactive.export\_epoch\_pages
+=============================================
+
+.. currentmodule:: physioex.viz.interactive
+
+.. autofunction:: export_epoch_pages

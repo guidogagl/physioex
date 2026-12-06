@@ -487,6 +487,14 @@ backend, and when no target is given the figure is a pyplot-free
 <td><p><code class="docutils literal notranslate"><span class="pre">to_mne</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Night</span></code></p></td>
 </tr>
+<tr class="row-even"><td><p>a whole night to zoom and pan, as one offline HTML file</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">night_browser</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Night</span></code> + <code class="docutils literal notranslate"><span class="pre">probs</span></code> / <code class="docutils literal notranslate"><span class="pre">hyp</span></code> / relevance</p></td>
+</tr>
+<tr class="row-odd"><td><p>the same at full resolution, served live</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">night_app</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Night</span></code> + <code class="docutils literal notranslate"><span class="pre">probs</span></code> / <code class="docutils literal notranslate"><span class="pre">hyp</span></code></p></td>
+</tr>
 <tr class="row-even"><td><p>how far predicted sleep statistics are from the reference</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">plot_bland_altman</span></code></p></td>
 <td><p>per-night values or <code class="docutils literal notranslate"><span class="pre">SleepStats</span></code></p></td>
@@ -544,6 +552,36 @@ different rates resampled to the highest one, stages and events as
 annotations. The MNE browser (<code class="docutils literal notranslate"><span class="pre">raw.plot()</span></code>) needs a display, so it is for a
 desktop session; on a server, save the file with <code class="docutils literal notranslate"><span class="pre">raw.save(&quot;night_raw.fif&quot;)</span></code>
 and open it elsewhere. Needs <code class="docutils literal notranslate"><span class="pre">mne</span></code> (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;physioex[mne]&quot;</span></code>).</p>
+</section>
+<section id="interactive-browser">
+<h3>Interactive browser<a class="headerlink" href="#interactive-browser" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">night_browser(night,</span> <span class="pre">&quot;night.html&quot;,</span> <span class="pre">probs=...,</span> <span class="pre">rel_night=...)</span></code> writes one
+HTML file that opens offline: plotly.js is embedded, so it works from a
+cluster output folder, in a browser pane or on a laptop. Signals, the
+reference and predicted hypnograms, the hypnodensity, event lanes and an
+own-epoch relevance heatmap share one time axis. Each channel is stored as a
+min/max envelope at several bin widths (30 s down to 1/64 s, as far as
+<code class="docutils literal notranslate"><span class="pre">budget_mb</span></code>, default 20 MB, allows), and the file swaps the envelope on every
+zoom. An 8-hour night of 6 channels at 256 Hz takes about 10 MB. Display
+filters and negative-up EEG/EOG follow the static plots (<code class="docutils literal notranslate"><span class="pre">filters=</span></code>,
+<code class="docutils literal notranslate"><span class="pre">negative_up=</span></code>).</p>
+<p>The finest level is still an envelope. For the samples of a 30-s page use
+<code class="docutils literal notranslate"><span class="pre">plot_epoch</span></code>, or export the pages of the epochs you care about and link them
+from the browser: a click on a hypnogram epoch opens its page.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">physioex.viz</span><span class="w"> </span><span class="kn">import</span> <span class="n">night_browser</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">physioex.viz.interactive</span><span class="w"> </span><span class="kn">import</span> <span class="n">export_epoch_pages</span><span class="p">,</span> <span class="n">top_relevance_epochs</span>
+
+<span class="n">links</span> <span class="o">=</span> <span class="n">export_epoch_pages</span><span class="p">(</span><span class="n">night</span><span class="p">,</span> <span class="n">top_relevance_epochs</span><span class="p">(</span><span class="n">rel_night</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="mi">20</span><span class="p">),</span> <span class="s2">"out/pages"</span><span class="p">)</span>
+<span class="n">night_browser</span><span class="p">(</span><span class="n">night</span><span class="p">,</span> <span class="s2">"out/night.html"</span><span class="p">,</span> <span class="n">probs</span><span class="o">=</span><span class="n">probs</span><span class="p">,</span> <span class="n">rel_night</span><span class="o">=</span><span class="n">rel_night</span><span class="p">,</span>
+              <span class="n">rel_rows</span><span class="o">=</span><span class="p">[</span><span class="s2">"C4"</span><span class="p">,</span> <span class="s2">"E1"</span><span class="p">,</span> <span class="s2">"Chin"</span><span class="p">],</span> <span class="n">epoch_links</span><span class="o">=</span><span class="n">links</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">night_app(night,</span> <span class="pre">probs=probs)</span></code> serves the same view through
+plotly-resampler and Dash, at full resolution, on <code class="docutils literal notranslate"><span class="pre">127.0.0.1</span></code> and a free
+port. Run it in an interactive session, not in a batch job; on a cluster,
+reach it with <code class="docutils literal notranslate"><span class="pre">ssh</span> <span class="pre">-L</span> <span class="pre">&lt;port&gt;:127.0.0.1:&lt;port&gt;</span> <span class="pre">&lt;node&gt;</span></code>. Needs
+<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;physioex[viz-live]&quot;</span></code>; <code class="docutils literal notranslate"><span class="pre">night_browser</span></code> needs only
+<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;physioex[viz-interactive]&quot;</span></code>.</p>
 </section>
 </section>
 <section id="sleep-statistics-and-agreement">
@@ -714,6 +752,7 @@ is how to use the composites inside a notebook or a figure of your own.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#from-a-dataset-item">From a dataset item</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#from-the-raw-recording">From the raw recording</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#in-mne">In MNE</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#interactive-browser">Interactive browser</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#sleep-statistics-and-agreement">Sleep statistics and agreement</a></li>

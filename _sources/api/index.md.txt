@@ -173,6 +173,10 @@ Static plots of signals, predictions and attributions (provisional API).
    physioex.viz.night_from_item
    physioex.viz.raw_night
    physioex.viz.to_mne
+   physioex.viz.night_browser
+   physioex.viz.night_app
+   physioex.viz.interactive.export_epoch_pages
+   physioex.viz.interactive.top_relevance_epochs
    physioex.viz.plot_bland_altman
    physioex.viz.agreement.bland_altman_stats
    physioex.viz.agreement.plot_transitions
