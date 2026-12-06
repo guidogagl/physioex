@@ -434,6 +434,7 @@ window.addEventListener("load", () => mermaid.run());
     <span class="n">probe_edf_header</span><span class="p">,</span>
     <span class="n">resolve_channels</span><span class="p">,</span>
     <span class="n">read_channel</span><span class="p">,</span>
+    <span class="n">_unit_scale_to_uv</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.presets</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_preset</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.events</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -452,6 +453,12 @@ window.addEventListener("load", () => mermaid.run());
 <span class="c1"># unscored / corrupt / missing epochs. Any label value outside this set</span>
 <span class="c1"># is considered invalid and will be coerced to -1 by ``_sanitize_labels``.</span>
 <span class="n">AASM_VALID_LABELS</span> <span class="o">=</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_reported_unit</span><span class="p">(</span><span class="n">unit</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Unit of a channel as returned by the readers: mV/V are converted to µV</span>
+<span class="sd">    on read (``readers.edf._unit_scale_to_uv``), so they are reported as "uV"."""</span>
+    <span class="k">return</span> <span class="s2">"uV"</span> <span class="k">if</span> <span class="n">_unit_scale_to_uv</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">unit</span><span class="p">))</span> <span class="o">!=</span> <span class="mf">1.0</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">unit</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">get_data_root</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
@@ -889,8 +896,10 @@ window.addEventListener("load", () => mermaid.run());
             <span class="n">data</span><span class="p">,</span> <span class="n">fs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read_subject_channel</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">rc</span><span class="p">)</span>
             <span class="n">phys</span> <span class="o">=</span> <span class="n">rc</span><span class="o">.</span><span class="n">physical</span>
             <span class="n">name</span> <span class="o">=</span> <span class="s2">"-"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">phys</span><span class="p">))</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">phys</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">phys</span><span class="p">)</span>
-            <span class="n">unit</span> <span class="o">=</span> <span class="n">header</span><span class="o">.</span><span class="n">channel_units</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
-                <span class="n">header</span><span class="o">.</span><span class="n">available_channels</span><span class="p">[</span><span class="n">rc</span><span class="o">.</span><span class="n">_indices</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span> <span class="k">if</span> <span class="n">rc</span><span class="o">.</span><span class="n">_indices</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span>
+            <span class="n">unit</span> <span class="o">=</span> <span class="n">_reported_unit</span><span class="p">(</span>
+                <span class="n">header</span><span class="o">.</span><span class="n">channel_units</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+                    <span class="n">header</span><span class="o">.</span><span class="n">available_channels</span><span class="p">[</span><span class="n">rc</span><span class="o">.</span><span class="n">_indices</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span> <span class="k">if</span> <span class="n">rc</span><span class="o">.</span><span class="n">_indices</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span>
+                <span class="p">)</span>
             <span class="p">)</span>
             <span class="n">out</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">RawChannel</span><span class="p">(</span>
                 <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
@@ -1890,9 +1899,13 @@ window.addEventListener("load", () => mermaid.run());
                 <span class="s2">"fs_in"</span><span class="p">:</span> <span class="n">rc</span><span class="o">.</span><span class="n">fs_in</span><span class="p">,</span>
                 <span class="s2">"fs_out"</span><span class="p">:</span> <span class="n">fs_out</span><span class="p">,</span>  <span class="c1"># From cache metadata or compilation</span>
                 <span class="s2">"is_differential"</span><span class="p">:</span> <span class="n">rc</span><span class="o">.</span><span class="n">is_differential</span><span class="p">,</span>
-                <span class="s2">"unit"</span><span class="p">:</span> <span class="n">header</span><span class="o">.</span><span class="n">channel_units</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
-                    <span class="n">header</span><span class="o">.</span><span class="n">available_channels</span><span class="p">[</span><span class="n">rc</span><span class="o">.</span><span class="n">_indices</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span> <span class="k">if</span> <span class="n">rc</span><span class="o">.</span><span class="n">_indices</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
-                    <span class="s2">""</span><span class="p">,</span>
+                <span class="s2">"unit"</span><span class="p">:</span> <span class="n">_reported_unit</span><span class="p">(</span>
+                    <span class="n">header</span><span class="o">.</span><span class="n">channel_units</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+                        <span class="n">header</span><span class="o">.</span><span class="n">available_channels</span><span class="p">[</span><span class="n">rc</span><span class="o">.</span><span class="n">_indices</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span>
+                        <span class="k">if</span> <span class="n">rc</span><span class="o">.</span><span class="n">_indices</span>
+                        <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+                        <span class="s2">""</span><span class="p">,</span>
+                    <span class="p">)</span>
                 <span class="p">),</span>
                 <span class="s2">"pipeline_hash"</span><span class="p">:</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">hash</span><span class="p">(),</span>
                 <span class="s2">"available"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>

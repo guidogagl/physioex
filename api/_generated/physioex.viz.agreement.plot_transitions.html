@@ -530,14 +530,18 @@
 <h1>physioex.viz.agreement.plot_transitions<a class="headerlink" href="#physioex-viz-agreement-plot-transitions" title="Link to this heading">#</a></h1>
 <dl class="py function">
 <dt class="sig sig-object py" id="physioex.viz.agreement.plot_transitions">
-<span class="sig-prename descclassname"><span class="pre">physioex.viz.agreement.</span></span><span class="sig-name descname"><span class="pre">plot_transitions</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">hyp</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ax</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_classes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/physioex/viz/agreement.html#plot_transitions"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physioex.viz.agreement.plot_transitions" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">physioex.viz.agreement.</span></span><span class="sig-name descname"><span class="pre">plot_transitions</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">hyp</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ax</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_classes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude_self</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/physioex/viz/agreement.html#plot_transitions"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physioex.viz.agreement.plot_transitions" title="Link to this definition">#</a></dt>
 <dd><p>Stage-transition matrix (from row to column), in hypnogram display order.</p>
+<p><code class="docutils literal notranslate"><span class="pre">exclude_self=True</span></code> drops the diagonal (staying in the same stage) and
+renormalises each row, so the shades show where a stage goes when it
+changes; the diagonal dominates otherwise (N2→N2 is often above 0.9).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>hyp</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><em>Any</em></a>)</p></li>
 <li><p><strong>ax</strong> (<em>Axes</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>n_classes</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em> | </em><em>None</em>)</p></li>
+<li><p><strong>exclude_self</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>

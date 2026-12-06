@@ -560,14 +560,25 @@ HTML file that opens offline: plotly.js is embedded, so it works from a
 cluster output folder, in a browser pane or on a laptop. Signals, the
 reference and predicted hypnograms, the hypnodensity, event lanes and an
 own-epoch relevance heatmap share one time axis. Each channel is stored as a
-min/max envelope at several bin widths (30 s down to 1/64 s, as far as
+min/max envelope at several bin widths (one epoch down to 1/64 s, as far as
 <code class="docutils literal notranslate"><span class="pre">budget_mb</span></code>, default 20 MB, allows), and the file swaps the envelope on every
-zoom. An 8-hour night of 6 channels at 256 Hz takes about 10 MB. Display
-filters and negative-up EEG/EOG follow the static plots (<code class="docutils literal notranslate"><span class="pre">filters=</span></code>,
-<code class="docutils literal notranslate"><span class="pre">negative_up=</span></code>).</p>
-<p>The finest level is still an envelope. For the samples of a 30-s page use
-<code class="docutils literal notranslate"><span class="pre">plot_epoch</span></code>, or export the pages of the epochs you care about and link them
-from the browser: a click on a hypnogram epoch opens its page.</p>
+zoom. Views of about 30 s or less show the real samples of the EEG, EOG,
+EMG, ECG and leg channels, stored at 8 bit per epoch within <code class="docutils literal notranslate"><span class="pre">raw_mb</span></code>
+(default 40 MB, about four 8-hour channels at 256 Hz; <code class="docutils literal notranslate"><span class="pre">raw_mb=0</span></code> turns it
+off). Respiration and SpO2 are already smooth at the envelope levels. An
+8-hour night of 6 channels at 256 Hz takes about 10 MB without the samples
+and opens in about 1.5 s; with four channels of samples it is about 45 MB and
+opens in about 4 s. A warning says which channels did not fit. Display filters and
+negative-up EEG/EOG follow the static plots (<code class="docutils literal notranslate"><span class="pre">filters=</span></code>, <code class="docutils literal notranslate"><span class="pre">negative_up=</span></code>).</p>
+<p>Each signal row re-fits its y range to the visible data on every zoom; the
+“y: fixed” button keeps it still. Keys: ←/→ page by the visible span,
+Shift+←/→ by one epoch, <code class="docutils literal notranslate"><span class="pre">e</span></code> jumps to the epoch under the centre, Home shows
+the whole night. A dashed cursor runs across all rows with the time and the
+epoch number. <code class="docutils literal notranslate"><span class="pre">xaxis=&quot;clock&quot;</span></code> shows wall-clock time. In a notebook,
+<code class="docutils literal notranslate"><span class="pre">viz.show(&quot;night.html&quot;)</span></code> embeds the file.</p>
+<p>For a print-quality 30-s page use <code class="docutils literal notranslate"><span class="pre">plot_epoch</span></code>, or export the pages of the
+epochs you care about and link them from the browser: a click on a hypnogram
+epoch opens its page.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">physioex.viz</span><span class="w"> </span><span class="kn">import</span> <span class="n">night_browser</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.viz.interactive</span><span class="w"> </span><span class="kn">import</span> <span class="n">export_epoch_pages</span><span class="p">,</span> <span class="n">top_relevance_epochs</span>
 
@@ -576,9 +587,10 @@ from the browser: a click on a hypnogram epoch opens its page.</p>
               <span class="n">rel_rows</span><span class="o">=</span><span class="p">[</span><span class="s2">"C4"</span><span class="p">,</span> <span class="s2">"E1"</span><span class="p">,</span> <span class="s2">"Chin"</span><span class="p">],</span> <span class="n">epoch_links</span><span class="o">=</span><span class="n">links</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">night_app(night,</span> <span class="pre">probs=probs)</span></code> serves the same view through
-plotly-resampler and Dash, at full resolution, on <code class="docutils literal notranslate"><span class="pre">127.0.0.1</span></code> and a free
-port. Run it in an interactive session, not in a batch job; on a cluster,
+<p><code class="docutils literal notranslate"><span class="pre">night_app(night,</span> <span class="pre">probs=probs)</span></code> serves the same rows through
+plotly-resampler and Dash on <code class="docutils literal notranslate"><span class="pre">127.0.0.1</span></code> and a free port. The server
+resamples on every zoom and shows the raw samples whenever a view holds at
+most <code class="docutils literal notranslate"><span class="pre">n_shown</span></code> of them (default 8000, a 30-s epoch at 256 Hz). Run it in an interactive session, not in a batch job; on a cluster,
 reach it with <code class="docutils literal notranslate"><span class="pre">ssh</span> <span class="pre">-L</span> <span class="pre">&lt;port&gt;:127.0.0.1:&lt;port&gt;</span> <span class="pre">&lt;node&gt;</span></code>. Needs
 <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;physioex[viz-live]&quot;</span></code>; <code class="docutils literal notranslate"><span class="pre">night_browser</span></code> needs only
 <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;physioex[viz-interactive]&quot;</span></code>.</p>
@@ -594,9 +606,13 @@ sleep onset (AASM) rather than from lights off. Without lights-off and
 lights-on times the whole recording is used, with a warning. Hypnograms are
 read as AASM 5-class unless <code class="docutils literal notranslate"><span class="pre">n_classes=4</span></code> is passed.</p>
 <p><code class="docutils literal notranslate"><span class="pre">plot_bland_altman(ref,</span> <span class="pre">pred,</span> <span class="pre">metric)</span></code> follows Menghini et al. (2021): one
-point per night, bias and limits of agreement with bootstrap 95 % confidence
-intervals, the proportional-bias line when its slope is significant, and a
-heteroscedasticity flag. It warns when one subject contributes several nights.</p>
+point per night, bias and limits of agreement with 95 % confidence intervals
+(t-based by default, <code class="docutils literal notranslate"><span class="pre">ci=&quot;boot&quot;</span></code> for the bootstrap), the proportional-bias
+line when its slope is significant, and a heteroscedasticity flag. When the
+bias is proportional, the limits of agreement follow the regression method of
+Bland and Altman (1999) (<code class="docutils literal notranslate"><span class="pre">loa=&quot;auto&quot;</span></code>; <code class="docutils literal notranslate"><span class="pre">&quot;constant&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;regression&quot;</span></code> force
+one). It warns when one subject contributes several nights, when pairs are
+dropped for missing values, and below 20 pairs.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">physioex.metrics</span><span class="w"> </span><span class="kn">import</span> <span class="n">sleep_stats</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.viz</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_bland_altman</span>
 
@@ -610,7 +626,7 @@ heteroscedasticity flag. It warns when one subject contributes several nights.</
 <h2>Display conventions<a class="headerlink" href="#display-conventions" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><strong>Hypnogram</strong>: W, REM, N1, N2, N3 from top to bottom (W, REM, Light, Deep with
-4 classes); REM is drawn as a thick red segment; unscored epochs (<code class="docutils literal notranslate"><span class="pre">-1</span></code>) are a
+4 classes); REM is drawn as a thick vermilion segment; unscored epochs (<code class="docutils literal notranslate"><span class="pre">-1</span></code>) are a
 gap with a hatched span, never a line at W. With <code class="docutils literal notranslate"><span class="pre">ref=</span></code>, disagreements are
 shaded.</p></li>
 <li><p><strong>Hypnodensity</strong>: stages stacked in the same order, W on top (Stephansen et
@@ -619,18 +635,33 @@ al. 2018). Rows that do not sum to 1 trigger a warning and are drawn as given.</
 airflow and effort, SpO2. EEG and EOG are drawn negative-up. Each row is
 labelled with the amplitude of half a row height (adult: EEG/EOG 75 µV, EMG
 50 µV, ECG 1 mV; pediatric EEG/EOG 150 µV, chosen from the subject’s age);
-SpO2 spans 70–100 %; respiration is autoscaled. Display band-pass filters
+SpO2 spans 50–100 %, and lower values are clipped with the minimum written
+on the row; respiration and other channels without a fixed sensitivity use
+one gain for the whole night, so an apnea stays flat. A calibration bar
+marks half a row height. Display band-pass filters
 (EEG/EOG 0.3–35 Hz, EMG 10–100 Hz, ECG 0.3–70 Hz, respiration 0.1–15 Hz) are
 zero-phase and skipped for channels the pipeline already filtered. Missing
 channels are an empty labelled row, never a flat zero trace.</p></li>
-<li><p><strong>Events</strong> are drawn on the channel they are scored on: respiratory on the
-airflow row, arousals on EEG, limb movements on leg EMG, desaturations on SpO2.</p></li>
+<li><p><strong>Events</strong> are drawn with their true duration on every row of the modality
+they are scored on: respiratory on the airflow and effort rows, arousals on
+the EEG rows, limb movements on leg EMG, desaturations on SpO2. Respiratory
+events are coloured by concept (obstructive, central, mixed, hypopnea, RERA).</p></li>
+<li><p><strong>Colours</strong>: stages W yellow, REM vermilion, N1 light blue, N2 blue, N3 dark
+navy, unscored grey. Every pair stays apart under deutan, protan and tritan
+vision and in greyscale. Event colours avoid the stage colours.</p></li>
 <li><p><strong>Stage scheme</strong>: hypnograms are read as AASM 5-class (W, N1, N2, N3, REM)
 unless <code class="docutils literal notranslate"><span class="pre">n_classes=4</span></code> is passed or the dataset uses the <code class="docutils literal notranslate"><span class="pre">aasm4</span></code> label
 transform; the two cannot be told apart from the labels of a night without
 N3 or REM.</p></li>
 <li><p><strong>Time axis</strong>: <code class="docutils literal notranslate"><span class="pre">xaxis=&quot;hours&quot;</span></code> (default), <code class="docutils literal notranslate"><span class="pre">&quot;epochs&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;seconds&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;clock&quot;</span></code>
-(needs the recording start time), the same in every panel.</p></li>
+(needs the recording start time), the same in every panel; <code class="docutils literal notranslate"><span class="pre">plot_signals</span></code>
+defaults to seconds. Epoch numbers in API arguments (<code class="docutils literal notranslate"><span class="pre">plot_epoch(epoch=...)</span></code>,
+label arrays) are 0-based; epoch numbers on screen are 1-based, as in
+clinical viewers.</p></li>
+<li><p><strong>Paper sizes</strong>: inside <code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">viz.paper(width_mm=85):</span></code> (or 180 for two
+columns) every figure is created at that width, with text set from
+<code class="docutils literal notranslate"><span class="pre">font_pt</span></code> (default 8 pt). Composite figures also take <code class="docutils literal notranslate"><span class="pre">figsize=</span></code>.
+Figures are pyplot-free: in a notebook, <code class="docutils literal notranslate"><span class="pre">viz.show(fig)</span></code> displays one.</p></li>
 </ul>
 </section>
 <section id="attributions">
@@ -639,16 +670,25 @@ N3 or REM.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">plot_attribution_epoch</span></code> takes the relevance that explains <strong>one target
 epoch</strong>: for a sequence model this covers all <code class="docutils literal notranslate"><span class="pre">L</span></code> input epochs, so the
 context epochs are faded and the target is framed. The method, baseline and
-explained class go in the title; an LRP <code class="docutils literal notranslate"><span class="pre">ConservationReport</span></code> adds <code class="docutils literal notranslate"><span class="pre">ΣR/f</span></code>.</p></li>
+explained class go in the title; an LRP <code class="docutils literal notranslate"><span class="pre">ConservationReport</span></code> adds <code class="docutils literal notranslate"><span class="pre">ΣR/f</span></code>
+(median and range over the batch). Signed relevance is averaged over 0.5-s
+blocks (<code class="docutils literal notranslate"><span class="pre">block_sec=</span></code>): sample-level relevance flips sign from one sample to
+the next and reads as noise.</p></li>
 <li><p>Signed relevance uses a diverging map centred at 0 with symmetric limits;
 absolute relevance uses a sequential map from 0. Limits are the 99th
-percentile of <code class="docutils literal notranslate"><span class="pre">|R|</span></code> over everything drawn (<code class="docutils literal notranslate"><span class="pre">norm=&quot;global&quot;</span></code>); a per-channel
-scale is available and labelled.</p></li>
+percentile of <code class="docutils literal notranslate"><span class="pre">|R|</span></code> over everything drawn (<code class="docutils literal notranslate"><span class="pre">norm=&quot;global&quot;</span></code>), and colour bars
+say so; a per-channel scale is available and labelled.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">plot_attribution_night</span></code> shows, for each epoch, the relevance of that epoch’s
 own input for its own prediction, summed as <code class="docutils literal notranslate"><span class="pre">Σ|R|</span></code> per channel (or signed per
-band). Relevance taken from context epochs is not included. Per-epoch
-normalisation is refused: it would make an uncertain epoch look as important
-as a confident one. Unscored epochs and missing channels are masked.</p></li>
+band). Relevance taken from context epochs is not included. By default each
+cell is the channel’s share of the epoch total (<code class="docutils literal notranslate"><span class="pre">norm=&quot;share&quot;</span></code>), so channels
+on different input scales (EEG and EMG) can be compared; the epoch totals sit
+in a thin ribbon above, so a low-confidence epoch does not look as important
+as a confident one. <code class="docutils literal notranslate"><span class="pre">norm=&quot;global&quot;</span></code> draws raw sums on one scale. Unscored
+epochs are grey; missing channels are hatched.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">plot_attribution_compare</span></code> compares methods by percentile rank by default
+(where they look, whatever their scales), with Spearman’s ρ on 1-s block
+means; <code class="docutils literal notranslate"><span class="pre">normalization=&quot;pooled&quot;</span></code> warns when the scales differ.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">plot_band_attribution</span></code> draws the model’s own bands with their real widths,
 rebuilt with <code class="docutils literal notranslate"><span class="pre">sg_band_edges(fs,</span> <span class="pre">signal_length,</span> <span class="pre">freq_step)</span></code> exactly as
 <code class="docutils literal notranslate"><span class="pre">SpectralGradients</span></code> groups the DFT bins; the sleep bands δ θ α σ β are shaded

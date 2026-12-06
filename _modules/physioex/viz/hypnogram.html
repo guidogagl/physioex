@@ -415,6 +415,7 @@ window.addEventListener("load", () => mermaid.run());
 <span class="kn">from</span><span class="w"> </span><span class="nn">._common</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ArrayLike</span><span class="p">,</span>
     <span class="n">TimeAxis</span><span class="p">,</span>
+    <span class="n">check_labels</span><span class="p">,</span>
     <span class="n">infer_n_classes</span><span class="p">,</span>
     <span class="n">new_axes</span><span class="p">,</span>
     <span class="n">stage_scheme</span><span class="p">,</span>
@@ -456,6 +457,7 @@ window.addEventListener("load", () => mermaid.run());
     <span class="n">rem_bar</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">color</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"k"</span><span class="p">,</span>
     <span class="n">label</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">legend</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Axes</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Draw a hypnogram as a step function in AASM display order (W, REM, N1, N2, N3).</span>
 
@@ -471,14 +473,20 @@ window.addEventListener("load", () => mermaid.run());
 <span class="sd">        xaxis: ``"hours"``, ``"epochs"``, ``"seconds"`` or ``"clock"``.</span>
 <span class="sd">        start_time: recording start (``datetime``), needed for ``"clock"``.</span>
 <span class="sd">        rem_bar: also draw REM as a filled bar (Rechtschaffen &amp; Kales style).</span>
+<span class="sd">        label: legend label of ``hyp`` (``ref`` is labelled "reference").</span>
+<span class="sd">        legend: draw a legend; default: when ``label`` is given.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        The Axes.</span>
 <span class="sd">    """</span>
-    <span class="n">h</span> <span class="o">=</span> <span class="n">to_numpy</span><span class="p">(</span><span class="n">hyp</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
-    <span class="n">r</span> <span class="o">=</span> <span class="n">to_numpy</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">ref</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
-    <span class="k">if</span> <span class="n">r</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">r</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="n">h</span><span class="o">.</span><span class="n">shape</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"hyp and ref lengths differ: </span><span class="si">{</span><span class="n">h</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2"> vs </span><span class="si">{</span><span class="n">r</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">h</span> <span class="o">=</span> <span class="n">check_labels</span><span class="p">(</span><span class="n">hyp</span><span class="p">,</span> <span class="mi">5</span> <span class="k">if</span> <span class="n">n_classes</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">n_classes</span><span class="p">,</span> <span class="n">what</span><span class="o">=</span><span class="s2">"hyp"</span><span class="p">)</span>
+    <span class="n">r</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">check_labels</span><span class="p">(</span>
+            <span class="n">ref</span><span class="p">,</span> <span class="mi">5</span> <span class="k">if</span> <span class="n">n_classes</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">n_classes</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="n">h</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">what</span><span class="o">=</span><span class="s2">"ref"</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">ref</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="k">else</span> <span class="kc">None</span>
+    <span class="p">)</span>
     <span class="n">names</span><span class="p">,</span> <span class="n">order</span> <span class="o">=</span> <span class="n">stage_scheme</span><span class="p">(</span><span class="n">infer_n_classes</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">n_classes</span><span class="o">=</span><span class="n">n_classes</span><span class="p">))</span>
     <span class="n">ta</span> <span class="o">=</span> <span class="n">TimeAxis</span><span class="p">(</span><span class="n">xaxis</span><span class="p">,</span> <span class="n">epoch_sec</span><span class="p">,</span> <span class="n">start_time</span><span class="p">)</span>
     <span class="n">ax</span> <span class="o">=</span> <span class="n">new_axes</span><span class="p">(</span><span class="n">ax</span><span class="p">)</span>
@@ -531,6 +539,8 @@ window.addEventListener("load", () => mermaid.run());
     <span class="n">ax</span><span class="o">.</span><span class="n">set_ylim</span><span class="p">(</span><span class="o">-</span><span class="mf">0.5</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">order</span><span class="p">)</span> <span class="o">-</span> <span class="mf">0.5</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">n</span><span class="p">:</span>
         <span class="n">ax</span><span class="o">.</span><span class="n">set_xlim</span><span class="p">(</span><span class="n">edges</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">edges</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+    <span class="k">if</span> <span class="n">legend</span> <span class="ow">or</span> <span class="p">(</span><span class="n">legend</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">label</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">):</span>
+        <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">loc</span><span class="o">=</span><span class="s2">"upper right"</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="s2">"x-small"</span><span class="p">,</span> <span class="n">frameon</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
     <span class="n">ta</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">ax</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">ax</span></div>
 
@@ -541,6 +551,10 @@ window.addEventListener("load", () => mermaid.run());
     <span class="n">p</span> <span class="o">=</span> <span class="n">to_numpy</span><span class="p">(</span><span class="n">probs</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"probs must be (n_epochs, n_classes), got shape </span><span class="si">{</span><span class="n">p</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">)</span> <span class="ow">and</span> <span class="n">p</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"probs has shape </span><span class="si">{</span><span class="n">p</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">: looks transposed, pass (n_epochs, n_classes)"</span>
+        <span class="p">)</span>
     <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">nanmin</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="o">&lt;</span> <span class="o">-</span><span class="n">atol</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">nanmax</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="o">+</span> <span class="n">atol</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"probs outside [0, 1]: pass softmax probabilities, not logits"</span><span class="p">)</span>
     <span class="n">s</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nansum</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
@@ -564,7 +578,7 @@ window.addEventListener("load", () => mermaid.run());
     <span class="n">xaxis</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"hours"</span><span class="p">,</span>
     <span class="n">start_time</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="n">show_argmax</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-    <span class="n">legend</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">legend</span><span class="o">=</span><span class="s2">"outside"</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Axes</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Stacked per-epoch stage probabilities (hypnodensity, Stephansen et al. 2018).</span>
 
@@ -576,6 +590,9 @@ window.addEventListener("load", () => mermaid.run());
 <span class="sd">            to 1 trigger a warning; values outside ``[0, 1]`` raise (logits).</span>
 <span class="sd">        ref: optional reference stages ``(n,)``.</span>
 <span class="sd">        epoch_sec: seconds per row of ``probs`` (use e.g. 3 for sub-epoch output).</span>
+<span class="sd">        legend: ``"outside"`` (right of the axes, default), ``"inside"``</span>
+<span class="sd">            (upper right, keeps panels aligned in multi-panel figures) or</span>
+<span class="sd">            ``False``.</span>
 <span class="sd">    """</span>
     <span class="n">p</span> <span class="o">=</span> <span class="n">check_probs</span><span class="p">(</span><span class="n">probs</span><span class="p">)</span>
     <span class="n">n</span><span class="p">,</span> <span class="n">c</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">shape</span>
@@ -605,7 +622,7 @@ window.addEventListener("load", () => mermaid.run());
         <span class="p">)</span>
         <span class="n">strips</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">"argmax"</span><span class="p">,</span> <span class="n">am</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">ref</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">strips</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">"ref"</span><span class="p">,</span> <span class="n">to_numpy</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)))</span>
+        <span class="n">strips</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">"ref"</span><span class="p">,</span> <span class="n">check_labels</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">c</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="n">n</span><span class="p">,</span> <span class="n">what</span><span class="o">=</span><span class="s2">"ref"</span><span class="p">)))</span>
     <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="p">(</span><span class="n">_</span><span class="p">,</span> <span class="n">st</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">strips</span><span class="p">):</span>
         <span class="n">cols</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
             <span class="p">[</span>
@@ -615,27 +632,33 @@ window.addEventListener("load", () => mermaid.run());
                 <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">st</span>
             <span class="p">]</span>
         <span class="p">)</span>
-        <span class="n">y0</span> <span class="o">=</span> <span class="mf">1.02</span> <span class="o">+</span> <span class="n">i</span> <span class="o">*</span> <span class="mf">0.06</span>
+        <span class="n">y0</span> <span class="o">=</span> <span class="mf">1.03</span> <span class="o">+</span> <span class="n">i</span> <span class="o">*</span> <span class="mf">0.12</span>
         <span class="n">ax</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span>
             <span class="n">cols</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:],</span>
             <span class="n">aspect</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">,</span>
-            <span class="n">extent</span><span class="o">=</span><span class="p">(</span><span class="n">edges</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">edges</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">y0</span><span class="p">,</span> <span class="n">y0</span> <span class="o">+</span> <span class="mf">0.05</span><span class="p">),</span>
+            <span class="n">extent</span><span class="o">=</span><span class="p">(</span><span class="n">edges</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">edges</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">y0</span><span class="p">,</span> <span class="n">y0</span> <span class="o">+</span> <span class="mf">0.1</span><span class="p">),</span>
             <span class="n">interpolation</span><span class="o">=</span><span class="s2">"nearest"</span><span class="p">,</span>
         <span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_ylim</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mf">1.02</span> <span class="o">+</span> <span class="mf">0.06</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">strips</span><span class="p">))</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_yticks</span><span class="p">([</span><span class="mi">0</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span><span class="mf">1.045</span> <span class="o">+</span> <span class="mf">0.06</span> <span class="o">*</span> <span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">strips</span><span class="p">))])</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_yticklabels</span><span class="p">([</span><span class="s2">"0"</span><span class="p">,</span> <span class="s2">"0.5"</span><span class="p">,</span> <span class="s2">"1"</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span><span class="n">s</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">strips</span><span class="p">])</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">set_ylim</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mf">1.03</span> <span class="o">+</span> <span class="mf">0.12</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">strips</span><span class="p">))</span>
+    <span class="c1"># with strips on top, the "1" tick would collide with the first strip label</span>
+    <span class="n">base_t</span><span class="p">,</span> <span class="n">base_l</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="p">([</span><span class="mi">0</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">],</span> <span class="p">[</span><span class="s2">"0"</span><span class="p">,</span> <span class="s2">"0.5"</span><span class="p">])</span> <span class="k">if</span> <span class="n">strips</span> <span class="k">else</span> <span class="p">([</span><span class="mi">0</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">],</span> <span class="p">[</span><span class="s2">"0"</span><span class="p">,</span> <span class="s2">"0.5"</span><span class="p">,</span> <span class="s2">"1"</span><span class="p">])</span>
+    <span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">set_yticks</span><span class="p">(</span><span class="n">base_t</span> <span class="o">+</span> <span class="p">[</span><span class="mf">1.08</span> <span class="o">+</span> <span class="mf">0.12</span> <span class="o">*</span> <span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">strips</span><span class="p">))])</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">set_yticklabels</span><span class="p">(</span><span class="n">base_l</span> <span class="o">+</span> <span class="p">[</span><span class="n">s</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">strips</span><span class="p">])</span>
     <span class="n">ax</span><span class="o">.</span><span class="n">set_xlim</span><span class="p">(</span><span class="n">edges</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">edges</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
     <span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">"P(stage)"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">legend</span><span class="p">:</span>
         <span class="n">handles</span><span class="p">,</span> <span class="n">labels</span> <span class="o">=</span> <span class="n">ax</span><span class="o">.</span><span class="n">get_legend_handles_labels</span><span class="p">()</span>
+        <span class="n">inside</span> <span class="o">=</span> <span class="n">legend</span> <span class="o">==</span> <span class="s2">"inside"</span>
         <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span>
             <span class="n">handles</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span>
             <span class="n">labels</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span>
-            <span class="n">loc</span><span class="o">=</span><span class="s2">"upper left"</span><span class="p">,</span>
-            <span class="n">bbox_to_anchor</span><span class="o">=</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span>
-            <span class="n">fontsize</span><span class="o">=</span><span class="s2">"small"</span><span class="p">,</span>
-            <span class="n">frameon</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+            <span class="n">loc</span><span class="o">=</span><span class="s2">"lower right"</span> <span class="k">if</span> <span class="n">inside</span> <span class="k">else</span> <span class="s2">"upper left"</span><span class="p">,</span>
+            <span class="n">bbox_to_anchor</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">inside</span> <span class="k">else</span> <span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span>
+            <span class="n">fontsize</span><span class="o">=</span><span class="s2">"x-small"</span> <span class="k">if</span> <span class="n">inside</span> <span class="k">else</span> <span class="s2">"small"</span><span class="p">,</span>
+            <span class="n">frameon</span><span class="o">=</span><span class="n">inside</span><span class="p">,</span>
+            <span class="n">ncol</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">labels</span><span class="p">)</span> <span class="k">if</span> <span class="n">inside</span> <span class="k">else</span> <span class="mi">1</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="n">ta</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">ax</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">ax</span></div>

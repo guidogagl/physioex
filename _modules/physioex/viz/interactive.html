@@ -410,9 +410,10 @@ window.addEventListener("load", () => mermaid.run());
 <span class="sd">file needs no server and no internet (plotly.js is embedded), so it opens</span>
 <span class="sd">from a cluster's output folder, in Herdr, or on a laptop.</span>
 
-<span class="sd">The finest level is an envelope, not the raw samples: for a sample-level</span>
-<span class="sd">30-s page use :func:`physioex.viz.plot_epoch` (static) or :func:`night_app`</span>
-<span class="sd">(live server, full resolution). Needs ``plotly`` (``physioex[viz-interactive]``).</span>
+<span class="sd">Views of about 30 s or less switch to the real samples (8 bit per epoch,</span>
+<span class="sd">within ``raw_mb``), so spindles, K-complexes and alpha are visible. For a</span>
+<span class="sd">print-quality page use :func:`physioex.viz.plot_epoch`; :func:`night_app` is</span>
+<span class="sd">the live-server alternative. Needs ``plotly`` (``physioex[viz-interactive]``).</span>
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
@@ -422,11 +423,20 @@ window.addEventListener("load", () => mermaid.run());
 <span class="kn">import</span><span class="w"> </span><span class="nn">socket</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">replace</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">,</span> <span class="n">Union</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">,</span> <span class="n">Union</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">._common</span><span class="w"> </span><span class="kn">import</span> <span class="n">ArrayLike</span><span class="p">,</span> <span class="n">Night</span><span class="p">,</span> <span class="n">sort_channels</span><span class="p">,</span> <span class="n">stage_scheme</span><span class="p">,</span> <span class="n">to_numpy</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._common</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">ArrayLike</span><span class="p">,</span>
+    <span class="n">Night</span><span class="p">,</span>
+    <span class="n">check_labels</span><span class="p">,</span>
+    <span class="n">event_color</span><span class="p">,</span>
+    <span class="n">event_label</span><span class="p">,</span>
+    <span class="n">sort_channels</span><span class="p">,</span>
+    <span class="n">stage_scheme</span><span class="p">,</span>
+    <span class="n">to_numpy</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._constants</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">DISPLAY_FILTERS</span><span class="p">,</span>
     <span class="n">EVENT_STYLE</span><span class="p">,</span>
@@ -440,6 +450,9 @@ window.addEventListener("load", () => mermaid.run());
 <span class="n">PYRAMID_LEVELS</span> <span class="o">=</span> <span class="p">(</span><span class="mf">30.0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.25</span><span class="p">,</span> <span class="mi">1</span> <span class="o">/</span> <span class="mi">16</span><span class="p">,</span> <span class="mi">1</span> <span class="o">/</span> <span class="mi">64</span><span class="p">)</span>
 <span class="c1">#: Envelope bins drawn at most per trace after a zoom.</span>
 <span class="n">MAX_BINS_IN_VIEW</span> <span class="o">=</span> <span class="mi">4000</span>
+<span class="c1">#: Modalities that get the real-sample level (waveforms); slow channels</span>
+<span class="c1">#: (respiration, SpO2) are already waveforms at the envelope levels.</span>
+<span class="n">RAW_MODALITIES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"EEG"</span><span class="p">,</span> <span class="s2">"EOG"</span><span class="p">,</span> <span class="s2">"EMG"</span><span class="p">,</span> <span class="s2">"ECG"</span><span class="p">,</span> <span class="s2">"LEG"</span><span class="p">)</span>
 <span class="c1">#: Rough size of the embedded plotly.js bundle, MB (counted in the budget).</span>
 <span class="n">_PLOTLYJS_MB</span> <span class="o">=</span> <span class="mf">4.8</span>
 
@@ -500,12 +513,39 @@ window.addEventListener("load", () => mermaid.run());
     <span class="k">return</span> <span class="n">out</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_choose_levels</span><span class="p">(</span><span class="n">sigs</span><span class="p">,</span> <span class="n">budget_mb</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">float</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""Coarse-to-fine levels whose total embedded size fits ``budget_mb``."""</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_raw_chunks</span><span class="p">(</span><span class="n">sig</span><span class="p">,</span> <span class="n">chunk_sec</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Real samples in chunks of ``chunk_sec`` (one epoch), 8 bit per chunk.</span>
+
+<span class="sd">    Each chunk is scaled to its own min..max (255 = NaN): 254 steps per</span>
+<span class="sd">    30-s chunk are below one pixel on a row a few hundred pixels tall, at</span>
+<span class="sd">    half the size of int16.</span>
+<span class="sd">    """</span>
+    <span class="n">y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">sig</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">w</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">chunk_sec</span> <span class="o">*</span> <span class="n">sig</span><span class="o">.</span><span class="n">fs</span><span class="p">)))</span>
+    <span class="n">scale</span><span class="p">,</span> <span class="n">offset</span><span class="p">,</span> <span class="n">b64</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[],</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">y</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">/</span> <span class="n">w</span><span class="p">))):</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">y</span><span class="p">[</span><span class="n">c</span> <span class="o">*</span> <span class="n">w</span> <span class="p">:</span> <span class="p">(</span><span class="n">c</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">w</span><span class="p">]</span>
+        <span class="n">fin</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+        <span class="n">lo</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="n">fin</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">())</span> <span class="k">if</span> <span class="n">fin</span><span class="o">.</span><span class="n">any</span><span class="p">()</span> <span class="k">else</span> <span class="mf">0.0</span>
+        <span class="n">hi</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="n">fin</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">())</span> <span class="k">if</span> <span class="n">fin</span><span class="o">.</span><span class="n">any</span><span class="p">()</span> <span class="k">else</span> <span class="mf">1.0</span>
+        <span class="n">sc</span> <span class="o">=</span> <span class="p">(</span><span class="n">hi</span> <span class="o">-</span> <span class="n">lo</span><span class="p">)</span> <span class="o">/</span> <span class="mf">254.0</span> <span class="ow">or</span> <span class="mf">1.0</span>
+        <span class="n">q</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">fin</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">((</span><span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">fin</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">lo</span><span class="p">)</span> <span class="o">-</span> <span class="n">lo</span><span class="p">)</span> <span class="o">/</span> <span class="n">sc</span><span class="p">),</span> <span class="mi">255</span><span class="p">)</span>
+        <span class="n">scale</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">sc</span><span class="p">)</span>
+        <span class="n">offset</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">lo</span><span class="p">)</span>
+        <span class="n">b64</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">base64</span><span class="o">.</span><span class="n">b64encode</span><span class="p">(</span><span class="n">q</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">)</span><span class="o">.</span><span class="n">tobytes</span><span class="p">())</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"ascii"</span><span class="p">))</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"w"</span><span class="p">:</span> <span class="n">w</span><span class="p">,</span> <span class="s2">"scale"</span><span class="p">:</span> <span class="n">scale</span><span class="p">,</span> <span class="s2">"offset"</span><span class="p">:</span> <span class="n">offset</span><span class="p">,</span> <span class="s2">"b64"</span><span class="p">:</span> <span class="n">b64</span><span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_choose_levels</span><span class="p">(</span><span class="n">sigs</span><span class="p">,</span> <span class="n">budget_mb</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">epoch_sec</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">30.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Coarse-to-fine levels whose total embedded size fits ``budget_mb``.</span>
+
+<span class="sd">    The coarsest level is one epoch, so envelope bins line up with epochs.</span>
+<span class="sd">    """</span>
     <span class="n">dur</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">duration</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sigs</span><span class="p">)</span>
     <span class="n">total</span> <span class="o">=</span> <span class="n">_PLOTLYJS_MB</span>
     <span class="n">chosen</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">PYRAMID_LEVELS</span><span class="p">:</span>
+    <span class="n">cand</span> <span class="o">=</span> <span class="p">[</span><span class="n">epoch_sec</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span><span class="n">b</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">PYRAMID_LEVELS</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span> <span class="k">if</span> <span class="n">b</span> <span class="o">&lt;</span> <span class="n">epoch_sec</span><span class="p">]</span>
+    <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">cand</span><span class="p">:</span>
         <span class="n">mb</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">sigs</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">dur</span> <span class="o">/</span> <span class="n">b</span><span class="p">)</span> <span class="o">*</span> <span class="mi">2</span> <span class="o">*</span> <span class="mi">2</span> <span class="o">*</span> <span class="mi">4</span> <span class="o">/</span> <span class="mi">3</span> <span class="o">/</span> <span class="mf">1e6</span>  <span class="c1"># 2 values, int16, base64</span>
         <span class="k">if</span> <span class="n">chosen</span> <span class="ow">and</span> <span class="n">total</span> <span class="o">+</span> <span class="n">mb</span> <span class="o">&gt;</span> <span class="n">budget_mb</span><span class="p">:</span>
             <span class="k">break</span>
@@ -517,48 +557,92 @@ window.addEventListener("load", () => mermaid.run());
 <span class="n">_JS</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"""</span>
 <span class="s2">(function(){</span>
 <span class="s2">  var gd = document.getElementById('</span><span class="si">{plot_id}</span><span class="s2">');</span>
-<span class="s2">  var P = __PYRAMIDS__;           // [{trace, levels:[{bin,n,scale,offset,b64}]}]</span>
+<span class="s2">  // [{trace, axis, flip, fixed, fs, levels:[{bin,n,scale,offset,b64}], raw:{w,scale,offset,b64}|null}]</span>
+<span class="s2">  var P = __PYRAMIDS__;</span>
 <span class="s2">  var MAXB = __MAXBINS__;</span>
 <span class="s2">  var LINKS = __LINKS__;          // {epoch: url}</span>
-<span class="s2">  var XSCALE = __XSCALE__;        // seconds per x unit</span>
-<span class="s2">  var cache = </span><span class="si">{}</span><span class="s2">;</span>
+<span class="s2">  var T0 = __T0__, XS = __XSCALE__;  // x = T0 + seconds / XS</span>
+<span class="s2">  var ES = __EPOCH__, NSEC = __NSEC__, ISDATE = __ISDATE__;</span>
+<span class="s2">  var autoY = true, cache = </span><span class="si">{}</span><span class="s2">;</span>
+<span class="s2">  function toSec(v){</span>
+<span class="s2">    if (typeof v === 'string'){ v = ISDATE ? Date.parse(v.replace(' ', 'T') + 'Z') : +v; }</span>
+<span class="s2">    return (v - T0) * XS;</span>
+<span class="s2">  }</span>
+<span class="s2">  function fromSec(s){ return T0 + s / XS; }</span>
 <span class="s2">  function decode(tr, li){</span>
 <span class="s2">    var k = tr + ':' + li;</span>
 <span class="s2">    if (cache[k]) return cache[k];</span>
 <span class="s2">    var L = P[tr].levels[li], bin = atob(L.b64), n = bin.length / 2;</span>
-<span class="s2">    var q = new Int16Array(n);</span>
-<span class="s2">    for (var i = 0; i &lt; n; i++){ var v = bin.charCodeAt(2*i) | (bin.charCodeAt(2*i+1) &lt;&lt; 8); q[i] = v &gt; 32767 ? v - 65536 : v; }</span>
 <span class="s2">    var y = new Float64Array(n);</span>
-<span class="s2">    for (var j = 0; j &lt; n; j++){ y[j] = q[j] === -32768 ? NaN : (q[j] + 32500) * L.scale + L.offset; }</span>
+<span class="s2">    for (var i = 0; i &lt; n; i++){</span>
+<span class="s2">      var v = bin.charCodeAt(2*i) | (bin.charCodeAt(2*i+1) &lt;&lt; 8); if (v &gt; 32767) v -= 65536;</span>
+<span class="s2">      y[i] = v === -32768 ? NaN : (v + 32500) * L.scale + L.offset;</span>
+<span class="s2">    }</span>
 <span class="s2">    return (cache[k] = y);</span>
 <span class="s2">  }</span>
+<span class="s2">  function decodeRaw(tr, c){</span>
+<span class="s2">    var k = tr + ':r' + c;</span>
+<span class="s2">    if (cache[k]) return cache[k];</span>
+<span class="s2">    var R = P[tr].raw, bin = atob(R.b64[c]), n = bin.length, y = new Float64Array(n);</span>
+<span class="s2">    for (var i = 0; i &lt; n; i++){ var v = bin.charCodeAt(i); y[i] = v === 255 ? NaN : v * R.scale[c] + R.offset[c]; }</span>
+<span class="s2">    return (cache[k] = y);</span>
+<span class="s2">  }</span>
+<span class="s2">  function robust(v, flip){</span>
+<span class="s2">    if (v.length &gt; 20000){ var st = Math.ceil(v.length / 20000), w = []; for (var i = 0; i &lt; v.length; i += st) w.push(v[i]); v = w; }</span>
+<span class="s2">    var s = v.slice().sort(function(a, b){ return a - b; }), med = s[s.length &gt;&gt; 1];</span>
+<span class="s2">    var d = s.map(function(x){ return Math.abs(x - med); }).sort(function(a, b){ return a - b; });</span>
+<span class="s2">    var half = 1.1 * d[Math.min(d.length - 1, Math.floor(0.99 * d.length))] || 1;</span>
+<span class="s2">    return flip ? [med + half, med - half] : [med - half, med + half];</span>
+<span class="s2">  }</span>
 <span class="s2">  function draw(x0, x1){</span>
-<span class="s2">    var s0 = x0 * XSCALE, s1 = x1 * XSCALE, span = Math.max(s1 - s0, 1e-9);</span>
-<span class="s2">    var xs = [], ys = [], idx = [];</span>
+<span class="s2">    var s0 = toSec(x0), s1 = toSec(x1), span = Math.max(s1 - s0, 1e-9);</span>
+<span class="s2">    var a0 = s0 - span / 2, a1 = s1 + span / 2;  // padding: short pans stay drawn</span>
+<span class="s2">    var xs = [], ys = [], idx = [], lay = </span><span class="si">{}</span><span class="s2">;</span>
 <span class="s2">    P.forEach(function(p, t){</span>
-<span class="s2">      var li = 0;</span>
-<span class="s2">      for (var l = 0; l &lt; p.levels.length; l++){ if (span / p.levels[l].bin &lt;= MAXB) li = l; }</span>
-<span class="s2">      var L = p.levels[li], y = decode(t, li);</span>
-<span class="s2">      var a = Math.max(0, Math.floor(s0 / L.bin) - 1), b = Math.min(L.n, Math.ceil(s1 / L.bin) + 1);</span>
-<span class="s2">      var X = [], Y = [];</span>
-<span class="s2">      for (var i = a; i &lt; b; i++){</span>
-<span class="s2">        var xc = (i + 0.5) * L.bin / XSCALE;</span>
-<span class="s2">        X.push(xc, xc); Y.push(isNaN(y[2*i]) ? null : y[2*i], isNaN(y[2*i+1]) ? null : y[2*i+1]);</span>
+<span class="s2">      var X = [], Y = [], vis = [], i, s;</span>
+<span class="s2">      if (p.raw &amp;&amp; span * p.fs &lt;= 2 * MAXB){</span>
+<span class="s2">        var R = p.raw, c0 = Math.max(0, Math.floor(a0 * p.fs / R.w)), c1 = Math.min(R.b64.length - 1, Math.floor(a1 * p.fs / R.w));</span>
+<span class="s2">        for (var c = c0; c &lt;= c1; c++){</span>
+<span class="s2">          var y = decodeRaw(t, c);</span>
+<span class="s2">          for (i = 0; i &lt; y.length; i++){</span>
+<span class="s2">            s = (c * R.w + i) / p.fs;</span>
+<span class="s2">            if (s &lt; a0 || s &gt; a1) continue;</span>
+<span class="s2">            X.push(fromSec(s)); Y.push(isNaN(y[i]) ? null : y[i]);</span>
+<span class="s2">            if (s &gt;= s0 &amp;&amp; s &lt;= s1 &amp;&amp; !isNaN(y[i])) vis.push(y[i]);</span>
+<span class="s2">          }</span>
+<span class="s2">        }</span>
+<span class="s2">      } else {</span>
+<span class="s2">        var li = 0;</span>
+<span class="s2">        for (var l = 0; l &lt; p.levels.length; l++){ if (span / p.levels[l].bin &lt;= MAXB) li = l; }</span>
+<span class="s2">        var L = p.levels[li], e = decode(t, li);</span>
+<span class="s2">        var a = Math.max(0, Math.floor(a0 / L.bin)), b = Math.min(L.n, Math.ceil(a1 / L.bin));</span>
+<span class="s2">        for (i = a; i &lt; b; i++){</span>
+<span class="s2">          s = (i + 0.5) * L.bin; var lo = e[2*i], hi = e[2*i+1], xc = fromSec(s);</span>
+<span class="s2">          X.push(xc, xc); Y.push(isNaN(lo) ? null : lo, isNaN(hi) ? null : hi);</span>
+<span class="s2">          if (s &gt;= s0 &amp;&amp; s &lt;= s1){ if (!isNaN(lo)) vis.push(lo); if (!isNaN(hi)) vis.push(hi); }</span>
+<span class="s2">        }</span>
 <span class="s2">      }</span>
 <span class="s2">      xs.push(X); ys.push(Y); idx.push(p.trace);</span>
+<span class="s2">      if (autoY &amp;&amp; !p.fixed &amp;&amp; vis.length) lay[p.axis + '.range'] = robust(vis, p.flip);</span>
 <span class="s2">    });</span>
-<span class="s2">    Plotly.restyle(gd, {x: xs, y: ys}, idx);</span>
+<span class="s2">    Plotly.update(gd, {x: xs, y: ys}, lay, idx);</span>
 <span class="s2">  }</span>
-<span class="s2">  var full = gd.layout.xaxis.range ? gd.layout.xaxis.range.slice() : null;</span>
+<span class="s2">  function curRange(){ var r = gd.layout.xaxis.range; return [toSec(r[0]), toSec(r[1])]; }</span>
+<span class="s2">  function goTo(s0, s1){ Plotly.relayout(gd, {'xaxis.range': [fromSec(s0), fromSec(s1)]}); }</span>
 <span class="s2">  gd.on('plotly_relayout', function(ev){</span>
 <span class="s2">    var r0 = null, r1 = null;</span>
 <span class="s2">    Object.keys(ev).forEach(function(k){</span>
 <span class="s2">      var m = k.match(/^xaxis\d*\.range\[(0|1)\]$/);</span>
 <span class="s2">      if (m){ if (m[1] === '0') r0 = ev[k]; else r1 = ev[k]; }</span>
 <span class="s2">      if (/^xaxis\d*\.range$/.test(k)){ r0 = ev[k][0]; r1 = ev[k][1]; }</span>
-<span class="s2">      if (/^xaxis\d*\.autorange$/.test(k) &amp;&amp; full){ r0 = full[0]; r1 = full[1]; }</span>
+<span class="s2">      if (/^xaxis\d*\.autorange$/.test(k)){ r0 = fromSec(0); r1 = fromSec(NSEC); }</span>
 <span class="s2">    });</span>
-<span class="s2">    if (r0 !== null &amp;&amp; r1 !== null) draw(+r0, +r1);</span>
+<span class="s2">    if (r0 !== null &amp;&amp; r1 !== null) draw(r0, r1);</span>
+<span class="s2">  });</span>
+<span class="s2">  gd.on('plotly_buttonclicked', function(ev){</span>
+<span class="s2">    var lab = ev &amp;&amp; ev.button &amp;&amp; ev.button.label;</span>
+<span class="s2">    if (lab === 'y: fit view'){ autoY = true; var r = gd.layout.xaxis.range; draw(r[0], r[1]); }</span>
+<span class="s2">    if (lab === 'y: fixed') autoY = false;</span>
 <span class="s2">  });</span>
 <span class="s2">  gd.on('plotly_click', function(ev){</span>
 <span class="s2">    var p = ev.points &amp;&amp; ev.points[0];</span>
@@ -566,16 +650,52 @@ window.addEventListener("load", () => mermaid.run());
 <span class="s2">    var url = LINKS[String(p.customdata)];</span>
 <span class="s2">    if (url) window.open(url, '_blank');</span>
 <span class="s2">  });</span>
+<span class="s2">  // keyboard: arrows page by the visible span, shift+arrows by one epoch,</span>
+<span class="s2">  // 'e' = the 30-s epoch under the centre, Home / '0' = whole night</span>
+<span class="s2">  document.addEventListener('keydown', function(e){</span>
+<span class="s2">    if (e.target &amp;&amp; /input|textarea|select/i.test(e.target.tagName)) return;</span>
+<span class="s2">    var r = curRange(), span = r[1] - r[0], a;</span>
+<span class="s2">    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft'){</span>
+<span class="s2">      var step = (e.shiftKey ? ES : span) * (e.key === 'ArrowLeft' ? -1 : 1);</span>
+<span class="s2">      a = Math.min(Math.max(r[0] + step, 0), Math.max(NSEC - span, 0));</span>
+<span class="s2">      goTo(a, a + span); e.preventDefault();</span>
+<span class="s2">    } else if (e.key === 'e'){</span>
+<span class="s2">      a = Math.floor((r[0] + r[1]) / 2 / ES) * ES; goTo(a, a + ES);</span>
+<span class="s2">    } else if (e.key === 'Home' || e.key === '0'){ goTo(0, NSEC); }</span>
+<span class="s2">  });</span>
+<span class="s2">  // shared cursor: one DOM line across every row, with time and epoch</span>
+<span class="s2">  var line = document.createElement('div'), tag = document.createElement('div');</span>
+<span class="s2">  line.style.cssText = 'position:absolute;top:0;width:0;border-left:1px dashed rgba(178,24,43,.6);pointer-events:none;display:none;z-index:5';</span>
+<span class="s2">  tag.style.cssText = 'position:absolute;top:0;font:11px sans-serif;background:rgba(255,255,255,.85);padding:1px 3px;pointer-events:none;display:none;z-index:6';</span>
+<span class="s2">  gd.style.position = 'relative'; gd.appendChild(line); gd.appendChild(tag);</span>
+<span class="s2">  function fmt(s){</span>
+<span class="s2">    if (ISDATE){ return new Date(fromSec(s)).toISOString().substr(11, 8); }</span>
+<span class="s2">    return (s / 3600).toFixed(4) + ' h';</span>
+<span class="s2">  }</span>
+<span class="s2">  gd.addEventListener('mousemove', function(ev){</span>
+<span class="s2">    var fl = gd._fullLayout, xa = fl &amp;&amp; fl.xaxis; if (!xa) return;</span>
+<span class="s2">    var rect = gd.getBoundingClientRect(), px = ev.clientX - rect.left - xa._offset;</span>
+<span class="s2">    if (px &lt; 0 || px &gt; xa._length){ line.style.display = tag.style.display = 'none'; return; }</span>
+<span class="s2">    var s = toSec(xa.p2d(px)), left = (px + xa._offset) + 'px';</span>
+<span class="s2">    line.style.left = left; line.style.height = fl.height + 'px'; line.style.display = 'block';</span>
+<span class="s2">    tag.style.left = left; tag.style.display = 'block';</span>
+<span class="s2">    tag.textContent = fmt(s) + ' · epoch ' + (Math.floor(s / ES) + 1);</span>
+<span class="s2">  });</span>
+<span class="s2">  gd.addEventListener('mouseleave', function(){ line.style.display = tag.style.display = 'none'; });</span>
 <span class="s2">})();</span>
 <span class="s2">"""</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_robust_range</span><span class="p">(</span><span class="n">sig</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Initial y range: fixed for SpO2, else median +/- 1.1 x the 99th</span>
-<span class="sd">    percentile of the deviation, so a few artefacts do not flatten the night</span>
-<span class="sd">    (double-click restores the full range)."""</span>
+<span class="w">    </span><span class="sd">"""Initial y range from the samples: fixed for SpO2, else median +/- 1.1 x</span>
+<span class="sd">    the 99th percentile of the deviation, so a few artefacts do not flatten</span>
+<span class="sd">    the night. The range is re-fitted to the visible data on every zoom</span>
+<span class="sd">    (button "y: fixed" stops that; double-click returns to the whole night)."""</span>
     <span class="k">if</span> <span class="n">sig</span><span class="o">.</span><span class="n">modality</span> <span class="o">==</span> <span class="s2">"SPO2"</span> <span class="ow">and</span> <span class="n">sig</span><span class="o">.</span><span class="n">physical</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">SPO2_RANGE</span>
+    <span class="n">y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">y</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">y</span><span class="o">.</span><span class="n">size</span> <span class="o">&gt;</span> <span class="mi">2_000_000</span><span class="p">:</span>
+        <span class="n">y</span> <span class="o">=</span> <span class="n">y</span><span class="p">[::</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">y</span><span class="o">.</span><span class="n">size</span> <span class="o">/</span> <span class="mi">2_000_000</span><span class="p">))]</span>
     <span class="n">y</span> <span class="o">=</span> <span class="n">y</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">y</span><span class="p">)]</span>
     <span class="k">if</span> <span class="n">y</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">return</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span>
@@ -584,49 +704,54 @@ window.addEventListener("load", () => mermaid.run());
     <span class="k">return</span> <span class="n">med</span> <span class="o">-</span> <span class="n">half</span><span class="p">,</span> <span class="n">med</span> <span class="o">+</span> <span class="n">half</span>
 
 
-<div class="viewcode-block" id="night_browser">
-<a class="viewcode-back" href="../../../api/_generated/physioex.viz.night_browser.html#physioex.viz.interactive.night_browser">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">night_browser</span><span class="p">(</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_night_figure</span><span class="p">(</span>
     <span class="n">night</span><span class="p">:</span> <span class="n">Night</span><span class="p">,</span>
-    <span class="n">path</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">],</span>
-    <span class="n">probs</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">hyp</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">probs</span><span class="p">,</span>
+    <span class="n">hyp</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
-    <span class="n">rel_night</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">rel_rows</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">channels</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">budget_mb</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">20.0</span><span class="p">,</span>
-    <span class="n">epoch_links</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">title</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">filters</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-    <span class="n">negative_up</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Write the night as one self-contained, offline, zoomable HTML file.</span>
+    <span class="n">rel_night</span><span class="p">,</span>
+    <span class="n">rel_rows</span><span class="p">,</span>
+    <span class="n">rel_norm</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">channels</span><span class="p">,</span>
+    <span class="n">filters</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">negative_up</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">xaxis</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">start_time</span><span class="p">,</span>
+    <span class="n">title</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">make_fig</span><span class="p">,</span>
+    <span class="n">add_signal</span><span class="p">,</span>
+    <span class="n">on_signals</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+<span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Rows shared by :func:`night_browser` and :func:`night_app`.</span>
 
-<span class="sd">    Rows on one shared time axis (hours): each available channel (min/max</span>
-<span class="sd">    envelope, refined on zoom), reference hypnogram, predicted hypnogram</span>
-<span class="sd">    (``hyp`` or argmax of ``probs``), hypnodensity, event lanes, and the</span>
-<span class="sd">    ``rel_night`` ``(N, R)`` heatmap of own-epoch ``Σ|R|`` (sequential map).</span>
+<span class="sd">    Validates the inputs, filters the signals, lays out the rows (signals,</span>
+<span class="sd">    reference, predicted, hypnodensity, events, relevance) on one time axis</span>
+<span class="sd">    and draws everything except the signal traces, which ``add_signal(fig,</span>
+<span class="sd">    row, signal, X, flip, unit)`` adds (``X`` maps seconds to x values).</span>
+<span class="sd">    ``on_signals(sigs, epoch_sec, n_sec)`` runs once before the rows.</span>
 
-<span class="sd">    Args:</span>
-<span class="sd">        path: output ``.html`` file.</span>
-<span class="sd">        budget_mb: size budget of the file; pyramid levels finer than what</span>
-<span class="sd">            fits are dropped (the 30-s level is always kept).</span>
-<span class="sd">        epoch_links: ``{epoch (0-based): url}``; clicking that epoch in a</span>
-<span class="sd">            hypnogram opens the url (e.g. a :func:`plot_epoch` PNG written next</span>
-<span class="sd">            to the HTML, see :func:`export_epoch_pages`).</span>
-<span class="sd">        filters: apply the display band-pass of each modality</span>
-<span class="sd">            (``DISPLAY_FILTERS``, as in :func:`plot_signals`) to the whole</span>
-<span class="sd">            signal before building the envelopes; skipped for channels the</span>
-<span class="sd">            pipeline already filtered.</span>
-<span class="sd">        negative_up: draw EEG/EOG with negative voltage up (clinical</span>
-<span class="sd">            convention, as in :func:`plot_signals`).</span>
-
-<span class="sd">    Returns:</span>
-<span class="sd">        The path written.</span>
+<span class="sd">    Returns ``(fig, {"t0", "xscale", "nsec", "es"})``.</span>
 <span class="sd">    """</span>
-    <span class="n">go</span><span class="p">,</span> <span class="n">make_subplots</span> <span class="o">=</span> <span class="n">_import_plotly</span><span class="p">()</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_dt</span>
+
+    <span class="n">go</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_import_plotly</span><span class="p">()</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">.hypnogram</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_probs</span>
+
+    <span class="k">if</span> <span class="n">xaxis</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"hours"</span><span class="p">,</span> <span class="s2">"clock"</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"xaxis must be 'hours' or 'clock' here, got </span><span class="si">{</span><span class="n">xaxis</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">rel_norm</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"share"</span><span class="p">,</span> <span class="s2">"global"</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"rel_norm must be 'share' or 'global'"</span><span class="p">)</span>
+    <span class="n">start_time</span> <span class="o">=</span> <span class="n">start_time</span> <span class="k">if</span> <span class="n">start_time</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">night</span><span class="o">.</span><span class="n">start_time</span>
+    <span class="k">if</span> <span class="n">xaxis</span> <span class="o">==</span> <span class="s2">"clock"</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">start_time</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"xaxis='clock' needs start_time (or night.start_time)"</span><span class="p">)</span>
+        <span class="n">st</span> <span class="o">=</span> <span class="n">start_time</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>  <span class="c1"># wall clock, drawn as is</span>
+        <span class="n">t0</span><span class="p">,</span> <span class="n">xscale</span> <span class="o">=</span> <span class="p">(</span><span class="n">st</span> <span class="o">-</span> <span class="n">_dt</span><span class="o">.</span><span class="n">datetime</span><span class="p">(</span><span class="mi">1970</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">*</span> <span class="mf">1000.0</span><span class="p">,</span> <span class="mf">1e-3</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">t0</span><span class="p">,</span> <span class="n">xscale</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">3600.0</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">X</span><span class="p">(</span><span class="n">sec</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">t0</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">sec</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span> <span class="o">/</span> <span class="n">xscale</span>
 
     <span class="n">es</span> <span class="o">=</span> <span class="n">night</span><span class="o">.</span><span class="n">epoch_sec</span>
     <span class="n">sigs</span> <span class="o">=</span> <span class="p">[</span>
@@ -649,12 +774,15 @@ window.addEventListener("load", () => mermaid.run());
             <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sigs</span>
         <span class="p">]</span>
     <span class="n">p</span> <span class="o">=</span> <span class="n">check_probs</span><span class="p">(</span><span class="n">probs</span><span class="p">)</span> <span class="k">if</span> <span class="n">probs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
-    <span class="n">h</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="n">to_numpy</span><span class="p">(</span><span class="n">hyp</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">hyp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-        <span class="k">else</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanargmax</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
-    <span class="p">)</span>
     <span class="n">nc</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">p</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">night</span><span class="o">.</span><span class="n">n_classes</span>
+    <span class="k">if</span> <span class="n">hyp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="n">check_labels</span><span class="p">(</span><span class="n">hyp</span><span class="p">,</span> <span class="n">nc</span><span class="p">,</span> <span class="n">what</span><span class="o">=</span><span class="s2">"hyp"</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">p</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">bad</span> <span class="o">=</span> <span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">bad</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">nanargmax</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">bad</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">],</span> <span class="mi">0</span><span class="p">,</span> <span class="n">p</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">ref</span> <span class="o">=</span> <span class="n">check_labels</span><span class="p">(</span><span class="n">night</span><span class="o">.</span><span class="n">labels</span><span class="p">,</span> <span class="n">nc</span><span class="p">)</span> <span class="k">if</span> <span class="n">night</span><span class="o">.</span><span class="n">labels</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="n">names</span><span class="p">,</span> <span class="n">order</span> <span class="o">=</span> <span class="n">stage_scheme</span><span class="p">(</span><span class="n">nc</span><span class="p">)</span>
     <span class="n">ev_types</span> <span class="o">=</span> <span class="p">[</span><span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">EVENT_STYLE</span> <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="n">t</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">night</span><span class="o">.</span><span class="n">events</span><span class="p">)]</span>
     <span class="n">ev_types</span> <span class="o">+=</span> <span class="nb">sorted</span><span class="p">({</span><span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">night</span><span class="o">.</span><span class="n">events</span><span class="p">}</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="n">ev_types</span><span class="p">)</span> <span class="o">-</span> <span class="p">{</span><span class="kc">None</span><span class="p">})</span>
@@ -663,7 +791,7 @@ window.addEventListener("load", () => mermaid.run());
     <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sigs</span><span class="p">:</span>
         <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">"sig"</span><span class="p">,</span> <span class="n">s</span><span class="p">))</span>
         <span class="n">heights</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="mf">1.0</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">night</span><span class="o">.</span><span class="n">labels</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">ref</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">"ref"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)),</span> <span class="n">heights</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="mf">0.9</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">h</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">"hyp"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)),</span> <span class="n">heights</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="mf">0.9</span><span class="p">)</span>
@@ -678,7 +806,7 @@ window.addEventListener("load", () => mermaid.run());
     <span class="k">if</span> <span class="ow">not</span> <span class="n">rows</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"nothing to draw"</span><span class="p">)</span>
     <span class="n">tot</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">heights</span><span class="p">)</span>
-    <span class="n">fig</span> <span class="o">=</span> <span class="n">make_subplots</span><span class="p">(</span>
+    <span class="n">fig</span> <span class="o">=</span> <span class="n">make_fig</span><span class="p">(</span>
         <span class="n">rows</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">),</span>
         <span class="n">cols</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
         <span class="n">shared_xaxes</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
@@ -686,10 +814,10 @@ window.addEventListener("load", () => mermaid.run());
         <span class="n">row_heights</span><span class="o">=</span><span class="p">[</span><span class="n">x</span> <span class="o">/</span> <span class="n">tot</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">heights</span><span class="p">],</span>
     <span class="p">)</span>
     <span class="n">n_ep</span> <span class="o">=</span> <span class="n">night</span><span class="o">.</span><span class="n">n_epochs</span>
-    <span class="n">centres_h</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n_ep</span><span class="p">)</span> <span class="o">+</span> <span class="mf">0.5</span><span class="p">)</span> <span class="o">*</span> <span class="n">es</span> <span class="o">/</span> <span class="mf">3600.0</span>
-    <span class="n">edges_h</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n_ep</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">es</span> <span class="o">/</span> <span class="mf">3600.0</span>
-    <span class="n">levels</span> <span class="o">=</span> <span class="n">_choose_levels</span><span class="p">(</span><span class="n">sigs</span><span class="p">,</span> <span class="n">budget_mb</span><span class="p">)</span> <span class="k">if</span> <span class="n">sigs</span> <span class="k">else</span> <span class="p">[]</span>
-    <span class="n">pyramids</span><span class="p">,</span> <span class="n">trace_i</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span>
+    <span class="n">nsec</span> <span class="o">=</span> <span class="nb">max</span><span class="p">([</span><span class="n">n_ep</span> <span class="o">*</span> <span class="n">es</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">duration</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sigs</span><span class="p">])</span>
+    <span class="n">edges</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n_ep</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">es</span>
+    <span class="k">if</span> <span class="n">on_signals</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">on_signals</span><span class="p">(</span><span class="n">sigs</span><span class="p">,</span> <span class="n">es</span><span class="p">,</span> <span class="n">nsec</span><span class="p">)</span>
     <span class="n">level_y</span> <span class="o">=</span> <span class="p">{</span><span class="n">code</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">order</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">code</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">order</span><span class="p">)}</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">hyp_trace</span><span class="p">(</span><span class="n">lab</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">row</span><span class="p">,</span> <span class="n">color</span><span class="p">):</span>
@@ -701,13 +829,13 @@ window.addEventListener("load", () => mermaid.run());
         <span class="p">]</span>
         <span class="n">fig</span><span class="o">.</span><span class="n">add_trace</span><span class="p">(</span>
             <span class="n">go</span><span class="o">.</span><span class="n">Scatter</span><span class="p">(</span>
-                <span class="n">x</span><span class="o">=</span><span class="n">edges_h</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span>
-                <span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span>
+                <span class="n">x</span><span class="o">=</span><span class="n">X</span><span class="p">(</span><span class="n">edges</span><span class="p">),</span>  <span class="c1"># last point closes the final epoch</span>
+                <span class="n">y</span><span class="o">=</span><span class="n">y</span> <span class="o">+</span> <span class="n">y</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">:],</span>
                 <span class="n">mode</span><span class="o">=</span><span class="s2">"lines"</span><span class="p">,</span>
                 <span class="n">line</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">shape</span><span class="o">=</span><span class="s2">"hv"</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">color</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="mf">1.2</span><span class="p">),</span>
                 <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
-                <span class="n">customdata</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">lab</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
-                <span class="n">hovertext</span><span class="o">=</span><span class="n">txt</span><span class="p">,</span>
+                <span class="n">customdata</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">lab</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="n">lab</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
+                <span class="n">hovertext</span><span class="o">=</span><span class="n">txt</span> <span class="o">+</span> <span class="n">txt</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">:],</span>
                 <span class="n">hoverinfo</span><span class="o">=</span><span class="s2">"text"</span><span class="p">,</span>
                 <span class="n">showlegend</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
             <span class="p">),</span>
@@ -725,100 +853,98 @@ window.addEventListener("load", () => mermaid.run());
 
     <span class="k">for</span> <span class="n">r</span><span class="p">,</span> <span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="n">obj</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"sig"</span><span class="p">:</span>
-            <span class="n">pyr</span> <span class="o">=</span> <span class="n">_pyramid</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">levels</span><span class="p">)</span>
-            <span class="n">pyramids</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"trace"</span><span class="p">:</span> <span class="n">trace_i</span><span class="p">,</span> <span class="s2">"levels"</span><span class="p">:</span> <span class="n">pyr</span><span class="p">})</span>
-            <span class="n">L</span> <span class="o">=</span> <span class="n">pyr</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-            <span class="n">q</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">frombuffer</span><span class="p">(</span><span class="n">base64</span><span class="o">.</span><span class="n">b64decode</span><span class="p">(</span><span class="n">L</span><span class="p">[</span><span class="s2">"b64"</span><span class="p">]),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int16</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
-            <span class="n">y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">q</span> <span class="o">==</span> <span class="o">-</span><span class="mi">32768</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">,</span> <span class="p">(</span><span class="n">q</span> <span class="o">+</span> <span class="mi">32500</span><span class="p">)</span> <span class="o">*</span> <span class="n">L</span><span class="p">[</span><span class="s2">"scale"</span><span class="p">]</span> <span class="o">+</span> <span class="n">L</span><span class="p">[</span><span class="s2">"offset"</span><span class="p">])</span>
-            <span class="n">xc</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">repeat</span><span class="p">((</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">L</span><span class="p">[</span><span class="s2">"n"</span><span class="p">])</span> <span class="o">+</span> <span class="mf">0.5</span><span class="p">)</span> <span class="o">*</span> <span class="n">L</span><span class="p">[</span><span class="s2">"bin"</span><span class="p">]</span> <span class="o">/</span> <span class="mf">3600.0</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
-            <span class="n">fig</span><span class="o">.</span><span class="n">add_trace</span><span class="p">(</span>
-                <span class="n">go</span><span class="o">.</span><span class="n">Scatter</span><span class="p">(</span>
-                    <span class="n">x</span><span class="o">=</span><span class="n">xc</span><span class="p">,</span>
-                    <span class="n">y</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">y</span><span class="p">),</span> <span class="n">y</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
-                    <span class="n">mode</span><span class="o">=</span><span class="s2">"lines"</span><span class="p">,</span>
-                    <span class="n">line</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">color</span><span class="o">=</span><span class="s2">"black"</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="mf">0.7</span><span class="p">),</span>
-                    <span class="n">name</span><span class="o">=</span><span class="n">obj</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
-                    <span class="n">hoverinfo</span><span class="o">=</span><span class="s2">"skip"</span><span class="p">,</span>
-                    <span class="n">showlegend</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-                <span class="p">),</span>
-                <span class="n">row</span><span class="o">=</span><span class="n">r</span><span class="p">,</span>
-                <span class="n">col</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
-            <span class="p">)</span>
-            <span class="n">unit</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">unit</span> <span class="k">if</span> <span class="n">obj</span><span class="o">.</span><span class="n">physical</span> <span class="ow">and</span> <span class="n">obj</span><span class="o">.</span><span class="n">unit</span> <span class="k">else</span> <span class="s2">"a.u."</span>
             <span class="n">flip</span> <span class="o">=</span> <span class="n">negative_up</span> <span class="ow">and</span> <span class="n">obj</span><span class="o">.</span><span class="n">modality</span> <span class="ow">in</span> <span class="n">NEGATIVE_UP</span>
-            <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="n">_robust_range</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span>
+            <span class="n">unit</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">unit</span> <span class="k">if</span> <span class="n">obj</span><span class="o">.</span><span class="n">physical</span> <span class="ow">and</span> <span class="n">obj</span><span class="o">.</span><span class="n">unit</span> <span class="k">else</span> <span class="s2">"a.u."</span>
+            <span class="n">add_signal</span><span class="p">(</span><span class="n">fig</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">obj</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">flip</span><span class="p">,</span> <span class="n">unit</span><span class="p">)</span>
             <span class="n">fig</span><span class="o">.</span><span class="n">update_yaxes</span><span class="p">(</span>
                 <span class="n">title_text</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">obj</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">&lt;br&gt;(</span><span class="si">{</span><span class="n">unit</span><span class="si">}</span><span class="s2">"</span> <span class="o">+</span> <span class="p">(</span><span class="s2">", neg. up)"</span> <span class="k">if</span> <span class="n">flip</span> <span class="k">else</span> <span class="s2">")"</span><span class="p">),</span>
-                <span class="nb">range</span><span class="o">=</span><span class="p">[</span><span class="n">hi</span><span class="p">,</span> <span class="n">lo</span><span class="p">]</span> <span class="k">if</span> <span class="n">flip</span> <span class="k">else</span> <span class="p">[</span><span class="n">lo</span><span class="p">,</span> <span class="n">hi</span><span class="p">],</span>
-                <span class="n">autorange</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
                 <span class="n">row</span><span class="o">=</span><span class="n">r</span><span class="p">,</span>
                 <span class="n">col</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"ref"</span><span class="p">:</span>
-            <span class="n">hyp_trace</span><span class="p">(</span><span class="n">night</span><span class="o">.</span><span class="n">labels</span><span class="p">,</span> <span class="s2">"reference"</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="s2">"black"</span><span class="p">)</span>
+            <span class="n">hyp_trace</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="s2">"reference"</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="s2">"black"</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"hyp"</span><span class="p">:</span>
             <span class="n">hyp_trace</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="s2">"predicted"</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="s2">"#444444"</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"dens"</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">code</span> <span class="ow">in</span> <span class="n">order</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]:</span>
+                <span class="n">yv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">p</span><span class="p">[:,</span> <span class="n">code</span><span class="p">]),</span> <span class="n">p</span><span class="p">[:,</span> <span class="n">code</span><span class="p">],</span> <span class="kc">None</span><span class="p">)</span>
                 <span class="n">fig</span><span class="o">.</span><span class="n">add_trace</span><span class="p">(</span>
                     <span class="n">go</span><span class="o">.</span><span class="n">Scatter</span><span class="p">(</span>
-                        <span class="n">x</span><span class="o">=</span><span class="n">edges_h</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span>
-                        <span class="n">y</span><span class="o">=</span><span class="n">p</span><span class="p">[:,</span> <span class="n">code</span><span class="p">],</span>
+                        <span class="n">x</span><span class="o">=</span><span class="n">X</span><span class="p">(</span><span class="n">edges</span><span class="p">),</span>
+                        <span class="n">y</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">yv</span><span class="p">,</span> <span class="n">yv</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">:]),</span>
                         <span class="n">mode</span><span class="o">=</span><span class="s2">"lines"</span><span class="p">,</span>
                         <span class="n">stackgroup</span><span class="o">=</span><span class="s2">"dens"</span><span class="p">,</span>
                         <span class="n">line</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">shape</span><span class="o">=</span><span class="s2">"hv"</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">STAGE_COLORS</span><span class="p">[</span><span class="n">names</span><span class="p">[</span><span class="n">code</span><span class="p">]]),</span>
                         <span class="n">fillcolor</span><span class="o">=</span><span class="n">STAGE_COLORS</span><span class="p">[</span><span class="n">names</span><span class="p">[</span><span class="n">code</span><span class="p">]],</span>
                         <span class="n">name</span><span class="o">=</span><span class="n">names</span><span class="p">[</span><span class="n">code</span><span class="p">],</span>
-                        <span class="n">customdata</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n_ep</span><span class="p">),</span>
+                        <span class="n">customdata</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n_ep</span><span class="p">),</span> <span class="n">n_ep</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
                         <span class="n">legendgroup</span><span class="o">=</span><span class="s2">"stages"</span><span class="p">,</span>
+                        <span class="n">hovertemplate</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">names</span><span class="p">[</span><span class="n">code</span><span class="p">]</span><span class="si">}</span><span class="s2">: %</span><span class="se">{{</span><span class="s2">y:.2f</span><span class="se">}}</span><span class="s2">&lt;extra&gt;&lt;/extra&gt;"</span><span class="p">,</span>
                     <span class="p">),</span>
                     <span class="n">row</span><span class="o">=</span><span class="n">r</span><span class="p">,</span>
                     <span class="n">col</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
                 <span class="p">)</span>
-                <span class="n">trace_i</span> <span class="o">+=</span> <span class="mi">1</span>
-            <span class="n">trace_i</span> <span class="o">-=</span> <span class="mi">1</span>  <span class="c1"># the loop below adds 1 per row</span>
             <span class="n">fig</span><span class="o">.</span><span class="n">update_yaxes</span><span class="p">(</span><span class="nb">range</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span> <span class="n">title_text</span><span class="o">=</span><span class="s2">"P(stage)"</span><span class="p">,</span> <span class="n">row</span><span class="o">=</span><span class="n">r</span><span class="p">,</span> <span class="n">col</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"events"</span><span class="p">:</span>
-            <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">t</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">ev_types</span><span class="p">):</span>
-                <span class="n">xs</span><span class="p">,</span> <span class="n">ys</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
-                <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">night</span><span class="o">.</span><span class="n">events</span><span class="p">:</span>
-                    <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="n">t</span><span class="p">:</span>
-                        <span class="n">a</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">e</span><span class="p">[</span><span class="s2">"onset_sec"</span><span class="p">])</span> <span class="o">/</span> <span class="mf">3600.0</span>
-                        <span class="n">b</span> <span class="o">=</span> <span class="p">(</span>
-                            <span class="nb">float</span><span class="p">(</span><span class="n">e</span><span class="p">[</span><span class="s2">"onset_sec"</span><span class="p">])</span>
-                            <span class="o">+</span> <span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">e</span><span class="p">[</span><span class="s2">"duration_sec"</span><span class="p">]),</span> <span class="n">es</span> <span class="o">/</span> <span class="mi">10</span><span class="p">)</span>
-                        <span class="p">)</span> <span class="o">/</span> <span class="mf">3600.0</span>
-                        <span class="n">xs</span> <span class="o">+=</span> <span class="p">[</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span>
-                        <span class="n">ys</span> <span class="o">+=</span> <span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span>
-                <span class="n">fig</span><span class="o">.</span><span class="n">add_trace</span><span class="p">(</span>
-                    <span class="n">go</span><span class="o">.</span><span class="n">Scatter</span><span class="p">(</span>
-                        <span class="n">x</span><span class="o">=</span><span class="n">xs</span><span class="p">,</span>
-                        <span class="n">y</span><span class="o">=</span><span class="n">ys</span><span class="p">,</span>
-                        <span class="n">mode</span><span class="o">=</span><span class="s2">"lines"</span><span class="p">,</span>
-                        <span class="n">line</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span>
-                            <span class="n">width</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">EVENT_STYLE</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"#999999"</span><span class="p">))[</span><span class="mi">1</span><span class="p">]</span>
-                        <span class="p">),</span>
-                        <span class="n">name</span><span class="o">=</span><span class="n">t</span><span class="p">,</span>
-                        <span class="n">hoverinfo</span><span class="o">=</span><span class="s2">"name"</span><span class="p">,</span>
-                        <span class="n">showlegend</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-                    <span class="p">),</span>
-                    <span class="n">row</span><span class="o">=</span><span class="n">r</span><span class="p">,</span>
-                    <span class="n">col</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+            <span class="n">groups</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">Dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+            <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">night</span><span class="o">.</span><span class="n">events</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ev_types</span><span class="p">:</span>
+                    <span class="k">continue</span>
+                <span class="n">i</span> <span class="o">=</span> <span class="n">ev_types</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">))</span>
+                <span class="n">g</span> <span class="o">=</span> <span class="n">groups</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span>
+                    <span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">event_label</span><span class="p">(</span><span class="n">e</span><span class="p">)),</span>
+                    <span class="p">{</span><span class="s2">"color"</span><span class="p">:</span> <span class="n">event_color</span><span class="p">(</span><span class="n">e</span><span class="p">),</span> <span class="s2">"x"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"y"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"px"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"py"</span><span class="p">:</span> <span class="p">[]},</span>
                 <span class="p">)</span>
-                <span class="n">trace_i</span> <span class="o">+=</span> <span class="mi">1</span>
-            <span class="n">trace_i</span> <span class="o">-=</span> <span class="mi">1</span>
+                <span class="n">a</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">e</span><span class="p">[</span><span class="s2">"onset_sec"</span><span class="p">])</span>
+                <span class="n">d</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">e</span><span class="p">[</span><span class="s2">"duration_sec"</span><span class="p">]),</span> <span class="mf">0.0</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">d</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="n">g</span><span class="p">[</span><span class="s2">"x"</span><span class="p">]</span> <span class="o">+=</span> <span class="p">[</span><span class="n">X</span><span class="p">(</span><span class="n">a</span><span class="p">),</span> <span class="n">X</span><span class="p">(</span><span class="n">a</span> <span class="o">+</span> <span class="n">d</span><span class="p">),</span> <span class="kc">None</span><span class="p">]</span>
+                    <span class="n">g</span><span class="p">[</span><span class="s2">"y"</span><span class="p">]</span> <span class="o">+=</span> <span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">g</span><span class="p">[</span><span class="s2">"px"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">X</span><span class="p">(</span><span class="n">a</span><span class="p">))</span>
+                    <span class="n">g</span><span class="p">[</span><span class="s2">"py"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>
+            <span class="k">for</span> <span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">lab</span><span class="p">),</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">groups</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                <span class="k">for</span> <span class="n">mode</span><span class="p">,</span> <span class="n">xs_</span><span class="p">,</span> <span class="n">ys_</span> <span class="ow">in</span> <span class="p">(</span>
+                    <span class="p">(</span><span class="s2">"lines"</span><span class="p">,</span> <span class="n">g</span><span class="p">[</span><span class="s2">"x"</span><span class="p">],</span> <span class="n">g</span><span class="p">[</span><span class="s2">"y"</span><span class="p">]),</span>
+                    <span class="p">(</span><span class="s2">"markers"</span><span class="p">,</span> <span class="n">g</span><span class="p">[</span><span class="s2">"px"</span><span class="p">],</span> <span class="n">g</span><span class="p">[</span><span class="s2">"py"</span><span class="p">]),</span>
+                <span class="p">):</span>
+                    <span class="k">if</span> <span class="ow">not</span> <span class="n">xs_</span><span class="p">:</span>
+                        <span class="k">continue</span>
+                    <span class="n">fig</span><span class="o">.</span><span class="n">add_trace</span><span class="p">(</span>
+                        <span class="n">go</span><span class="o">.</span><span class="n">Scatter</span><span class="p">(</span>
+                            <span class="n">x</span><span class="o">=</span><span class="n">xs_</span><span class="p">,</span>
+                            <span class="n">y</span><span class="o">=</span><span class="n">ys_</span><span class="p">,</span>
+                            <span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">,</span>
+                            <span class="n">line</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">width</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">g</span><span class="p">[</span><span class="s2">"color"</span><span class="p">]),</span>
+                            <span class="n">marker</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span>
+                                <span class="n">symbol</span><span class="o">=</span><span class="s2">"line-ns-open"</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mi">12</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">g</span><span class="p">[</span><span class="s2">"color"</span><span class="p">]</span>
+                            <span class="p">),</span>
+                            <span class="n">name</span><span class="o">=</span><span class="n">lab</span><span class="p">,</span>
+                            <span class="n">hoverinfo</span><span class="o">=</span><span class="s2">"name"</span><span class="p">,</span>
+                            <span class="n">showlegend</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                        <span class="p">),</span>
+                        <span class="n">row</span><span class="o">=</span><span class="n">r</span><span class="p">,</span>
+                        <span class="n">col</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                    <span class="p">)</span>
             <span class="n">fig</span><span class="o">.</span><span class="n">update_yaxes</span><span class="p">(</span>
                 <span class="n">tickvals</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">ev_types</span><span class="p">))),</span>
-                <span class="n">ticktext</span><span class="o">=</span><span class="n">ev_types</span><span class="p">,</span>
-                <span class="n">autorange</span><span class="o">=</span><span class="s2">"reversed"</span><span class="p">,</span>
+                <span class="n">ticktext</span><span class="o">=</span><span class="p">[</span><span class="n">t</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"_"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">)</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">ev_types</span><span class="p">],</span>
+                <span class="nb">range</span><span class="o">=</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">ev_types</span><span class="p">)</span> <span class="o">-</span> <span class="mf">0.5</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.5</span><span class="p">],</span>
                 <span class="n">row</span><span class="o">=</span><span class="n">r</span><span class="p">,</span>
                 <span class="n">col</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"rel"</span><span class="p">:</span>
             <span class="n">rr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">rel_night</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">))</span>
-            <span class="k">if</span> <span class="n">night</span><span class="o">.</span><span class="n">labels</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">night</span><span class="o">.</span><span class="n">labels</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">rr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span>
-                <span class="n">rr</span><span class="p">[</span><span class="n">night</span><span class="o">.</span><span class="n">labels</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
-            <span class="n">vmax</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanpercentile</span><span class="p">(</span><span class="n">rr</span><span class="p">,</span> <span class="mi">99</span><span class="p">))</span> <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">rr</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">()</span> <span class="k">else</span> <span class="mf">1.0</span>
+            <span class="k">if</span> <span class="n">ref</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">ref</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">rr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span>
+                <span class="n">rr</span><span class="p">[</span><span class="n">ref</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
+            <span class="k">if</span> <span class="n">rel_norm</span> <span class="o">==</span> <span class="s2">"share"</span><span class="p">:</span>
+                <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="nb">all</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">):</span>
+                    <span class="n">tot_r</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nansum</span><span class="p">(</span><span class="n">rr</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+                    <span class="n">rr</span> <span class="o">=</span> <span class="n">rr</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">tot_r</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">tot_r</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
+                <span class="n">vmax</span><span class="p">,</span> <span class="n">ctitle</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span> <span class="s2">"share of&lt;br&gt;epoch Σ|R|"</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">vmax</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanpercentile</span><span class="p">(</span><span class="n">rr</span><span class="p">,</span> <span class="mi">99</span><span class="p">))</span> <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">rr</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">()</span> <span class="k">else</span> <span class="mf">1.0</span>
+                <span class="n">ctitle</span> <span class="o">=</span> <span class="s2">"Σ|R|&lt;br&gt;(p99 clip)"</span>
             <span class="n">labels</span> <span class="o">=</span> <span class="p">(</span>
                 <span class="nb">list</span><span class="p">(</span><span class="n">rel_rows</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">rel_rows</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
@@ -827,7 +953,7 @@ window.addEventListener("load", () => mermaid.run());
             <span class="n">fig</span><span class="o">.</span><span class="n">add_trace</span><span class="p">(</span>
                 <span class="n">go</span><span class="o">.</span><span class="n">Heatmap</span><span class="p">(</span>
                     <span class="n">z</span><span class="o">=</span><span class="n">rr</span><span class="o">.</span><span class="n">T</span><span class="p">,</span>
-                    <span class="n">x</span><span class="o">=</span><span class="n">centres_h</span><span class="p">[:</span> <span class="n">rr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]],</span>
+                    <span class="n">x</span><span class="o">=</span><span class="n">X</span><span class="p">((</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">rr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">+</span> <span class="mf">0.5</span><span class="p">)</span> <span class="o">*</span> <span class="n">es</span><span class="p">),</span>
                     <span class="n">y</span><span class="o">=</span><span class="n">labels</span><span class="p">,</span>
                     <span class="n">zmin</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
                     <span class="n">zmax</span><span class="o">=</span><span class="n">vmax</span> <span class="ow">or</span> <span class="mf">1.0</span><span class="p">,</span>
@@ -835,22 +961,26 @@ window.addEventListener("load", () => mermaid.run());
                     <span class="n">reversescale</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
                     <span class="n">customdata</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">rr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="p">(</span><span class="n">rr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="mi">1</span><span class="p">)),</span>
                     <span class="n">text</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">rr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="n">rr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="mi">1</span><span class="p">)),</span>
-                    <span class="n">colorbar</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">title</span><span class="o">=</span><span class="s2">"Σ|R|"</span><span class="p">,</span> <span class="nb">len</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="mf">0.08</span><span class="p">),</span>
+                    <span class="n">colorbar</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">title</span><span class="o">=</span><span class="n">ctitle</span><span class="p">,</span> <span class="nb">len</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="mf">0.08</span><span class="p">),</span>
                     <span class="n">hovertemplate</span><span class="o">=</span><span class="s2">"epoch %</span><span class="si">{text}</span><span class="s2">&lt;br&gt;%</span><span class="si">{y}</span><span class="s2">: %</span><span class="si">{z:.3g}</span><span class="s2">&lt;extra&gt;&lt;/extra&gt;"</span><span class="p">,</span>
                 <span class="p">),</span>
                 <span class="n">row</span><span class="o">=</span><span class="n">r</span><span class="p">,</span>
                 <span class="n">col</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
             <span class="p">)</span>
             <span class="n">fig</span><span class="o">.</span><span class="n">update_yaxes</span><span class="p">(</span><span class="n">autorange</span><span class="o">=</span><span class="s2">"reversed"</span><span class="p">,</span> <span class="n">row</span><span class="o">=</span><span class="n">r</span><span class="p">,</span> <span class="n">col</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>  <span class="c1"># first row on top</span>
-        <span class="n">trace_i</span> <span class="o">+=</span> <span class="mi">1</span>
 
-    <span class="n">fig</span><span class="o">.</span><span class="n">update_xaxes</span><span class="p">(</span><span class="n">title_text</span><span class="o">=</span><span class="s2">"Time (h)"</span><span class="p">,</span> <span class="n">row</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">),</span> <span class="n">col</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-    <span class="n">fig</span><span class="o">.</span><span class="n">update_xaxes</span><span class="p">(</span><span class="nb">range</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">n_ep</span> <span class="o">*</span> <span class="n">es</span> <span class="o">/</span> <span class="mf">3600.0</span><span class="p">])</span>
+    <span class="n">fig</span><span class="o">.</span><span class="n">update_xaxes</span><span class="p">(</span>
+        <span class="n">title_text</span><span class="o">=</span><span class="s2">"Time (h)"</span> <span class="k">if</span> <span class="n">xaxis</span> <span class="o">==</span> <span class="s2">"hours"</span> <span class="k">else</span> <span class="s2">"Clock time"</span><span class="p">,</span>
+        <span class="n">row</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">),</span>
+        <span class="n">col</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">fig</span><span class="o">.</span><span class="n">update_xaxes</span><span class="p">(</span><span class="nb">range</span><span class="o">=</span><span class="p">[</span><span class="n">X</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span> <span class="n">X</span><span class="p">(</span><span class="n">nsec</span><span class="p">)])</span>
+    <span class="k">if</span> <span class="n">xaxis</span> <span class="o">==</span> <span class="s2">"clock"</span><span class="p">:</span>
+        <span class="n">fig</span><span class="o">.</span><span class="n">update_xaxes</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s2">"date"</span><span class="p">,</span> <span class="n">tickformat</span><span class="o">=</span><span class="s2">"%H:%M:%S"</span><span class="p">)</span>
     <span class="n">fig</span><span class="o">.</span><span class="n">update_layout</span><span class="p">(</span>
         <span class="n">height</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="mi">140</span> <span class="o">*</span> <span class="n">tot</span> <span class="o">+</span> <span class="mi">120</span><span class="p">),</span>
         <span class="n">margin</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">l</span><span class="o">=</span><span class="mi">140</span><span class="p">,</span> <span class="n">r</span><span class="o">=</span><span class="mi">40</span><span class="p">,</span> <span class="n">t</span><span class="o">=</span><span class="mi">90</span><span class="p">,</span> <span class="n">b</span><span class="o">=</span><span class="mi">40</span><span class="p">),</span>
-        <span class="n">title</span><span class="o">=</span><span class="n">title</span>
-        <span class="ow">or</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">night</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'id'</span><span class="p">,</span><span class="w"> </span><span class="s1">'night'</span><span class="p">)</span><span class="si">}</span><span class="s2"> — zoom to refine the signal envelopes"</span><span class="p">,</span>
+        <span class="n">title</span><span class="o">=</span><span class="n">title</span><span class="p">,</span>
         <span class="n">template</span><span class="o">=</span><span class="s2">"simple_white"</span><span class="p">,</span>
         <span class="n">hovermode</span><span class="o">=</span><span class="s2">"closest"</span><span class="p">,</span>
         <span class="n">legend</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span>
@@ -862,13 +992,196 @@ window.addEventListener("load", () => mermaid.run());
             <span class="n">x</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span>
         <span class="p">),</span>
     <span class="p">)</span>
+    <span class="k">return</span> <span class="n">fig</span><span class="p">,</span> <span class="p">{</span><span class="s2">"t0"</span><span class="p">:</span> <span class="n">t0</span><span class="p">,</span> <span class="s2">"xscale"</span><span class="p">:</span> <span class="n">xscale</span><span class="p">,</span> <span class="s2">"nsec"</span><span class="p">:</span> <span class="n">nsec</span><span class="p">,</span> <span class="s2">"es"</span><span class="p">:</span> <span class="n">es</span><span class="p">}</span>
+
+
+<div class="viewcode-block" id="night_browser">
+<a class="viewcode-back" href="../../../api/_generated/physioex.viz.night_browser.html#physioex.viz.interactive.night_browser">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">night_browser</span><span class="p">(</span>
+    <span class="n">night</span><span class="p">:</span> <span class="n">Night</span><span class="p">,</span>
+    <span class="n">path</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">],</span>
+    <span class="n">probs</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">hyp</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">rel_night</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">rel_rows</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">rel_norm</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"share"</span><span class="p">,</span>
+    <span class="n">channels</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">budget_mb</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">20.0</span><span class="p">,</span>
+    <span class="n">raw_mb</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">40.0</span><span class="p">,</span>
+    <span class="n">epoch_links</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">title</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">filters</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">negative_up</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">xaxis</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"hours"</span><span class="p">,</span>
+    <span class="n">start_time</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Write the night as one self-contained, offline, zoomable HTML file.</span>
+
+<span class="sd">    Rows on one shared time axis: each available channel, reference hypnogram,</span>
+<span class="sd">    predicted hypnogram (``hyp`` or argmax of ``probs``), hypnodensity, event</span>
+<span class="sd">    lanes, and the ``rel_night`` ``(N, R)`` own-epoch relevance heatmap.</span>
+
+<span class="sd">    Signals are min/max envelopes that refine on zoom (pyramid levels from</span>
+<span class="sd">    one epoch down to 1/64 s, as ``budget_mb`` allows). Views of about 30 s</span>
+<span class="sd">    or less show the real samples, 8-bit per epoch, for the EEG, EOG, EMG,</span>
+<span class="sd">    ECG and leg channels that fit in ``raw_mb`` (about 9 MB per channel for</span>
+<span class="sd">    8 h at 256 Hz). The y range of each signal re-fits the visible data on</span>
+<span class="sd">    every zoom; the "y: fixed" button keeps it still.</span>
+
+<span class="sd">    Navigation: drag or scroll to zoom, double-click for the whole night;</span>
+<span class="sd">    ←/→ page by the visible span, Shift+←/→ by one epoch, ``e`` jumps to the</span>
+<span class="sd">    epoch under the centre, Home shows the whole night. A dashed cursor line</span>
+<span class="sd">    runs across all rows with the time and the (1-based) epoch number.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        path: output ``.html`` file.</span>
+<span class="sd">        budget_mb: size budget of the envelope pyramid (plotly.js included);</span>
+<span class="sd">            finer levels that do not fit are dropped, with a warning.</span>
+<span class="sd">        raw_mb: extra budget for the real-sample level (default 40 MB, four</span>
+<span class="sd">            8-h channels at 256 Hz); ``0`` turns it off. Channels are added in</span>
+<span class="sd">            display order until it is used up. Larger files load slower (a</span>
+<span class="sd">            50-MB file takes about 4 s).</span>
+<span class="sd">        rel_norm: ``"share"`` (default, each row's share of the epoch total,</span>
+<span class="sd">            as in :func:`plot_attribution_night`) or ``"global"``.</span>
+<span class="sd">        epoch_links: ``{epoch (0-based): url}``; clicking that epoch in a</span>
+<span class="sd">            hypnogram opens the url (e.g. a :func:`plot_epoch` PNG written next</span>
+<span class="sd">            to the HTML, see :func:`export_epoch_pages`).</span>
+<span class="sd">        filters: apply the display band-pass of each modality</span>
+<span class="sd">            (``DISPLAY_FILTERS``, as in :func:`plot_signals`) to the whole</span>
+<span class="sd">            signal before building the envelopes; skipped for channels the</span>
+<span class="sd">            pipeline already filtered.</span>
+<span class="sd">        negative_up: draw EEG/EOG with negative voltage up (clinical</span>
+<span class="sd">            convention, as in :func:`plot_signals`).</span>
+<span class="sd">        xaxis: ``"hours"`` (default) or ``"clock"`` (wall-clock time from</span>
+<span class="sd">            ``start_time`` or ``night.start_time``).</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        The path written. In a notebook, ``viz.show(path)`` displays it.</span>
+<span class="sd">    """</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_dt</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
+
+    <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
+
+    <span class="n">_</span><span class="p">,</span> <span class="n">make_subplots</span> <span class="o">=</span> <span class="n">_import_plotly</span><span class="p">()</span>
+    <span class="n">st</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"levels"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"raw_left"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">raw_mb</span><span class="p">),</span> <span class="s2">"no_raw"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"es"</span><span class="p">:</span> <span class="mf">30.0</span><span class="p">}</span>
+    <span class="n">pyramids</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">on_signals</span><span class="p">(</span><span class="n">sigs</span><span class="p">,</span> <span class="n">es</span><span class="p">,</span> <span class="n">nsec</span><span class="p">):</span>
+        <span class="n">st</span><span class="p">[</span><span class="s2">"es"</span><span class="p">]</span> <span class="o">=</span> <span class="n">es</span>
+        <span class="n">levels</span> <span class="o">=</span> <span class="n">_choose_levels</span><span class="p">(</span><span class="n">sigs</span><span class="p">,</span> <span class="n">budget_mb</span><span class="p">,</span> <span class="n">es</span><span class="p">)</span> <span class="k">if</span> <span class="n">sigs</span> <span class="k">else</span> <span class="p">[]</span>
+        <span class="n">st</span><span class="p">[</span><span class="s2">"levels"</span><span class="p">]</span> <span class="o">=</span> <span class="n">levels</span>
+        <span class="k">if</span> <span class="n">sigs</span><span class="p">:</span>
+            <span class="n">fs_max</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">fs</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sigs</span><span class="p">)</span>
+            <span class="n">cand</span> <span class="o">=</span> <span class="p">[</span><span class="n">es</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span><span class="n">b</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">PYRAMID_LEVELS</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span> <span class="k">if</span> <span class="n">b</span> <span class="o">&lt;</span> <span class="n">es</span><span class="p">]</span>
+            <span class="n">cand</span> <span class="o">=</span> <span class="p">[</span><span class="n">b</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">cand</span> <span class="k">if</span> <span class="n">b</span> <span class="o">&gt;=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">fs_max</span><span class="p">]</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">levels</span><span class="p">)</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">cand</span><span class="p">)</span> <span class="ow">and</span> <span class="n">levels</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">1.0</span><span class="p">:</span>
+                <span class="n">nxt</span> <span class="o">=</span> <span class="n">cand</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">levels</span><span class="p">)]</span>
+                <span class="n">need</span> <span class="o">=</span> <span class="n">_PLOTLYJS_MB</span> <span class="o">+</span> <span class="nb">sum</span><span class="p">(</span>
+                    <span class="nb">len</span><span class="p">(</span><span class="n">sigs</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">nsec</span> <span class="o">/</span> <span class="n">b</span><span class="p">)</span> <span class="o">*</span> <span class="mi">16</span> <span class="o">/</span> <span class="mi">3</span> <span class="o">/</span> <span class="mf">1e6</span>
+                    <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">cand</span><span class="p">[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">levels</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
+                <span class="p">)</span>
+                <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"budget_mb=</span><span class="si">{</span><span class="n">budget_mb</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2"> keeps envelopes down to </span><span class="si">{</span><span class="n">levels</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2"> s; "</span>
+                    <span class="sa">f</span><span class="s2">"about </span><span class="si">{</span><span class="n">need</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> MB would add the </span><span class="si">{</span><span class="n">nxt</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">-s level"</span>
+                <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">add_signal</span><span class="p">(</span><span class="n">fig</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">obj</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">flip</span><span class="p">,</span> <span class="n">unit</span><span class="p">):</span>
+        <span class="n">pyr</span> <span class="o">=</span> <span class="n">_pyramid</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">st</span><span class="p">[</span><span class="s2">"levels"</span><span class="p">])</span>
+        <span class="n">raw</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">raw_size</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">4</span> <span class="o">/</span> <span class="mi">3</span> <span class="o">/</span> <span class="mf">1e6</span>
+        <span class="k">if</span> <span class="n">raw_mb</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">obj</span><span class="o">.</span><span class="n">modality</span> <span class="ow">in</span> <span class="n">RAW_MODALITIES</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">raw_size</span> <span class="o">&lt;=</span> <span class="n">st</span><span class="p">[</span><span class="s2">"raw_left"</span><span class="p">]:</span>
+                <span class="n">raw</span> <span class="o">=</span> <span class="n">_raw_chunks</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">st</span><span class="p">[</span><span class="s2">"es"</span><span class="p">])</span>
+                <span class="n">st</span><span class="p">[</span><span class="s2">"raw_left"</span><span class="p">]</span> <span class="o">-=</span> <span class="n">raw_size</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">st</span><span class="p">[</span><span class="s2">"no_raw"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">pyramids</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="p">{</span>
+                <span class="s2">"trace"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">fig</span><span class="o">.</span><span class="n">data</span><span class="p">),</span>
+                <span class="s2">"axis"</span><span class="p">:</span> <span class="n">fig</span><span class="o">.</span><span class="n">get_subplot</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">yaxis</span><span class="o">.</span><span class="n">plotly_name</span><span class="p">,</span>
+                <span class="s2">"flip"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">flip</span><span class="p">),</span>
+                <span class="s2">"fixed"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">modality</span> <span class="o">==</span> <span class="s2">"SPO2"</span> <span class="ow">and</span> <span class="n">obj</span><span class="o">.</span><span class="n">physical</span><span class="p">),</span>
+                <span class="s2">"fs"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">fs</span><span class="p">),</span>
+                <span class="s2">"levels"</span><span class="p">:</span> <span class="n">pyr</span><span class="p">,</span>
+                <span class="s2">"raw"</span><span class="p">:</span> <span class="n">raw</span><span class="p">,</span>
+            <span class="p">}</span>
+        <span class="p">)</span>
+        <span class="n">L</span> <span class="o">=</span> <span class="n">pyr</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">q</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">frombuffer</span><span class="p">(</span><span class="n">base64</span><span class="o">.</span><span class="n">b64decode</span><span class="p">(</span><span class="n">L</span><span class="p">[</span><span class="s2">"b64"</span><span class="p">]),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int16</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">q</span> <span class="o">==</span> <span class="o">-</span><span class="mi">32768</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">,</span> <span class="p">(</span><span class="n">q</span> <span class="o">+</span> <span class="mi">32500</span><span class="p">)</span> <span class="o">*</span> <span class="n">L</span><span class="p">[</span><span class="s2">"scale"</span><span class="p">]</span> <span class="o">+</span> <span class="n">L</span><span class="p">[</span><span class="s2">"offset"</span><span class="p">])</span>
+        <span class="n">go</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_import_plotly</span><span class="p">()</span>
+        <span class="n">fig</span><span class="o">.</span><span class="n">add_trace</span><span class="p">(</span>
+            <span class="n">go</span><span class="o">.</span><span class="n">Scatter</span><span class="p">(</span>
+                <span class="n">x</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">repeat</span><span class="p">(</span><span class="n">X</span><span class="p">((</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">L</span><span class="p">[</span><span class="s2">"n"</span><span class="p">])</span> <span class="o">+</span> <span class="mf">0.5</span><span class="p">)</span> <span class="o">*</span> <span class="n">L</span><span class="p">[</span><span class="s2">"bin"</span><span class="p">]),</span> <span class="mi">2</span><span class="p">),</span>
+                <span class="n">y</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">y</span><span class="p">),</span> <span class="n">y</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+                <span class="n">mode</span><span class="o">=</span><span class="s2">"lines"</span><span class="p">,</span>
+                <span class="n">line</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">color</span><span class="o">=</span><span class="s2">"black"</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="mf">0.7</span><span class="p">),</span>
+                <span class="n">name</span><span class="o">=</span><span class="n">obj</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                <span class="n">hovertemplate</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">obj</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: %</span><span class="se">{{</span><span class="s2">y:.4g</span><span class="se">}}</span><span class="s2"> </span><span class="si">{</span><span class="n">unit</span><span class="si">}</span><span class="s2">&lt;extra&gt;&lt;/extra&gt;"</span><span class="p">,</span>
+                <span class="n">showlegend</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">row</span><span class="o">=</span><span class="n">r</span><span class="p">,</span>
+            <span class="n">col</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="n">_robust_range</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">obj</span><span class="o">.</span><span class="n">data</span><span class="p">)</span>
+        <span class="n">fig</span><span class="o">.</span><span class="n">update_yaxes</span><span class="p">(</span>
+            <span class="nb">range</span><span class="o">=</span><span class="p">[</span><span class="n">hi</span><span class="p">,</span> <span class="n">lo</span><span class="p">]</span> <span class="k">if</span> <span class="n">flip</span> <span class="k">else</span> <span class="p">[</span><span class="n">lo</span><span class="p">,</span> <span class="n">hi</span><span class="p">],</span> <span class="n">autorange</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">row</span><span class="o">=</span><span class="n">r</span><span class="p">,</span> <span class="n">col</span><span class="o">=</span><span class="mi">1</span>
+        <span class="p">)</span>
+
+    <span class="n">fig</span><span class="p">,</span> <span class="n">info</span> <span class="o">=</span> <span class="n">_night_figure</span><span class="p">(</span>
+        <span class="n">night</span><span class="p">,</span>
+        <span class="n">probs</span><span class="p">,</span>
+        <span class="n">hyp</span><span class="p">,</span>
+        <span class="n">rel_night</span><span class="o">=</span><span class="n">rel_night</span><span class="p">,</span>
+        <span class="n">rel_rows</span><span class="o">=</span><span class="n">rel_rows</span><span class="p">,</span>
+        <span class="n">rel_norm</span><span class="o">=</span><span class="n">rel_norm</span><span class="p">,</span>
+        <span class="n">channels</span><span class="o">=</span><span class="n">channels</span><span class="p">,</span>
+        <span class="n">filters</span><span class="o">=</span><span class="n">filters</span><span class="p">,</span>
+        <span class="n">negative_up</span><span class="o">=</span><span class="n">negative_up</span><span class="p">,</span>
+        <span class="n">xaxis</span><span class="o">=</span><span class="n">xaxis</span><span class="p">,</span>
+        <span class="n">start_time</span><span class="o">=</span><span class="n">start_time</span><span class="p">,</span>
+        <span class="n">title</span><span class="o">=</span><span class="n">title</span>
+        <span class="ow">or</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">night</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'id'</span><span class="p">,</span><span class="w"> </span><span class="s1">'night'</span><span class="p">)</span><span class="si">}</span><span class="s2"> — zoom to refine; ←/→ page, e = epoch"</span><span class="p">,</span>
+        <span class="n">make_fig</span><span class="o">=</span><span class="n">make_subplots</span><span class="p">,</span>
+        <span class="n">add_signal</span><span class="o">=</span><span class="n">add_signal</span><span class="p">,</span>
+        <span class="n">on_signals</span><span class="o">=</span><span class="n">on_signals</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">st</span><span class="p">[</span><span class="s2">"no_raw"</span><span class="p">]:</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"raw_mb=</span><span class="si">{</span><span class="n">raw_mb</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2"> too small for real samples of "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">st</span><span class="p">[</span><span class="s1">'no_raw'</span><span class="p">])</span><span class="si">}</span><span class="s2">: those rows stay envelopes when zoomed in"</span>
+        <span class="p">)</span>
+    <span class="n">fig</span><span class="o">.</span><span class="n">update_layout</span><span class="p">(</span>
+        <span class="n">updatemenus</span><span class="o">=</span><span class="p">[</span>
+            <span class="nb">dict</span><span class="p">(</span>
+                <span class="nb">type</span><span class="o">=</span><span class="s2">"buttons"</span><span class="p">,</span>
+                <span class="n">direction</span><span class="o">=</span><span class="s2">"right"</span><span class="p">,</span>
+                <span class="n">x</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
+                <span class="n">xanchor</span><span class="o">=</span><span class="s2">"left"</span><span class="p">,</span>
+                <span class="n">y</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span>
+                <span class="n">yanchor</span><span class="o">=</span><span class="s2">"bottom"</span><span class="p">,</span>
+                <span class="n">showactive</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">buttons</span><span class="o">=</span><span class="p">[</span>
+                    <span class="nb">dict</span><span class="p">(</span><span class="n">label</span><span class="o">=</span><span class="s2">"y: fit view"</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"skip"</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">[</span><span class="kc">None</span><span class="p">]),</span>
+                    <span class="nb">dict</span><span class="p">(</span><span class="n">label</span><span class="o">=</span><span class="s2">"y: fixed"</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"skip"</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">[</span><span class="kc">None</span><span class="p">]),</span>
+                <span class="p">],</span>
+            <span class="p">)</span>
+        <span class="p">],</span>
+    <span class="p">)</span>
+    <span class="n">t0</span><span class="p">,</span> <span class="n">xscale</span><span class="p">,</span> <span class="n">es</span><span class="p">,</span> <span class="n">nsec</span> <span class="o">=</span> <span class="n">info</span><span class="p">[</span><span class="s2">"t0"</span><span class="p">],</span> <span class="n">info</span><span class="p">[</span><span class="s2">"xscale"</span><span class="p">],</span> <span class="n">info</span><span class="p">[</span><span class="s2">"es"</span><span class="p">],</span> <span class="n">info</span><span class="p">[</span><span class="s2">"nsec"</span><span class="p">]</span>
     <span class="n">js</span> <span class="o">=</span> <span class="p">(</span>
         <span class="n">_JS</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"__PYRAMIDS__"</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">pyramids</span><span class="p">))</span>
         <span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"__MAXBINS__"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">MAX_BINS_IN_VIEW</span><span class="p">))</span>
         <span class="o">.</span><span class="n">replace</span><span class="p">(</span>
             <span class="s2">"__LINKS__"</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">({</span><span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">):</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">(</span><span class="n">epoch_links</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">()})</span>
         <span class="p">)</span>
-        <span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"__XSCALE__"</span><span class="p">,</span> <span class="s2">"3600.0"</span><span class="p">)</span>
+        <span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"__T0__"</span><span class="p">,</span> <span class="nb">repr</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">t0</span><span class="p">)))</span>
+        <span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"__XSCALE__"</span><span class="p">,</span> <span class="nb">repr</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">xscale</span><span class="p">)))</span>
+        <span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"__EPOCH__"</span><span class="p">,</span> <span class="nb">repr</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">es</span><span class="p">)))</span>
+        <span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"__NSEC__"</span><span class="p">,</span> <span class="nb">repr</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">nsec</span><span class="p">)))</span>
+        <span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"__ISDATE__"</span><span class="p">,</span> <span class="s2">"true"</span> <span class="k">if</span> <span class="n">xaxis</span> <span class="o">==</span> <span class="s2">"clock"</span> <span class="k">else</span> <span class="s2">"false"</span><span class="p">)</span>
     <span class="p">)</span>
     <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
     <span class="n">fig</span><span class="o">.</span><span class="n">write_html</span><span class="p">(</span>
@@ -934,21 +1247,36 @@ window.addEventListener("load", () => mermaid.run());
     <span class="n">probs</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">hyp</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
+    <span class="n">rel_night</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">rel_rows</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">rel_norm</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"share"</span><span class="p">,</span>
     <span class="n">channels</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">filters</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">negative_up</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">xaxis</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"hours"</span><span class="p">,</span>
+    <span class="n">start_time</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">n_shown</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">8000</span><span class="p">,</span>
+    <span class="n">title</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">host</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"127.0.0.1"</span><span class="p">,</span>
     <span class="n">port</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
 <span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Live full-resolution browser (plotly-resampler + Dash), bound to ``host``.</span>
 
-<span class="sd">    Signals are resampled on the server at every zoom, down to the raw</span>
-<span class="sd">    samples. The server runs in the foreground until stopped: start it in an</span>
-<span class="sd">    interactive session, never inside a batch job. On a cluster, forward the</span>
-<span class="sd">    port from your machine (``ssh -L &lt;port&gt;:127.0.0.1:&lt;port&gt; &lt;login-node&gt;``).</span>
-<span class="sd">    Needs ``plotly-resampler`` (``physioex[viz-live]``).</span>
+<span class="sd">    Same rows and conventions as :func:`night_browser` (display filters,</span>
+<span class="sd">    EEG/EOG negative-up, SpO2 range, hypnograms, hypnodensity, events,</span>
+<span class="sd">    relevance), but the signals are resampled on the server at every zoom:</span>
+<span class="sd">    a view of at most ``n_shown`` samples per channel shows the raw samples</span>
+<span class="sd">    (8000 = 31 s at 256 Hz). The server runs in the foreground until stopped:</span>
+<span class="sd">    start it in an interactive session, never inside a batch job. On a</span>
+<span class="sd">    cluster, forward the port from your machine</span>
+<span class="sd">    (``ssh -L &lt;port&gt;:127.0.0.1:&lt;port&gt; &lt;login-node&gt;``). Needs</span>
+<span class="sd">    ``plotly-resampler`` (``physioex[viz-live]``).</span>
 
 <span class="sd">    Args:</span>
+<span class="sd">        n_shown: points per signal trace after resampling.</span>
 <span class="sd">        run: start the server (blocking); ``False`` returns the figure only.</span>
+<span class="sd">        Others: as in :func:`night_browser`.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        The ``FigureResampler``.</span>
@@ -960,70 +1288,47 @@ window.addEventListener("load", () => mermaid.run());
             <span class="s2">"night_app needs plotly-resampler: pip install 'physioex[viz-live]'"</span>
         <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
     <span class="n">go</span><span class="p">,</span> <span class="n">make_subplots</span> <span class="o">=</span> <span class="n">_import_plotly</span><span class="p">()</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">.hypnogram</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_probs</span>
 
-    <span class="n">sigs</span> <span class="o">=</span> <span class="p">[</span>
-        <span class="n">s</span>
-        <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sort_channels</span><span class="p">(</span><span class="n">night</span><span class="o">.</span><span class="n">signals</span><span class="p">,</span> <span class="n">channels</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">available</span> <span class="ow">and</span> <span class="n">s</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">size</span> <span class="o">&gt;</span> <span class="mi">1</span>
-    <span class="p">]</span>
-    <span class="n">p</span> <span class="o">=</span> <span class="n">check_probs</span><span class="p">(</span><span class="n">probs</span><span class="p">)</span> <span class="k">if</span> <span class="n">probs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
-    <span class="n">h</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="n">to_numpy</span><span class="p">(</span><span class="n">hyp</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">hyp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-        <span class="k">else</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanargmax</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
-    <span class="p">)</span>
-    <span class="n">nc</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">p</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">night</span><span class="o">.</span><span class="n">n_classes</span>
-    <span class="n">names</span><span class="p">,</span> <span class="n">order</span> <span class="o">=</span> <span class="n">stage_scheme</span><span class="p">(</span><span class="n">nc</span><span class="p">)</span>
-    <span class="n">level_y</span> <span class="o">=</span> <span class="p">{</span><span class="n">code</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">order</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">code</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">order</span><span class="p">)}</span>
-    <span class="n">extra</span> <span class="o">=</span> <span class="p">[</span>
-        <span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"reference"</span><span class="p">,</span> <span class="n">night</span><span class="o">.</span><span class="n">labels</span><span class="p">),</span> <span class="p">(</span><span class="s2">"predicted"</span><span class="p">,</span> <span class="n">h</span><span class="p">))</span> <span class="k">if</span> <span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-    <span class="p">]</span>
-    <span class="n">fig</span> <span class="o">=</span> <span class="n">FigureResampler</span><span class="p">(</span>
-        <span class="n">make_subplots</span><span class="p">(</span>
-            <span class="n">rows</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">sigs</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">extra</span><span class="p">),</span>
-            <span class="n">cols</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
-            <span class="n">shared_xaxes</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-            <span class="n">vertical_spacing</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span>
-        <span class="p">)</span>
-    <span class="p">)</span>
-    <span class="k">for</span> <span class="n">r</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">sigs</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
-        <span class="n">t</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">/</span> <span class="n">s</span><span class="o">.</span><span class="n">fs</span> <span class="o">/</span> <span class="mf">3600.0</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">make_fig</span><span class="p">(</span><span class="o">**</span><span class="n">kw</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">FigureResampler</span><span class="p">(</span><span class="n">make_subplots</span><span class="p">(</span><span class="o">**</span><span class="n">kw</span><span class="p">),</span> <span class="n">default_n_shown_samples</span><span class="o">=</span><span class="n">n_shown</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">add_signal</span><span class="p">(</span><span class="n">fig</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">obj</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">flip</span><span class="p">,</span> <span class="n">unit</span><span class="p">):</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">X</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">/</span> <span class="n">obj</span><span class="o">.</span><span class="n">fs</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">xaxis</span> <span class="o">==</span> <span class="s2">"clock"</span><span class="p">:</span>  <span class="c1"># ms since 1970 -&gt; datetime64, as the date axis expects</span>
+            <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="n">x</span> <span class="o">*</span> <span class="mf">1000.0</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="s2">"int64"</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="s2">"datetime64[us]"</span><span class="p">)</span>
         <span class="n">fig</span><span class="o">.</span><span class="n">add_trace</span><span class="p">(</span>
             <span class="n">go</span><span class="o">.</span><span class="n">Scattergl</span><span class="p">(</span>
-                <span class="n">name</span><span class="o">=</span><span class="n">s</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">line</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">color</span><span class="o">=</span><span class="s2">"black"</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="mf">0.7</span><span class="p">),</span> <span class="n">showlegend</span><span class="o">=</span><span class="kc">False</span>
+                <span class="n">name</span><span class="o">=</span><span class="n">obj</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                <span class="n">line</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">color</span><span class="o">=</span><span class="s2">"black"</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="mf">0.7</span><span class="p">),</span>
+                <span class="n">showlegend</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                <span class="n">hovertemplate</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">obj</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: %</span><span class="se">{{</span><span class="s2">y:.4g</span><span class="se">}}</span><span class="s2"> </span><span class="si">{</span><span class="n">unit</span><span class="si">}</span><span class="s2">&lt;extra&gt;&lt;/extra&gt;"</span><span class="p">,</span>
             <span class="p">),</span>
-            <span class="n">hf_x</span><span class="o">=</span><span class="n">t</span><span class="p">,</span>
-            <span class="n">hf_y</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="nb">float</span><span class="p">),</span>
+            <span class="n">hf_x</span><span class="o">=</span><span class="n">x</span><span class="p">,</span>
+            <span class="n">hf_y</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">),</span>
             <span class="n">row</span><span class="o">=</span><span class="n">r</span><span class="p">,</span>
             <span class="n">col</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="n">fig</span><span class="o">.</span><span class="n">update_yaxes</span><span class="p">(</span><span class="n">title_text</span><span class="o">=</span><span class="n">s</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">row</span><span class="o">=</span><span class="n">r</span><span class="p">,</span> <span class="n">col</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-    <span class="n">edges_h</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">night</span><span class="o">.</span><span class="n">n_epochs</span><span class="p">)</span> <span class="o">*</span> <span class="n">night</span><span class="o">.</span><span class="n">epoch_sec</span> <span class="o">/</span> <span class="mf">3600.0</span>
-    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">lab</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">extra</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">sigs</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
-        <span class="n">y</span> <span class="o">=</span> <span class="p">[</span><span class="n">level_y</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">v</span><span class="p">))</span> <span class="k">if</span> <span class="n">v</span> <span class="o">&gt;=</span> <span class="mi">0</span> <span class="k">else</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">lab</span><span class="p">,</span> <span class="nb">int</span><span class="p">)]</span>
-        <span class="n">fig</span><span class="o">.</span><span class="n">add_trace</span><span class="p">(</span>
-            <span class="n">go</span><span class="o">.</span><span class="n">Scatter</span><span class="p">(</span>
-                <span class="n">x</span><span class="o">=</span><span class="n">edges_h</span><span class="p">,</span>
-                <span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span>
-                <span class="n">mode</span><span class="o">=</span><span class="s2">"lines"</span><span class="p">,</span>
-                <span class="n">line</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">shape</span><span class="o">=</span><span class="s2">"hv"</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"black"</span><span class="p">),</span>
-                <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
-                <span class="n">showlegend</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-            <span class="p">),</span>
-            <span class="n">row</span><span class="o">=</span><span class="n">i</span><span class="p">,</span>
-            <span class="n">col</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
-        <span class="p">)</span>
-        <span class="n">fig</span><span class="o">.</span><span class="n">update_yaxes</span><span class="p">(</span>
-            <span class="n">tickvals</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">order</span><span class="p">))),</span>
-            <span class="n">ticktext</span><span class="o">=</span><span class="p">[</span><span class="n">names</span><span class="p">[</span><span class="n">c</span><span class="p">]</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">order</span><span class="p">][::</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span>
-            <span class="n">title_text</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
-            <span class="n">row</span><span class="o">=</span><span class="n">i</span><span class="p">,</span>
-            <span class="n">col</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
-        <span class="p">)</span>
-    <span class="n">fig</span><span class="o">.</span><span class="n">update_xaxes</span><span class="p">(</span><span class="n">title_text</span><span class="o">=</span><span class="s2">"Time (h)"</span><span class="p">,</span> <span class="n">row</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">sigs</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">extra</span><span class="p">),</span> <span class="n">col</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-    <span class="n">fig</span><span class="o">.</span><span class="n">update_layout</span><span class="p">(</span>
-        <span class="n">height</span><span class="o">=</span><span class="mi">150</span> <span class="o">*</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">sigs</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">extra</span><span class="p">))</span> <span class="o">+</span> <span class="mi">100</span><span class="p">,</span> <span class="n">template</span><span class="o">=</span><span class="s2">"simple_white"</span>
+        <span class="k">if</span> <span class="n">obj</span><span class="o">.</span><span class="n">modality</span> <span class="o">==</span> <span class="s2">"SPO2"</span> <span class="ow">and</span> <span class="n">obj</span><span class="o">.</span><span class="n">physical</span><span class="p">:</span>
+            <span class="n">fig</span><span class="o">.</span><span class="n">update_yaxes</span><span class="p">(</span><span class="nb">range</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">SPO2_RANGE</span><span class="p">),</span> <span class="n">row</span><span class="o">=</span><span class="n">r</span><span class="p">,</span> <span class="n">col</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">flip</span><span class="p">:</span>
+            <span class="n">fig</span><span class="o">.</span><span class="n">update_yaxes</span><span class="p">(</span><span class="n">autorange</span><span class="o">=</span><span class="s2">"reversed"</span><span class="p">,</span> <span class="n">row</span><span class="o">=</span><span class="n">r</span><span class="p">,</span> <span class="n">col</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+
+    <span class="n">fig</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_night_figure</span><span class="p">(</span>
+        <span class="n">night</span><span class="p">,</span>
+        <span class="n">probs</span><span class="p">,</span>
+        <span class="n">hyp</span><span class="p">,</span>
+        <span class="n">rel_night</span><span class="o">=</span><span class="n">rel_night</span><span class="p">,</span>
+        <span class="n">rel_rows</span><span class="o">=</span><span class="n">rel_rows</span><span class="p">,</span>
+        <span class="n">rel_norm</span><span class="o">=</span><span class="n">rel_norm</span><span class="p">,</span>
+        <span class="n">channels</span><span class="o">=</span><span class="n">channels</span><span class="p">,</span>
+        <span class="n">filters</span><span class="o">=</span><span class="n">filters</span><span class="p">,</span>
+        <span class="n">negative_up</span><span class="o">=</span><span class="n">negative_up</span><span class="p">,</span>
+        <span class="n">xaxis</span><span class="o">=</span><span class="n">xaxis</span><span class="p">,</span>
+        <span class="n">start_time</span><span class="o">=</span><span class="n">start_time</span><span class="p">,</span>
+        <span class="n">title</span><span class="o">=</span><span class="n">title</span>
+        <span class="ow">or</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">night</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'id'</span><span class="p">,</span><span class="w"> </span><span class="s1">'night'</span><span class="p">)</span><span class="si">}</span><span class="s2"> — live: raw samples up to </span><span class="si">{</span><span class="n">n_shown</span><span class="si">}</span><span class="s2"> per view"</span><span class="p">,</span>
+        <span class="n">make_fig</span><span class="o">=</span><span class="n">make_fig</span><span class="p">,</span>
+        <span class="n">add_signal</span><span class="o">=</span><span class="n">add_signal</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">run</span><span class="p">:</span>
         <span class="n">port</span> <span class="o">=</span> <span class="n">port</span> <span class="ow">or</span> <span class="n">_free_port</span><span class="p">(</span><span class="n">host</span><span class="p">)</span>

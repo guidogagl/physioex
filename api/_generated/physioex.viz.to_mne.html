@@ -542,7 +542,11 @@ their values and get channel type <code class="docutils literal notranslate"><sp
 (unscored epochs get none); each event becomes an annotation named after
 its concept (or type). Zero-duration events get the duration of one
 sample, since MNE drops nothing but some viewers hide zero widths.</p></li>
-<li><p>Missing channels are left out.</p></li>
+<li><p>Missing channels are left out. Non-finite samples (NaN, ±inf) are set
+to 0 and marked with <code class="docutils literal notranslate"><span class="pre">BAD_nonfinite</span></code> annotations; channels whose unit
+is not a voltage (<code class="docutils literal notranslate"><span class="pre">a.u.</span></code>) get type <code class="docutils literal notranslate"><span class="pre">misc</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">night.start_time</span></code> becomes <code class="docutils literal notranslate"><span class="pre">meas_date</span></code>; annotations past the end of
+the data are clipped; duplicate events are dropped.</p></li>
 </ul>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>

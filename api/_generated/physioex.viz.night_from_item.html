@@ -537,7 +537,9 @@ plots. Time-domain channels <code class="docutils literal notranslate"><span cla
 2-D pipeline outputs <code class="docutils literal notranslate"><span class="pre">(L,</span> <span class="pre">T,</span> <span class="pre">F)</span></code> become <code class="xref py py-class docutils literal notranslate"><span class="pre">Image</span></code> entries.</p>
 <p>Amplitudes are labelled in physical units only when they still are: pass
 <code class="docutils literal notranslate"><span class="pre">dataset</span></code> so the pipeline of each channel can be inspected, or force it
-with <code class="docutils literal notranslate"><span class="pre">physical=True/False</span></code>. Without either, amplitudes are “a.u.”.</p>
+with <code class="docutils literal notranslate"><span class="pre">physical=True/False</span></code>. Without either, amplitudes are “a.u.”,
+SpO2 and respiration included (the pipeline may have rescaled them).
+Channels resolving to the same name get a <code class="docutils literal notranslate"><span class="pre">#2</span></code> suffix.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
