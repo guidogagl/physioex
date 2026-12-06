@@ -157,12 +157,14 @@ def new_figure(
     return Figure(figsize=size, layout="constrained")
 
 
-def show(fig: Union[Figure, SubFigure]) -> None:
-    """Display a physioex.viz figure inline in a Jupyter notebook.
+def show(fig, height: int = 800) -> None:
+    """Display a physioex.viz figure, or a ``night_browser`` HTML file, in Jupyter.
 
     The figures are pyplot-free, so notebooks do not show them by themselves
     (a cell returns the ``(fig, axes)`` tuple). ``viz.show(fig)`` renders it
-    as a PNG output; outside IPython it raises ``RuntimeError``.
+    as a PNG output; ``viz.show("night.html")`` embeds the browser in an
+    iframe (path relative to the notebook). Outside IPython it raises
+    ``RuntimeError``.
     """
     try:
         from IPython import get_ipython
@@ -175,7 +177,13 @@ def show(fig: Union[Figure, SubFigure]) -> None:
             "viz.show works inside IPython/Jupyter; use fig.savefig(...)"
         )
     import io
+    import os
 
+    if isinstance(fig, (str, os.PathLike)):
+        from IPython.display import IFrame
+
+        display(IFrame(os.fspath(fig), width="100%", height=height))
+        return
     buf = io.BytesIO()
     getattr(fig, "figure", fig).savefig(buf, format="png", dpi=100)
     display(_IImage(data=buf.getvalue()))
