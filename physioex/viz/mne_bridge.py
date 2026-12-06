@@ -8,11 +8,19 @@ open elsewhere (``raw.save("night_raw.fif")``). Needs ``mne`` (extra
 
 from __future__ import annotations
 
+import datetime as _dt
+import warnings
 from typing import Optional
 
 import numpy as np
 
-from ._common import Night, stage_scheme, unit_factor_to_uv
+from ._common import (
+    Night,
+    check_labels,
+    flatten_events,
+    stage_scheme,
+    unit_factor_to_uv,
+)
 
 #: physioex modality -> MNE channel type.
 MNE_CHANNEL_TYPES = {
@@ -54,7 +62,11 @@ def to_mne(
       (unscored epochs get none); each event becomes an annotation named after
       its concept (or type). Zero-duration events get the duration of one
       sample, since MNE drops nothing but some viewers hide zero widths.
-    * Missing channels are left out.
+    * Missing channels are left out. Non-finite samples (NaN, ±inf) are set
+      to 0 and marked with ``BAD_nonfinite`` annotations; channels whose unit
+      is not a voltage (``a.u.``) get type ``misc``.
+    * ``night.start_time`` becomes ``meas_date``; annotations past the end of
+      the data are clipped; duplicate events are dropped.
 
     Returns:
         ``mne.io.RawArray``.
@@ -66,32 +78,47 @@ def to_mne(
     rate = float(sfreq) if sfreq is not None else max(s.fs for s in sigs)
     n = max(int(round(s.duration * rate)) for s in sigs)
     data = np.zeros((len(sigs), n), dtype=np.float64)
-    orig = []
+    orig, bad_spans = [], []
+    types = []
     for i, s in enumerate(sigs):
-        x = np.nan_to_num(np.asarray(s.data, dtype=np.float64))
+        x = np.asarray(s.data, dtype=np.float64)
+        bad = ~np.isfinite(x)
+        if bad.any():
+            edges = np.flatnonzero(
+                np.diff(np.concatenate([[0], bad.view(np.int8), [0]]))
+            )
+            for a, b in zip(edges[0::2], edges[1::2]):
+                bad_spans.append((a / s.fs, (b - a) / s.fs, s.name))
+            x = np.where(bad, 0.0, x)
         if s.fs != rate:
             x = mne.filter.resample(x, up=rate, down=s.fs, npad="auto", verbose=False)
         f = unit_factor_to_uv(s.unit) if s.physical else None
-        if (
-            f is not None
-            and s.modality in MNE_CHANNEL_TYPES
-            and MNE_CHANNEL_TYPES[s.modality] != "misc"
-        ):
+        kind = MNE_CHANNEL_TYPES.get(s.modality, "misc")
+        if kind != "misc" and f is None:
+            kind = "misc"  # not a voltage: MNE would scale it as volts
+        if kind != "misc":
             x = x * f * 1e-6  # -> volts
+        types.append(kind)
         m = min(n, x.shape[0])
         data[i, :m] = x[:m]
         orig.append(f"{s.name}={s.fs:g}Hz")
     info = mne.create_info(
         [s.name for s in sigs],
         sfreq=rate,
-        ch_types=[MNE_CHANNEL_TYPES.get(s.modality, "misc") for s in sigs],
+        ch_types=types,
     )
     info["description"] = "physioex; original rates: " + ", ".join(orig)
     raw = mne.io.RawArray(data, info, verbose=False)
+    if night.start_time is not None:
+        st = night.start_time
+        if st.tzinfo is None:
+            st = st.replace(tzinfo=_dt.timezone.utc)
+        raw.set_meas_date(st)
+    dur = n / rate
 
     onsets, durations, descriptions = [], [], []
     if stages and night.labels is not None:
-        lab = np.asarray(night.labels, dtype=int)
+        lab = check_labels(night.labels, night.n_classes)
         names, _ = stage_scheme(night.n_classes)
         change = np.flatnonzero(np.diff(np.concatenate([[-99], lab, [-99]])))
         for a, b in zip(change[:-1], change[1:]):
@@ -101,12 +128,28 @@ def to_mne(
             durations.append((b - a) * night.epoch_sec)
             descriptions.append(f"Sleep stage {names[lab[a]]}")
     if events:
-        for ev in night.events:
+        for ev in flatten_events(night.events):
             onsets.append(float(ev["onset_sec"]))
             durations.append(max(float(ev["duration_sec"]), 1.0 / rate))
             descriptions.append(str(ev.get("concept") or ev.get("type") or "event"))
+    for on, d, name in bad_spans:
+        onsets.append(on)
+        durations.append(d)
+        descriptions.append(f"BAD_nonfinite {name}")
+    keep = [i for i, o in enumerate(onsets) if o < dur]
+    if len(keep) < len(onsets):
+        warnings.warn(
+            f"{len(onsets) - len(keep)} annotation(s) start after the end of the data "
+            f"({dur:.1f} s): dropped",
+            stacklevel=2,
+        )
+    onsets = [onsets[i] for i in keep]
+    durations = [min(durations[i], dur - onsets[j]) for j, i in enumerate(keep)]
+    descriptions = [descriptions[i] for i in keep]
     if onsets:
         raw.set_annotations(
-            mne.Annotations(onsets, durations, descriptions, orig_time=None)
+            mne.Annotations(
+                onsets, durations, descriptions, orig_time=raw.info["meas_date"]
+            )
         )
     return raw

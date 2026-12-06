@@ -263,6 +263,49 @@ class Night:
             return "adult"
 
 
+def _unique_name(existing: Dict[str, Any], name: str) -> str:
+    """``name``, or ``name #2``, ``name #3``... if already taken."""
+    if name not in existing:
+        return name
+    k = 2
+    while f"{name} #{k}" in existing:
+        k += 1
+    return f"{name} #{k}"
+
+
+def check_labels(
+    labels: ArrayLike, n_classes: int, *, n: Optional[int] = None, what: str = "labels"
+) -> np.ndarray:
+    """Validate a stage sequence: 1-D, integer codes in ``[-1, n_classes)``
+    (``-1`` or NaN = unscored), optional length ``n``. Returns int codes."""
+    x = to_numpy(labels)
+    if x.ndim == 2 and x.shape[1] == 1:
+        x = x[:, 0]
+    if x.ndim != 1:
+        raise ValueError(
+            f"{what} must be 1-D stage codes, got shape {x.shape}"
+            + (
+                "; for (N, C) probabilities use plot_hypnodensity or probs.argmax(-1)"
+                if x.ndim == 2
+                else ""
+            )
+        )
+    x = np.where(np.isfinite(x.astype(float)), x, -1).astype(int)
+    if n is not None and x.shape[0] != n:
+        raise ValueError(f"{what} has {x.shape[0]} epochs, expected {n}")
+    if x.size and (x.max() >= n_classes or x.min() < -1):
+        raise ValueError(
+            f"{what} contain code {int(x.max() if x.max() >= n_classes else x.min())}, "
+            f"outside [-1, {n_classes}) for n_classes={n_classes}"
+        )
+    return x
+
+
+def flatten_events(events: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Drop exact duplicates (same type, concept, onset, duration), keep order."""
+    return dedup_events([events])
+
+
 def dedup_events(per_epoch: Sequence[Sequence[Dict[str, Any]]]) -> List[Dict[str, Any]]:
     """Flatten per-epoch event lists; events spanning epochs appear once."""
     seen, out = set(), []
@@ -326,7 +369,9 @@ def night_from_item(
 
     Amplitudes are labelled in physical units only when they still are: pass
     ``dataset`` so the pipeline of each channel can be inspected, or force it
-    with ``physical=True/False``. Without either, amplitudes are "a.u.".
+    with ``physical=True/False``. Without either, amplitudes are "a.u.",
+    SpO2 and respiration included (the pipeline may have rescaled them).
+    Channels resolving to the same name get a ``#2`` suffix.
     """
     info = item.get("channel_info", {})
     order = item.get("channel_order") or list(item["signals"].keys())
@@ -367,6 +412,7 @@ def night_from_item(
                 and modality not in ("SPO2", "RESP", "PPG", "HR", "POS")
             ):
                 phys, unit = False, "a.u."
+            name = _unique_name(night.signals, name)
             night.signals[name] = Signal(
                 name=name,
                 data=arr.reshape(-1),
@@ -443,6 +489,7 @@ def raw_night(
         meta=meta,
         n_classes=_dataset_n_classes(dataset),
     )
+    found = {str(ch.request) for ch in raw.values()}
     for name, ch in raw.items():
         phys = unit_factor_to_uv(ch.unit) is not None or ch.modality in (
             "SPO2",
@@ -460,6 +507,13 @@ def raw_night(
             physical=phys,
         )
     missing = set(meta.get("missing_channels") or [])
+    unresolved = [str(r) for r in (channels or dataset.channels) if str(r) not in found]
+    if unresolved:
+        warnings.warn(
+            f"requested channel(s) not in the recording: {unresolved}; shown as missing rows",
+            stacklevel=2,
+        )
+    missing |= set(unresolved)
     for req in missing:
         if req not in {s.name for s in night.signals.values()}:
             night.signals[str(req)] = Signal(
