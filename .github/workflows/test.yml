@@ -29,11 +29,12 @@ jobs:
           # and fails to load its compiled _torchaudio.so.
           pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
 
-      - name: Install package (editable) with dev + legacy + explain extras
+      - name: Install package (editable) with dev + legacy + explain + viz-live extras
         # Editable so coverage's source=["physioex"] measures the executed tree
         # (a non-editable install runs the site-packages copy -> 0% reported).
-        # 'explain' pulls in zennit so the LRP tests run instead of skipping.
-        run: pip install -e .[dev,legacy,explain]
+        # 'explain' pulls in zennit so the LRP tests run instead of skipping;
+        # 'viz-live' pulls in plotly + plotly-resampler for tests/viz/test_viz_interactive.py.
+        run: pip install -e .[dev,legacy,explain,viz-live]
 
       - name: Run test suite with coverage gate
         env:

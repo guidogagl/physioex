@@ -122,6 +122,9 @@ def test_removed_deps_absent_from_core(pyproject, pkg):
         ("foundation", "transformers"),
         ("datasets", "mne"),
         ("mne", "mne"),
+        ("viz-interactive", "plotly"),
+        ("viz-live", "plotly"),
+        ("viz-live", "plotly-resampler"),
     ],
 )
 def test_optional_extras_layout(pyproject, extra, pkg):

@@ -7,6 +7,12 @@ that publish to PyPI.
 ## Unreleased
 
 ### Added
+- `physioex.viz.night_browser`: a whole night as one offline interactive HTML file (plotly, embedded, no CDN):
+  signals as min/max envelope pyramids swapped on zoom, hypnograms, hypnodensity, events and own-epoch relevance
+  on one time axis, size-budgeted (about 10 MB for 8 h x 6 channels at 256 Hz), with click-through to per-epoch
+  PNG pages (`interactive.export_epoch_pages`). `physioex.viz.night_app`: the same view served live at full
+  resolution with plotly-resampler and Dash on 127.0.0.1.
+- New optional extras `physioex[viz-interactive]` (plotly) and `physioex[viz-live]` (plus plotly-resampler).
 - `BasePhysioDataset.read_raw(subject, channels=None)`: one subject's channels as stored (native rate, physical unit,
   no pipeline or cache), as `RawChannel` objects keyed by physical name.
 - `physioex.metrics.sleep_stats`: TIB, TST, SPT, WASO, final wake, SOL, REM latency, SE, SME and stage minutes and

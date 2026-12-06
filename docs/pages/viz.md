@@ -22,6 +22,8 @@ backend, and when no target is given the figure is a pyplot-free
 | several methods side by side | `viz.attribution.plot_attribution_compare` | `{name: relevance}` |
 | the raw recording instead of the pipeline output | `raw_night` | dataset + subject |
 | the night in the MNE browser, or as a FIF file | `to_mne` | `Night` |
+| a whole night to zoom and pan, as one offline HTML file | `night_browser` | `Night` + `probs` / `hyp` / relevance |
+| the same at full resolution, served live | `night_app` | `Night` + `probs` / `hyp` |
 | how far predicted sleep statistics are from the reference | `plot_bland_altman` | per-night values or `SleepStats` |
 | stage transitions | `viz.agreement.plot_transitions` | stages `(N,)` |
 | the spectrum of each stage | `viz.agreement.plot_psd_by_stage` | 1-D signal + stages |
@@ -72,6 +74,37 @@ different rates resampled to the highest one, stages and events as
 annotations. The MNE browser (`raw.plot()`) needs a display, so it is for a
 desktop session; on a server, save the file with `raw.save("night_raw.fif")`
 and open it elsewhere. Needs `mne` (`pip install "physioex[mne]"`).
+
+### Interactive browser
+
+`night_browser(night, "night.html", probs=..., rel_night=...)` writes one
+HTML file that opens offline: plotly.js is embedded, so it works from a
+cluster output folder, in a browser pane or on a laptop. Signals, the
+reference and predicted hypnograms, the hypnodensity, event lanes and an
+own-epoch relevance heatmap share one time axis. Each channel is stored as a
+min/max envelope at several bin widths (30 s down to 1/64 s, as far as
+`budget_mb`, default 20 MB, allows), and the file swaps the envelope on every
+zoom. An 8-hour night of 6 channels at 256 Hz takes about 10 MB.
+
+The finest level is still an envelope. For the samples of a 30-s page use
+`plot_epoch`, or export the pages of the epochs you care about and link them
+from the browser: a click on a hypnogram epoch opens its page.
+
+```python
+from physioex.viz import night_browser
+from physioex.viz.interactive import export_epoch_pages, top_relevance_epochs
+
+links = export_epoch_pages(night, top_relevance_epochs(rel_night, k=20), "out/pages")
+night_browser(night, "out/night.html", probs=probs, rel_night=rel_night,
+              rel_rows=["C4", "E1", "Chin"], epoch_links=links)
+```
+
+`night_app(night, probs=probs)` serves the same view through
+plotly-resampler and Dash, at full resolution, on `127.0.0.1` and a free
+port. Run it in an interactive session, not in a batch job; on a cluster,
+reach it with `ssh -L <port>:127.0.0.1:<port> <node>`. Needs
+`pip install "physioex[viz-live]"`; `night_browser` needs only
+`pip install "physioex[viz-interactive]"`.
 
 ## Sleep statistics and agreement
 
