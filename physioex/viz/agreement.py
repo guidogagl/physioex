@@ -165,6 +165,7 @@ def plot_bland_altman(
         transform=ax.transAxes,
         va="top",
         fontsize="x-small",
+        bbox=dict(facecolor="white", alpha=0.85, edgecolor="none", pad=2),
     )
     name = metric or "value"
     ax.set_xlabel(f"mean of reference and prediction, {name} ({unit})")
