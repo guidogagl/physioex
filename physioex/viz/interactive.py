@@ -298,69 +298,37 @@ def _robust_range(sig, y: np.ndarray):
     return med - half, med + half
 
 
-def night_browser(
+def _night_figure(
     night: Night,
-    path: Union[str, Path],
-    probs: Optional[ArrayLike] = None,
-    hyp: Optional[ArrayLike] = None,
+    probs,
+    hyp,
     *,
-    rel_night: Optional[ArrayLike] = None,
-    rel_rows: Optional[Sequence[str]] = None,
-    rel_norm: str = "share",
-    channels: Optional[Sequence[str]] = None,
-    budget_mb: float = 20.0,
-    raw_mb: float = 60.0,
-    epoch_links: Optional[Dict[int, str]] = None,
-    title: Optional[str] = None,
-    filters: bool = True,
-    negative_up: bool = True,
-    xaxis: str = "hours",
-    start_time=None,
-) -> Path:
-    """Write the night as one self-contained, offline, zoomable HTML file.
+    rel_night,
+    rel_rows,
+    rel_norm: str,
+    channels,
+    filters: bool,
+    negative_up: bool,
+    xaxis: str,
+    start_time,
+    title: str,
+    make_fig,
+    add_signal,
+    on_signals=None,
+):
+    """Rows shared by :func:`night_browser` and :func:`night_app`.
 
-    Rows on one shared time axis: each available channel, reference hypnogram,
-    predicted hypnogram (``hyp`` or argmax of ``probs``), hypnodensity, event
-    lanes, and the ``rel_night`` ``(N, R)`` own-epoch relevance heatmap.
+    Validates the inputs, filters the signals, lays out the rows (signals,
+    reference, predicted, hypnodensity, events, relevance) on one time axis
+    and draws everything except the signal traces, which ``add_signal(fig,
+    row, signal, X, flip, unit)`` adds (``X`` maps seconds to x values).
+    ``on_signals(sigs, epoch_sec, n_sec)`` runs once before the rows.
 
-    Signals are min/max envelopes that refine on zoom (pyramid levels from
-    one epoch down to 1/64 s, as ``budget_mb`` allows). Views of about 30 s
-    or less show the real samples, 8-bit per epoch, for the channels that fit
-    in ``raw_mb``. The y range of each signal re-fits the visible data on
-    every zoom; the "y: fixed" button keeps it still.
-
-    Navigation: drag or scroll to zoom, double-click for the whole night;
-    ←/→ page by the visible span, Shift+←/→ by one epoch, ``e`` jumps to the
-    epoch under the centre, Home shows the whole night. A dashed cursor line
-    runs across all rows with the time and the (1-based) epoch number.
-
-    Args:
-        path: output ``.html`` file.
-        budget_mb: size budget of the envelope pyramid (plotly.js included);
-            finer levels that do not fit are dropped, with a warning.
-        raw_mb: extra budget for the real-sample level; ``0`` turns it off.
-            Channels are added in display order until it is used up.
-        rel_norm: ``"share"`` (default, each row's share of the epoch total,
-            as in :func:`plot_attribution_night`) or ``"global"``.
-        epoch_links: ``{epoch (0-based): url}``; clicking that epoch in a
-            hypnogram opens the url (e.g. a :func:`plot_epoch` PNG written next
-            to the HTML, see :func:`export_epoch_pages`).
-        filters: apply the display band-pass of each modality
-            (``DISPLAY_FILTERS``, as in :func:`plot_signals`) to the whole
-            signal before building the envelopes; skipped for channels the
-            pipeline already filtered.
-        negative_up: draw EEG/EOG with negative voltage up (clinical
-            convention, as in :func:`plot_signals`).
-        xaxis: ``"hours"`` (default) or ``"clock"`` (wall-clock time from
-            ``start_time`` or ``night.start_time``).
-
-    Returns:
-        The path written. In a notebook, ``viz.show(path)`` displays it.
+    Returns ``(fig, {"t0", "xscale", "nsec", "es"})``.
     """
     import datetime as _dt
-    import warnings
 
-    go, make_subplots = _import_plotly()
+    go, _ = _import_plotly()
     from .hypnogram import check_probs
 
     if xaxis not in ("hours", "clock"):
@@ -432,7 +400,7 @@ def night_browser(
     if not rows:
         raise ValueError("nothing to draw")
     tot = sum(heights)
-    fig = make_subplots(
+    fig = make_fig(
         rows=len(rows),
         cols=1,
         shared_xaxes=True,
@@ -442,22 +410,8 @@ def night_browser(
     n_ep = night.n_epochs
     nsec = max([n_ep * es] + [s.duration for s in sigs])
     edges = np.arange(n_ep + 1) * es
-    levels = _choose_levels(sigs, budget_mb, es) if sigs else []
-    if sigs:
-        fs_max = max(s.fs for s in sigs)
-        cand = [es] + [b for b in PYRAMID_LEVELS[1:] if b < es]
-        cand = [b for b in cand if b >= 1.0 / fs_max]
-        if len(levels) < len(cand):
-            nxt = cand[len(levels)]
-            need = _PLOTLYJS_MB + sum(
-                len(sigs) * (nsec / b) * 16 / 3 / 1e6 for b in cand[: len(levels) + 1]
-            )
-            warnings.warn(
-                f"budget_mb={budget_mb:g} keeps envelopes down to {levels[-1]:g} s; "
-                f"about {need:.0f} MB would add the {nxt:g}-s level"
-            )
-    raw_left, no_raw = float(raw_mb), []
-    pyramids, trace_i = [], 0
+    if on_signals is not None:
+        on_signals(sigs, es, nsec)
     level_y = {code: len(order) - 1 - i for i, code in enumerate(order)}
 
     def hyp_trace(lab, name, row, color):
@@ -493,51 +447,11 @@ def night_browser(
 
     for r, (kind, obj) in enumerate(rows, start=1):
         if kind == "sig":
-            pyr = _pyramid(obj, levels)
-            raw = None
-            raw_size = obj.data.shape[0] * 4 / 3 / 1e6
-            if raw_mb > 0 and raw_size <= raw_left:
-                raw = _raw_chunks(obj, es)
-                raw_left -= raw_size
-            elif raw_mb > 0:
-                no_raw.append(obj.name)
             flip = negative_up and obj.modality in NEGATIVE_UP
-            fixed = obj.modality == "SPO2" and obj.physical
-            yaxis = fig.get_subplot(r, 1).yaxis.plotly_name
-            pyramids.append(
-                {
-                    "trace": trace_i,
-                    "axis": yaxis,
-                    "flip": bool(flip),
-                    "fixed": bool(fixed),
-                    "fs": float(obj.fs),
-                    "levels": pyr,
-                    "raw": raw,
-                }
-            )
-            L = pyr[0]
-            q = np.frombuffer(base64.b64decode(L["b64"]), dtype=np.int16).astype(float)
-            y = np.where(q == -32768, np.nan, (q + 32500) * L["scale"] + L["offset"])
-            xc = np.repeat(X((np.arange(L["n"]) + 0.5) * L["bin"]), 2)
             unit = obj.unit if obj.physical and obj.unit else "a.u."
-            fig.add_trace(
-                go.Scatter(
-                    x=xc,
-                    y=np.where(np.isfinite(y), y, None),
-                    mode="lines",
-                    line=dict(color="black", width=0.7),
-                    name=obj.name,
-                    hovertemplate=f"{obj.name}: %{{y:.4g}} {unit}<extra></extra>",
-                    showlegend=False,
-                ),
-                row=r,
-                col=1,
-            )
-            lo, hi = _robust_range(obj, obj.data)
+            add_signal(fig, r, obj, X, flip, unit)
             fig.update_yaxes(
                 title_text=f"{obj.name}<br>({unit}" + (", neg. up)" if flip else ")"),
-                range=[hi, lo] if flip else [lo, hi],
-                autorange=False,
                 row=r,
                 col=1,
             )
@@ -564,8 +478,6 @@ def night_browser(
                     row=r,
                     col=1,
                 )
-                trace_i += 1
-            trace_i -= 1  # the loop below adds 1 per row
             fig.update_yaxes(range=[0, 1], title_text="P(stage)", row=r, col=1)
         elif kind == "events":
             groups: Dict[Tuple[int, str], Dict] = {}
@@ -608,8 +520,6 @@ def night_browser(
                         row=r,
                         col=1,
                     )
-                    trace_i += 1
-            trace_i -= 1
             fig.update_yaxes(
                 tickvals=list(range(len(ev_types))),
                 ticktext=[t.replace("_", " ") for t in ev_types],
@@ -652,13 +562,7 @@ def night_browser(
                 col=1,
             )
             fig.update_yaxes(autorange="reversed", row=r, col=1)  # first row on top
-        trace_i += 1
 
-    if no_raw:
-        warnings.warn(
-            f"raw_mb={raw_mb:g} too small for real samples of {', '.join(no_raw)}: "
-            "those rows stay envelopes when zoomed in"
-        )
     fig.update_xaxes(
         title_text="Time (h)" if xaxis == "hours" else "Clock time",
         row=len(rows),
@@ -670,8 +574,7 @@ def night_browser(
     fig.update_layout(
         height=int(140 * tot + 120),
         margin=dict(l=140, r=40, t=90, b=40),
-        title=title
-        or f"{night.meta.get('id', 'night')} — zoom to refine; ←/→ page, e = epoch",
+        title=title,
         template="simple_white",
         hovermode="closest",
         legend=dict(
@@ -682,6 +585,163 @@ def night_browser(
             xanchor="right",
             x=1.0,
         ),
+    )
+    return fig, {"t0": t0, "xscale": xscale, "nsec": nsec, "es": es}
+
+
+def night_browser(
+    night: Night,
+    path: Union[str, Path],
+    probs: Optional[ArrayLike] = None,
+    hyp: Optional[ArrayLike] = None,
+    *,
+    rel_night: Optional[ArrayLike] = None,
+    rel_rows: Optional[Sequence[str]] = None,
+    rel_norm: str = "share",
+    channels: Optional[Sequence[str]] = None,
+    budget_mb: float = 20.0,
+    raw_mb: float = 60.0,
+    epoch_links: Optional[Dict[int, str]] = None,
+    title: Optional[str] = None,
+    filters: bool = True,
+    negative_up: bool = True,
+    xaxis: str = "hours",
+    start_time=None,
+) -> Path:
+    """Write the night as one self-contained, offline, zoomable HTML file.
+
+    Rows on one shared time axis: each available channel, reference hypnogram,
+    predicted hypnogram (``hyp`` or argmax of ``probs``), hypnodensity, event
+    lanes, and the ``rel_night`` ``(N, R)`` own-epoch relevance heatmap.
+
+    Signals are min/max envelopes that refine on zoom (pyramid levels from
+    one epoch down to 1/64 s, as ``budget_mb`` allows). Views of about 30 s
+    or less show the real samples, 8-bit per epoch, for the channels that fit
+    in ``raw_mb``. The y range of each signal re-fits the visible data on
+    every zoom; the "y: fixed" button keeps it still.
+
+    Navigation: drag or scroll to zoom, double-click for the whole night;
+    ←/→ page by the visible span, Shift+←/→ by one epoch, ``e`` jumps to the
+    epoch under the centre, Home shows the whole night. A dashed cursor line
+    runs across all rows with the time and the (1-based) epoch number.
+
+    Args:
+        path: output ``.html`` file.
+        budget_mb: size budget of the envelope pyramid (plotly.js included);
+            finer levels that do not fit are dropped, with a warning.
+        raw_mb: extra budget for the real-sample level; ``0`` turns it off.
+            Channels are added in display order until it is used up.
+        rel_norm: ``"share"`` (default, each row's share of the epoch total,
+            as in :func:`plot_attribution_night`) or ``"global"``.
+        epoch_links: ``{epoch (0-based): url}``; clicking that epoch in a
+            hypnogram opens the url (e.g. a :func:`plot_epoch` PNG written next
+            to the HTML, see :func:`export_epoch_pages`).
+        filters: apply the display band-pass of each modality
+            (``DISPLAY_FILTERS``, as in :func:`plot_signals`) to the whole
+            signal before building the envelopes; skipped for channels the
+            pipeline already filtered.
+        negative_up: draw EEG/EOG with negative voltage up (clinical
+            convention, as in :func:`plot_signals`).
+        xaxis: ``"hours"`` (default) or ``"clock"`` (wall-clock time from
+            ``start_time`` or ``night.start_time``).
+
+    Returns:
+        The path written. In a notebook, ``viz.show(path)`` displays it.
+    """
+    import datetime as _dt
+    import warnings
+
+    import warnings
+
+    _, make_subplots = _import_plotly()
+    st = {"levels": [], "raw_left": float(raw_mb), "no_raw": [], "es": 30.0}
+    pyramids: List[Dict] = []
+
+    def on_signals(sigs, es, nsec):
+        st["es"] = es
+        levels = _choose_levels(sigs, budget_mb, es) if sigs else []
+        st["levels"] = levels
+        if sigs:
+            fs_max = max(s.fs for s in sigs)
+            cand = [es] + [b for b in PYRAMID_LEVELS[1:] if b < es]
+            cand = [b for b in cand if b >= 1.0 / fs_max]
+            if len(levels) < len(cand):
+                nxt = cand[len(levels)]
+                need = _PLOTLYJS_MB + sum(
+                    len(sigs) * (nsec / b) * 16 / 3 / 1e6
+                    for b in cand[: len(levels) + 1]
+                )
+                warnings.warn(
+                    f"budget_mb={budget_mb:g} keeps envelopes down to {levels[-1]:g} s; "
+                    f"about {need:.0f} MB would add the {nxt:g}-s level"
+                )
+
+    def add_signal(fig, r, obj, X, flip, unit):
+        pyr = _pyramid(obj, st["levels"])
+        raw = None
+        raw_size = obj.data.shape[0] * 4 / 3 / 1e6
+        if raw_mb > 0 and raw_size <= st["raw_left"]:
+            raw = _raw_chunks(obj, st["es"])
+            st["raw_left"] -= raw_size
+        elif raw_mb > 0:
+            st["no_raw"].append(obj.name)
+        pyramids.append(
+            {
+                "trace": len(fig.data),
+                "axis": fig.get_subplot(r, 1).yaxis.plotly_name,
+                "flip": bool(flip),
+                "fixed": bool(obj.modality == "SPO2" and obj.physical),
+                "fs": float(obj.fs),
+                "levels": pyr,
+                "raw": raw,
+            }
+        )
+        L = pyr[0]
+        q = np.frombuffer(base64.b64decode(L["b64"]), dtype=np.int16).astype(float)
+        y = np.where(q == -32768, np.nan, (q + 32500) * L["scale"] + L["offset"])
+        go, _ = _import_plotly()
+        fig.add_trace(
+            go.Scatter(
+                x=np.repeat(X((np.arange(L["n"]) + 0.5) * L["bin"]), 2),
+                y=np.where(np.isfinite(y), y, None),
+                mode="lines",
+                line=dict(color="black", width=0.7),
+                name=obj.name,
+                hovertemplate=f"{obj.name}: %{{y:.4g}} {unit}<extra></extra>",
+                showlegend=False,
+            ),
+            row=r,
+            col=1,
+        )
+        lo, hi = _robust_range(obj, obj.data)
+        fig.update_yaxes(
+            range=[hi, lo] if flip else [lo, hi], autorange=False, row=r, col=1
+        )
+
+    fig, info = _night_figure(
+        night,
+        probs,
+        hyp,
+        rel_night=rel_night,
+        rel_rows=rel_rows,
+        rel_norm=rel_norm,
+        channels=channels,
+        filters=filters,
+        negative_up=negative_up,
+        xaxis=xaxis,
+        start_time=start_time,
+        title=title
+        or f"{night.meta.get('id', 'night')} — zoom to refine; ←/→ page, e = epoch",
+        make_fig=make_subplots,
+        add_signal=add_signal,
+        on_signals=on_signals,
+    )
+    if st["no_raw"]:
+        warnings.warn(
+            f"raw_mb={raw_mb:g} too small for real samples of "
+            f"{', '.join(st['no_raw'])}: those rows stay envelopes when zoomed in"
+        )
+    fig.update_layout(
         updatemenus=[
             dict(
                 type="buttons",
@@ -698,6 +758,7 @@ def night_browser(
             )
         ],
     )
+    t0, xscale, es, nsec = info["t0"], info["xscale"], info["es"], info["nsec"]
     js = (
         _JS.replace("__PYRAMIDS__", json.dumps(pyramids))
         .replace("__MAXBINS__", str(MAX_BINS_IN_VIEW))
@@ -765,21 +826,36 @@ def night_app(
     probs: Optional[ArrayLike] = None,
     hyp: Optional[ArrayLike] = None,
     *,
+    rel_night: Optional[ArrayLike] = None,
+    rel_rows: Optional[Sequence[str]] = None,
+    rel_norm: str = "share",
     channels: Optional[Sequence[str]] = None,
+    filters: bool = True,
+    negative_up: bool = True,
+    xaxis: str = "hours",
+    start_time=None,
+    n_shown: int = 8000,
+    title: Optional[str] = None,
     host: str = "127.0.0.1",
     port: Optional[int] = None,
     run: bool = True,
 ):
     """Live full-resolution browser (plotly-resampler + Dash), bound to ``host``.
 
-    Signals are resampled on the server at every zoom, down to the raw
-    samples. The server runs in the foreground until stopped: start it in an
-    interactive session, never inside a batch job. On a cluster, forward the
-    port from your machine (``ssh -L <port>:127.0.0.1:<port> <login-node>``).
-    Needs ``plotly-resampler`` (``physioex[viz-live]``).
+    Same rows and conventions as :func:`night_browser` (display filters,
+    EEG/EOG negative-up, SpO2 range, hypnograms, hypnodensity, events,
+    relevance), but the signals are resampled on the server at every zoom:
+    a view of at most ``n_shown`` samples per channel shows the raw samples
+    (8000 = 31 s at 256 Hz). The server runs in the foreground until stopped:
+    start it in an interactive session, never inside a batch job. On a
+    cluster, forward the port from your machine
+    (``ssh -L <port>:127.0.0.1:<port> <login-node>``). Needs
+    ``plotly-resampler`` (``physioex[viz-live]``).
 
     Args:
+        n_shown: points per signal trace after resampling.
         run: start the server (blocking); ``False`` returns the figure only.
+        Others: as in :func:`night_browser`.
 
     Returns:
         The ``FigureResampler``.
@@ -791,70 +867,47 @@ def night_app(
             "night_app needs plotly-resampler: pip install 'physioex[viz-live]'"
         ) from exc
     go, make_subplots = _import_plotly()
-    from .hypnogram import check_probs
 
-    sigs = [
-        s
-        for s in sort_channels(night.signals, channels)
-        if s.available and s.data.size > 1
-    ]
-    p = check_probs(probs) if probs is not None else None
-    h = (
-        to_numpy(hyp).astype(int).reshape(-1)
-        if hyp is not None
-        else (np.nanargmax(p, axis=1) if p is not None else None)
-    )
-    nc = p.shape[1] if p is not None else night.n_classes
-    names, order = stage_scheme(nc)
-    level_y = {code: len(order) - 1 - i for i, code in enumerate(order)}
-    extra = [
-        x for x in (("reference", night.labels), ("predicted", h)) if x[1] is not None
-    ]
-    fig = FigureResampler(
-        make_subplots(
-            rows=len(sigs) + len(extra),
-            cols=1,
-            shared_xaxes=True,
-            vertical_spacing=0.01,
-        )
-    )
-    for r, s in enumerate(sigs, start=1):
-        t = np.arange(s.data.shape[0]) / s.fs / 3600.0
+    def make_fig(**kw):
+        return FigureResampler(make_subplots(**kw), default_n_shown_samples=n_shown)
+
+    def add_signal(fig, r, obj, X, flip, unit):
+        x = X(np.arange(obj.data.shape[0]) / obj.fs)
+        if xaxis == "clock":  # ms since 1970 -> datetime64, as the date axis expects
+            x = np.round(x * 1000.0).astype("int64").astype("datetime64[us]")
         fig.add_trace(
             go.Scattergl(
-                name=s.name, line=dict(color="black", width=0.7), showlegend=False
+                name=obj.name,
+                line=dict(color="black", width=0.7),
+                showlegend=False,
+                hovertemplate=f"{obj.name}: %{{y:.4g}} {unit}<extra></extra>",
             ),
-            hf_x=t,
-            hf_y=np.asarray(s.data, float),
+            hf_x=x,
+            hf_y=np.asarray(obj.data, dtype=np.float32),
             row=r,
             col=1,
         )
-        fig.update_yaxes(title_text=s.name, row=r, col=1)
-    edges_h = np.arange(night.n_epochs) * night.epoch_sec / 3600.0
-    for i, (name, lab) in enumerate(extra, start=len(sigs) + 1):
-        y = [level_y.get(int(v)) if v >= 0 else None for v in np.asarray(lab, int)]
-        fig.add_trace(
-            go.Scatter(
-                x=edges_h,
-                y=y,
-                mode="lines",
-                line=dict(shape="hv", color="black"),
-                name=name,
-                showlegend=False,
-            ),
-            row=i,
-            col=1,
-        )
-        fig.update_yaxes(
-            tickvals=list(range(len(order))),
-            ticktext=[names[c] for c in order][::-1],
-            title_text=name,
-            row=i,
-            col=1,
-        )
-    fig.update_xaxes(title_text="Time (h)", row=len(sigs) + len(extra), col=1)
-    fig.update_layout(
-        height=150 * (len(sigs) + len(extra)) + 100, template="simple_white"
+        if obj.modality == "SPO2" and obj.physical:
+            fig.update_yaxes(range=list(SPO2_RANGE), row=r, col=1)
+        elif flip:
+            fig.update_yaxes(autorange="reversed", row=r, col=1)
+
+    fig, _ = _night_figure(
+        night,
+        probs,
+        hyp,
+        rel_night=rel_night,
+        rel_rows=rel_rows,
+        rel_norm=rel_norm,
+        channels=channels,
+        filters=filters,
+        negative_up=negative_up,
+        xaxis=xaxis,
+        start_time=start_time,
+        title=title
+        or f"{night.meta.get('id', 'night')} — live: raw samples up to {n_shown} per view",
+        make_fig=make_fig,
+        add_signal=add_signal,
     )
     if run:
         port = port or _free_port(host)

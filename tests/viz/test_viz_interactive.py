@@ -125,6 +125,36 @@ def test_night_app_builds_without_serving():
     assert len(fig.data) >= 2
 
 
+def test_night_app_parity_with_browser():
+    """Same rows as the browser: hypnodensity, events, relevance, conventions."""
+    import datetime as dt
+
+    pytest.importorskip("plotly_resampler")
+    n = _night(hours=0.5, n_ch=3)
+    n.events = [
+        {"type": "arousal", "concept": "arousal", "onset_sec": 60, "duration_sec": 5}
+    ]
+    n.start_time = dt.datetime(2026, 1, 1, 23, 0)
+    rng = np.random.default_rng(0)
+    probs = rng.dirichlet(np.ones(5), n.n_epochs)
+    rel = rng.random((n.n_epochs, 2))
+    fig = ia.night_app(
+        n, probs=probs, rel_night=rel, rel_rows=["a", "b"], run=False, xaxis="clock"
+    )
+    names = [d.name for d in fig.data]
+    for want in ("N2", "REM", "arousal", "reference", "predicted"):
+        assert want in names
+    assert any(d.type == "heatmap" for d in fig.data)
+    lay = fig.layout
+    flipped = [
+        k for k in lay if k.startswith("yaxis") and lay[k].autorange == "reversed"
+    ]
+    assert len(flipped) >= 2  # EEG/EOG negative-up (+ events/relevance rows)
+    assert lay.xaxis.type == "date"
+    hf = fig.hf_data[0]
+    assert hf["y"].dtype == np.float32
+
+
 def test_night_browser_conventions(tmp_path):
     """EEG/EOG negative-up and display filters, as in the static plot_signals."""
     n = _night(hours=0.25, n_ch=4)
