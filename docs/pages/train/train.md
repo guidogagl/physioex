@@ -1,6 +1,6 @@
 # Training (programmatic API)
 
-`physioex.train` is a **hand-written PyTorch training/evaluation loop** (not
+`physioex.train` is a hand-written PyTorch training/evaluation loop (not
 PyTorch Lightning). The programmatic entry point is `physioex.train.trainer.Trainer`,
 a stateless helper exposing only static/class methods; models are plain
 `torch.nn.Module`s.
@@ -13,20 +13,20 @@ page covers the underlying Python API. For the full class diagram see the
 ## `Trainer` at a glance
 
 `Trainer` methods accept any dataset exposing `.split(fold)` and
-`.sequence_length` — i.e. a `BasePhysioDataset` or a `MultiDataset` — and wire
+`.sequence_length` (a `BasePhysioDataset` or a `MultiDataset`) and wire
 `dict_collate_fn` automatically. Key methods:
 
-- **`build_dataloaders(dataset, train_batch_size=32, eval_batch_size=1, ..., fold=0)`**
-  — returns `(train_loader, val_loader)`.
-- **`train(model, dataset, checkpoint_path=None, max_epochs=10, lr=1e-3, weight_decay=1e-5, ...)`**
-  — runs the epoch loop (AMP, gradient accumulation, optional early stopping,
+- **`build_dataloaders(dataset, train_batch_size=32, eval_batch_size=1, ..., fold=0)`**:
+  returns `(train_loader, val_loader)`.
+- **`train(model, dataset, checkpoint_path=None, max_epochs=10, lr=1e-3, weight_decay=1e-5, ...)`**:
+  runs the epoch loop (AMP, gradient accumulation, optional early stopping,
   pluggable logger) and returns the trained `model`.
-- **`evaluate(model, dataset, metrics=..., ...)`** — standard evaluation,
+- **`evaluate(model, dataset, metrics=..., ...)`**: standard evaluation,
   returns a metrics dict.
-- **`voting_evaluate(model, dataset, L=21, ...)`** — sliding-window per-subject
+- **`voting_evaluate(model, dataset, L=21, ...)`**: sliding-window per-subject
   voting evaluation over full-night sequences.
 - **`save_checkpoint(model, path, epoch=None, optimizer=None)`** /
-  **`load_checkpoint(model, path, optimizer=None)`** — dual-format
+  **`load_checkpoint(model, path, optimizer=None)`**: dual-format
   (`.pt` / Lightning `.ckpt`) checkpoint I/O.
 
 The module-level `physioex.train.trainer.seed_everything(seed=42)` seeds Python,
@@ -35,7 +35,7 @@ NumPy and PyTorch RNGs.
 ## Example
 
 The `Trainer` methods are static/class methods, so you call them directly on the
-class — no instance is created:
+class without creating an instance:
 
 ```python
 import torch

@@ -1,19 +1,19 @@
 # Data
 
 The `physioex.data` module turns raw EDF recordings into model-ready tensors
-through a **lazy, content-addressed pipeline**. There is no more preprocessed
+through a lazy, content-addressed pipeline. There is no more preprocessed
 "array" layer and no Lightning data-module: datasets read raw EDF on demand,
 preprocess per channel on the fly, and cache the result to disk.
 
 The public entry points are:
 
-- **`physioex.data.BasePhysioDataset`** — the abstract `torch.utils.data.Dataset`
+- `physioex.data.BasePhysioDataset`: the abstract `torch.utils.data.Dataset`
   base that all concrete datasets inherit from.
-- **`physioex.data.MultiDataset`** — concatenates several datasets into one.
-- **`physioex.data.dict_collate_fn`** — the collate function that batches the
+- `physioex.data.MultiDataset`: concatenates several datasets into one.
+- `physioex.data.dict_collate_fn`: the collate function that batches the
   dict samples for a `DataLoader`.
 
-Concrete datasets are resolved **by name** from a string registry rather than
+Concrete datasets are resolved by name from a string registry rather than
 imported directly. For the full class diagram and how the pieces fit together,
 see the [data-layer architecture](architecture/library/data.md) page.
 
@@ -131,7 +131,7 @@ data.get_n_subjects()  # number of subjects discovered
 data.available_channels()
 ```
 
-Each item is a **dict** (not a `(signal, label)` tuple). The keys are:
+Each item is a dict (not a `(signal, label)` tuple). The keys are:
 
 | Key | Meaning |
 |---|---|

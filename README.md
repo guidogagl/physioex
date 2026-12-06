@@ -32,7 +32,9 @@ understanding what the models learn rather than into re-implementing them.
   prototype methods, and Layer-wise Relevance Propagation for CNN, recurrent
   and transformer models, with conservation diagnostics.
 - **Visualization.** Headless matplotlib views of signals, hypnograms,
-  hypnodensities and attributions, from one 30-s page to the whole night.
+  hypnodensities and attributions, from one 30-s page to the whole night;
+  sleep statistics and Bland-Altman agreement across nights; a whole night as
+  one offline, zoomable HTML file, down to the raw samples; export to MNE.
 
 The full documentation is at <https://guidogagl.github.io/physioex/>.
 
@@ -50,6 +52,10 @@ Optional extras add dependencies that only some features need:
 |---|---|
 | `foundation` | the REVE encoder (`transformers`) |
 | `datasets` | the HomePAP EDF fallback reader (`mne`) |
+| `mne` | export of a night to MNE (`viz.to_mne`) |
+| `hsp` | the HSP I0003 reader (`zarr`) |
+| `viz-interactive` | the offline HTML night browser (`plotly`) |
+| `viz-live` | the live night browser served with Dash (`plotly-resampler`) |
 | `tracking` | TensorBoard and Weights & Biases logging |
 | `explain` | Layer-wise Relevance Propagation (`zennit`) |
 | `gpu-monitor` | GPU monitoring during training (`nvitop`) |
@@ -140,6 +146,25 @@ test = data.get_splits(split="wav2sleep")[2]
 for subject, signals, labels, metadata in rep.iter_nights(data, test[:1]):
     stages = model.predict_night(signals)
 ```
+
+### Look at a night
+
+`physioex.viz` draws a night with its predictions on one time axis, and
+writes the same view as an offline HTML file that zooms down to the samples.
+
+```python
+from physioex.data.datasets import get_dataset
+from physioex.viz import night_from_item, plot_night, night_browser
+
+ds = get_dataset("hmc")(sequence_length=0, channels=["EEG", "EOG", "EMG"])
+night = night_from_item(ds[0], dataset=ds)
+fig, axes = plot_night(night, probs=probs)   # probs: (n_epochs, 5) softmax output
+fig.savefig("night.png", dpi=150)
+night_browser(night, "night.html", probs=probs)  # needs physioex[viz-interactive]
+```
+
+See the Visualization page of the documentation for the conventions, sleep
+statistics, Bland-Altman plots and attribution views.
 
 ## Models
 

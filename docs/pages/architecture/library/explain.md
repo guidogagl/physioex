@@ -4,8 +4,8 @@ orphan: true
 
 # `physioex.explain` — class diagram
 
-The explainability toolkit: **post-hoc attribution** (time / frequency / time-
-frequency), **foundational** concept analysis (CSD), and **prototype** discovery.
+The explainability toolkit: post-hoc attribution (time / frequency / time-
+frequency), foundational concept analysis (CSD), and prototype discovery.
 Source: `physioex/explain/`.
 
 ## Post-hoc attribution
@@ -59,7 +59,7 @@ classDiagram
     STFTSaliency ..> STFTLayer
 ```
 
-Support: `functionizer.py` (`Funct`, `SeqFunct` — wrap a classifier into a scalar
+Support: `functionizer.py` (`Funct`, `SeqFunct`: wrap a classifier into a scalar
 target function), `filters.py` (`filtfilt`, `lowpass_filter`, `highpass_filter`),
 `metrics/` (`complexity`, `localization`, `infidelity`, `tfle`, `tf_concentration`,
 `resolution_product`).
@@ -132,8 +132,8 @@ Module-level: `local.py` (`proj_fn`, `get_prototypes`), `reconstruct.py`
 
 ## Class reference (responsibilities)
 
-- **`Saliency` family** — Captum-style attributors over a scalar target function `f` (built with `Funct`/`SeqFunct`); `IntegratedGradients`/`ExpectedGradients` add baselines/paths.
-- **DFT/STFT variants** — attribute relevance in frequency / time-frequency space via differentiable (I)DFT/(I)STFT layers, subclassing the corresponding time-domain method.
-- **`SpectralGradients`** — path-integral attribution across frequency bands.
-- **`ConceptualSpectralDecomposition`** — decomposes foundation-model embeddings into interpretable spectral concepts; a pluggable `SpecificityStrategy` selects the concepts most specific to a class; returns a `CSDResult` (list of `ConceptAttribution`).
-- **`PrototypeRelevance` / `VQBottleneck`** — prototype relevance (IG-based) and vector-quantized codebook prototypes for concept-level explanation.
+- **`Saliency` family**: Captum-style attributors over a scalar target function `f` (built with `Funct`/`SeqFunct`); `IntegratedGradients`/`ExpectedGradients` add baselines/paths.
+- **DFT/STFT variants**: attribute relevance in frequency / time-frequency space via differentiable (I)DFT/(I)STFT layers, subclassing the corresponding time-domain method.
+- **`SpectralGradients`**: path-integral attribution across frequency bands.
+- **`ConceptualSpectralDecomposition`**: decomposes foundation-model embeddings into interpretable spectral concepts; a pluggable `SpecificityStrategy` selects the concepts most specific to a class; returns a `CSDResult` (list of `ConceptAttribution`).
+- **`PrototypeRelevance` / `VQBottleneck`**: prototype relevance (IG-based) and vector-quantized codebook prototypes for concept-level explanation.
