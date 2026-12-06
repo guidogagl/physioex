@@ -17,13 +17,15 @@ from __future__ import annotations
 import base64
 import json
 import socket
+from dataclasses import replace
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Union
 
 import numpy as np
 
 from ._common import ArrayLike, Night, sort_channels, stage_scheme, to_numpy
-from ._constants import EVENT_STYLE, STAGE_COLORS
+from ._constants import DISPLAY_FILTERS, EVENT_STYLE, NEGATIVE_UP, STAGE_COLORS
+from .signals import _display_filter
 
 #: Candidate pyramid bin widths in seconds, coarse to fine.
 PYRAMID_LEVELS = (30.0, 5.0, 1.0, 0.25, 1 / 16, 1 / 64)
@@ -171,6 +173,8 @@ def night_browser(
     budget_mb: float = 20.0,
     epoch_links: Optional[Dict[int, str]] = None,
     title: Optional[str] = None,
+    filters: bool = True,
+    negative_up: bool = True,
 ) -> Path:
     """Write the night as one self-contained, offline, zoomable HTML file.
 
@@ -186,6 +190,12 @@ def night_browser(
         epoch_links: ``{epoch (0-based): url}``; clicking that epoch in a
             hypnogram opens the url (e.g. a :func:`plot_epoch` PNG written next
             to the HTML, see :func:`export_epoch_pages`).
+        filters: apply the display band-pass of each modality
+            (``DISPLAY_FILTERS``, as in :func:`plot_signals`) to the whole
+            signal before building the envelopes; skipped for channels the
+            pipeline already filtered.
+        negative_up: draw EEG/EOG with negative voltage up (clinical
+            convention, as in :func:`plot_signals`).
 
     Returns:
         The path written.
@@ -199,6 +209,20 @@ def night_browser(
         for s in sort_channels(night.signals, channels)
         if s.available and s.data.size > 1
     ]
+    if filters:
+        sigs = [
+            s
+            if s.prefiltered
+            else replace(
+                s,
+                data=_display_filter(
+                    to_numpy(s.data).astype(float),
+                    s.fs,
+                    DISPLAY_FILTERS.get(s.modality),
+                ),
+            )
+            for s in sigs
+        ]
     p = check_probs(probs) if probs is not None else None
     h = (
         to_numpy(hyp).astype(int).reshape(-1)
@@ -296,7 +320,13 @@ def night_browser(
                 col=1,
             )
             unit = obj.unit if obj.physical and obj.unit else "a.u."
-            fig.update_yaxes(title_text=f"{obj.name} ({unit})", row=r, col=1)
+            flip = negative_up and obj.modality in NEGATIVE_UP
+            fig.update_yaxes(
+                title_text=f"{obj.name} ({unit})" + (", neg. up" if flip else ""),
+                autorange="reversed" if flip else True,
+                row=r,
+                col=1,
+            )
         elif kind == "ref":
             hyp_trace(night.labels, "reference", r, "black")
         elif kind == "hyp":
@@ -354,7 +384,6 @@ def night_browser(
                 tickvals=list(range(len(ev_types))),
                 ticktext=ev_types,
                 autorange="reversed",
-                title_text="events",
                 row=r,
                 col=1,
             )
@@ -390,12 +419,19 @@ def night_browser(
     fig.update_xaxes(range=[0, n_ep * es / 3600.0])
     fig.update_layout(
         height=int(140 * tot + 120),
-        margin=dict(l=110, r=40, t=50, b=40),
+        margin=dict(l=140, r=40, t=90, b=40),
         title=title
         or f"{night.meta.get('id', 'night')} — zoom to refine the signal envelopes",
         template="simple_white",
         hovermode="closest",
-        legend=dict(orientation="h", y=1.02, x=1, xanchor="right"),
+        legend=dict(
+            orientation="h",
+            traceorder="reversed",
+            yanchor="bottom",
+            y=1.0,
+            xanchor="right",
+            x=1.0,
+        ),
     )
     js = (
         _JS.replace("__PYRAMIDS__", json.dumps(pyramids))

@@ -84,7 +84,9 @@ reference and predicted hypnograms, the hypnodensity, event lanes and an
 own-epoch relevance heatmap share one time axis. Each channel is stored as a
 min/max envelope at several bin widths (30 s down to 1/64 s, as far as
 `budget_mb`, default 20 MB, allows), and the file swaps the envelope on every
-zoom. An 8-hour night of 6 channels at 256 Hz takes about 10 MB.
+zoom. An 8-hour night of 6 channels at 256 Hz takes about 10 MB. Display
+filters and negative-up EEG/EOG follow the static plots (`filters=`,
+`negative_up=`).
 
 The finest level is still an envelope. For the samples of a 30-s page use
 `plot_epoch`, or export the pages of the epochs you care about and link them
