@@ -4,7 +4,7 @@
 matplotlib. It is headless-safe: no function calls `plt.show()` or changes the
 backend, and when no target is given the figure is a pyplot-free
 `matplotlib.figure.Figure`, saved with `fig.savefig(...)`. The API is
-**provisional** until physioex 2.1.0.
+provisional until physioex 2.1.0.
 
 ## Which function do I use?
 
@@ -191,8 +191,8 @@ ax = plot_bland_altman(ref, pred, "TST")
 
 ## Attributions
 
-* `plot_attribution_epoch` takes the relevance that explains **one target
-  epoch**: for a sequence model this covers all `L` input epochs, so the
+* `plot_attribution_epoch` takes the relevance that explains one target
+  epoch: for a sequence model this covers all `L` input epochs, so the
   context epochs are faded and the target is framed. The method, baseline and
   explained class go in the title; an LRP `ConservationReport` adds `ΣR/f`
   (median and range over the batch). Signed relevance is averaged over 0.5-s

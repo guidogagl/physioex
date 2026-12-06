@@ -1,14 +1,14 @@
 # Contributing to PhysioEx
 
-Welcome to the PhysioEx project! We appreciate your interest in contributing. 
+Welcome to the PhysioEx project! We appreciate your interest in contributing.
 
 ## Ways to contribute
 
-Numerous avenues exist for contributing to the PhysioEx project, with the most prevalent being the provision of code or enhancements to the documentation. The refinement of the documentation is equally as vital as the augmentation of the library itself.
+You can contribute to PhysioEx in many ways. The most common are code and documentation improvements. Better documentation matters as much as new library features.
 
-Should you discover an error in the documentation, or have implemented improvements, we encourage you to post a new message on the GitHub discussion board or, ideally, submit a GitHub pull request.
+If you find an error in the documentation, or have made an improvement, post a message on the GitHub discussion board or, better, submit a GitHub pull request.
 
-An additional method of contribution involves reporting any issues you encounter, and endorsing issues reported by others that are pertinent to you by giving them a “thumbs up”. Your support in promoting the project is also beneficial: mention the project in your blog posts and articles, provide a link to it from your website, or simply give it a star to indicate your usage of it.
+You can also report issues you encounter, and give a “thumbs up” to issues reported by others that affect you. Promoting the project helps too: mention it in your blog posts and articles, link to it from your website, or give it a star to show you use it.
 
 ### Adviced contributing fields
 
@@ -16,14 +16,14 @@ An additional method of contribution involves reporting any issues you encounter
 2. Adding support for a new deep learning architecture for physiological signal analysis.
 3. Proposing a novel Explainable AI algorithm.
 
-Consider also this other very important fields of contribution:
+Two other fields matter as well:
 
-- Documentation improving, note: check the official [MkDocs Material doc](https://squidfunk.github.io/mkdocs-material/). as reference.
-- Code improving and issues solving.
+- Improving the documentation. The pages are Markdown built with Sphinx and [MyST](https://myst-parser.readthedocs.io/); run `sphinx-build -b html -W docs docs/_build` to check a change.
+- Improving the code and solving issues.
 
 ## How to Contribute
 
-We welcome contributions from everyone. PhysioEx is a GitHub hosted libray, to know more about GitHub collaborative devolpment check their [ufficial doc](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/getting-started/about-collaborative-development-models).To get started, follow these steps:
+We welcome contributions from everyone. PhysioEx is hosted on GitHub. To learn more about collaborative development there, see the [official doc](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/getting-started/about-collaborative-development-models). To get started, follow these steps:
 
 1. Fork the Repository
 
@@ -38,12 +38,12 @@ Fork this repository to your GitHub account by clicking on the 'Fork' button on 
 
 Replace `your-username` with your GitHub username.
 
-4. Make sure to have anaconda or miniconda correctly installed in your machine, then start installing a new virtual enviroment
+4. Make sure anaconda or miniconda is installed on your machine, then create a new virtual environment
 ```bash
     $ conda create -n myenv python==3.10
 ```    
 
-5. Now jump into the enviroment and upgrade pip
+5. Activate the environment and upgrade pip
 ```bash
     $ conda activate myenv
     $ conda install pip
@@ -55,18 +55,18 @@ Replace `your-username` with your GitHub username.
     $ pip install -e .
 ```    
 
-7. Now you need to keep your fork and the original physioex repo in sync creating an upstream:
+7. Keep your fork and the original physioex repo in sync by adding an upstream:
 ```bash
     $ git remote add upstream https://github.com/guidogagl/physioex.git
 ```    
 
 :::{admonition} Check that everything went allright
 :class: warning
-To check that the upstream is correctly setted up, run:
+To check that the upstream is set up correctly, run:
 ```bash
     $ git remote -v
 ```
-And check that the output resembles:
+Then check that the output resembles:
 ```bash
     > origin    https://github.com/your-username/physioex.git (fetch)
 
@@ -79,14 +79,14 @@ And check that the output resembles:
 
 :::{admonition} Keep your fork updated
 :class: tip
-To keep your fork repo updated check the [official doc](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/syncing-a-fork)
+To keep your fork updated, see the [official doc](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/syncing-a-fork)
 :::
 
-8. Write your code & documentation and when it's ready submit a Pull Request! For a step-by-step guide on how to submit a PR check the [GitHub official documentation](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/creating-a-pull-request-from-a-fork)
+8. Write your code and documentation. When it is ready, submit a Pull Request. For a step-by-step guide, see the [GitHub official documentation](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/creating-a-pull-request-from-a-fork)
 
 ## Testing
 
-PhysioEx uses **pytest**. Install the dev extra (`pip install -e .[dev]`) to get
+PhysioEx uses pytest. Install the dev extra (`pip install -e .[dev]`) to get
 `pytest` and `pytest-cov`. The suite mirrors the library layout under `tests/`
 (`tests/data`, `tests/models`, `tests/train`, `tests/explain`), with shared
 fixtures in `tests/conftest.py` and synthetic-data generators in
@@ -109,7 +109,7 @@ pytest tests/models/test_foundation_preproc.py -q
 
 ### Markers
 
-Heavy tests are gated behind markers and **auto-skip / deselect** unless their
+Heavy tests are gated behind markers and auto-skip or deselect unless their
 environment is present, so the default run stays hermetic:
 
 | Marker        | Runs only when…                          | What it covers |
@@ -140,18 +140,18 @@ PHYSIOEX_TEST_HF=1        pytest -m hf
 
 ## Architecture (internals)
 
-Living **class diagrams**, extracted directly from the source and kept in sync
-with the code — a map for contributors of how the library and its test suite are
+Living class diagrams, extracted directly from the source and kept in sync
+with the code. They map how the library and its test suite are
 structured. These are internal references, not needed to *use* PhysioEx.
 
 **Library (Diagram A):**
 
-- [Overview](architecture/library/overview.md) — subsystem map and cross-cutting types
-- [Data](architecture/library/data.md) — datasets, pipeline, cache, readers, events
-- [Models](architecture/library/models.md) — foundation encoders, classic architectures
-- [Train](architecture/library/train.md) — training/eval loop, metrics, logging, CLIs
-- [Explain](architecture/library/explain.md) — post-hoc, foundational (CSD), prototypes
+- [Overview](architecture/library/overview.md): subsystem map and cross-cutting types
+- [Data](architecture/library/data.md): datasets, pipeline, cache, readers, events
+- [Models](architecture/library/models.md): foundation encoders, classic architectures
+- [Train](architecture/library/train.md): training/eval loop, metrics, logging, CLIs
+- [Explain](architecture/library/explain.md): post-hoc, foundational (CSD), prototypes
 
 **Test suite (Diagram B):**
 
-- [Testing suite architecture](architecture/testing/overview.md) — fixtures, factories, markers, test layout
+- [Testing suite architecture](architecture/testing/overview.md): fixtures, factories, markers, test layout

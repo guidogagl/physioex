@@ -4,7 +4,7 @@ orphan: true
 
 # Testing suite architecture (Diagram B)
 
-Living class/structure diagram of the **pytest** test suite. Kept in sync with
+Living class/structure diagram of the pytest test suite. Kept in sync with
 `tests/` at every phase and checked for congruence against the
 [library diagram](../library/overview.md) (Diagram A). Legend: ✅ in place
 (Fase A) · ⏳ planned (Fase B/C).
@@ -112,28 +112,28 @@ flowchart LR
 ## Status (Fase C complete)
 
 Full suite on A30 (`-m "not real_data and not gpu and not hf"`):
-**701 passed, 4 skipped, 14 deselected** (up from 490 after Fase B — +211
+**701 passed, 4 skipped, 14 deselected** (up from 490 after Fase B: +211
 capillary tests). Line coverage over `physioex` ≈ **52%** (HF-gated encoder
 internals, DDP `multidevicetrainer`, checkpoint downloaders and CLI bins are
 legitimately un-exercised in CI; the Fase D gate accounts for this).
 
 **Fase C** added, by subpackage:
 
-- `tests/data/` — `test_modality.py` (`infer_channel_modality` across all
+- `tests/data/`: `test_modality.py` (`infer_channel_modality` across all
   `ModalityType` buckets + hint precedence), `test_multi.py` (`MultiDataset`
   indexing/split/accessors), `test_readers_annotations.py` (`parse_nsrr_xml`,
   `parse_tsv_annotations`, `parse_nsrr_xml_events`, `parse_stages_csv`).
-- `tests/train/` — `test_stats.py` (per-subject aggregation + CM figures),
+- `tests/train/`: `test_stats.py` (per-subject aggregation + CM figures),
   `test_logger.py` (`Logger`/`NoOpLogger`/`build_logger` + CLI helpers),
   `test_progress.py` (progress-bar state, non-TTY path).
-- `tests/models/` — `test_foundation_base.py` (wrapper contract via a fake
+- `tests/models/`: `test_foundation_base.py` (wrapper contract via a fake
   subclass), `test_foundation_preproc.py` (all pure-torch ops),
   `test_foundation_encoders.py` (9 encoders: cheap contract + `@hf` build),
   `test_architectures.py` (Chambon/Tsinalis/SleepTransformer/LSeqSleepNet
   forward shapes), `test_sleep_tokenizer.py`, `test_pretrained_embed_helpers.py`.
-- `tests/explain/` — `foundational/test_specificity.py`,
+- `tests/explain/`: `foundational/test_specificity.py`,
   `foundational/test_sleep_bands.py`, `prototypes/posthoc/test_nmf_vq.py`.
-- `tests/test_api_surface.py` — every `__all__` export importable + console
+- `tests/test_api_surface.py`: every `__all__` export importable + console
   scripts resolve.
 
 Heavy paths are gated: foundation-encoder builds are `@hf`/`@slow`;
