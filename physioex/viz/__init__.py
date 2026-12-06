@@ -17,7 +17,9 @@ Two tiers:
 Inputs are arrays (numpy or torch); ``night_from_item`` turns a whole-night
 dataset item (``sequence_length=0``) into the ``Night`` container used by the
 signal and night views; ``raw_night`` builds it from the raw recording instead
-(native rate, physical units). ``to_mne`` exports a night to MNE. The API is provisional until physioex 2.1.0.
+(native rate, physical units). ``to_mne`` exports a night to MNE. ``night_browser`` writes an offline
+interactive HTML of a night (plotly) and ``night_app`` serves a live one
+(plotly-resampler); both import their optional dependency lazily. The API is provisional until physioex 2.1.0.
 """
 
 from ._common import Night, Signal, night_from_item, raw_night
@@ -37,6 +39,12 @@ from .attribution import (
     sg_band_edges,
 )
 from .mne_bridge import to_mne
+from .interactive import (
+    export_epoch_pages,
+    night_app,
+    night_browser,
+    top_relevance_epochs,
+)
 from .hypnogram import plot_confidence, plot_hypnodensity, plot_hypnogram
 from .night import plot_night
 from .signals import multitaper_spectrogram, plot_epoch, plot_signals, plot_spectrogram
@@ -53,4 +61,6 @@ __all__ = [
     "plot_bland_altman",
     "raw_night",
     "to_mne",
+    "night_browser",
+    "night_app",
 ]
