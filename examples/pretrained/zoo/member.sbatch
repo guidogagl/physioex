@@ -115,8 +115,22 @@ for ST in S2 S3; do
   done_ $RUN/${ST}_F && continue
   INIT=(); [ $ST = S3 ] && INIT=(--init $RUN/S2_F)
   ARGS=("${S2_ARGS[@]}"); [ $ST = S3 ] && ARGS=("${S3_ARGS[@]}")
-  $MM --stage $ST "${INIT[@]}" "${ARGS[@]}" --out $RUN/${ST}_F --resume --suspend-minutes $(( $(left) - 420 )) \
-    || { log "$ST FAILED"; exit 1; }
+  # Watchdog: a process that stops writing its log for 90 min is hung (seen twice on slstm-gru S2 on SHHS: GPU idle,
+  # memory held, no error). It is killed and the job resubmits itself to resume from the periodic last.pt.
+  rm -f $RUN/${ST}_F/.hung
+  $MM --stage $ST "${INIT[@]}" "${ARGS[@]}" --out $RUN/${ST}_F --resume --suspend-minutes $(( $(left) - 420 )) &
+  pid=$!
+  ( while sleep 300; do
+      f=$RUN/${ST}_F/train.log
+      if [ -f $f ] && [ $(( $(date +%s) - $(stat -c %Y $f) )) -gt 5400 ]; then
+        touch $RUN/${ST}_F/.hung; log "$ST log silent for 90 min: killing $pid"
+        kill $pid; sleep 60; kill -9 $pid 2>/dev/null; break
+      fi
+    done ) &
+  wpid=$!
+  wait $pid; rc=$?; kill $wpid 2>/dev/null
+  if [ -f $RUN/${ST}_F/.hung ]; then resubmit "$ST hung"; fi
+  [ $rc -eq 0 ] || { log "$ST FAILED"; exit 1; }
   done_ $RUN/${ST}_F || { suspended_ $RUN/${ST}_F && resubmit "$ST suspended"; log "$ST FAILED"; exit 1; }
 done
 log "framework done"
