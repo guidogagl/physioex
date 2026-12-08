@@ -24,6 +24,7 @@ dependencies = [
     "h5py>=3.8.0",
 
     "huggingface_hub>=0.34.0",
+    "safetensors>=0.4.0",
     "captum>=0.6.0",
     "loguru>=0.7.0",
     "pyedflib>=0.1.42",

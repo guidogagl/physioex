@@ -12,6 +12,7 @@ Preprocessing (pure PyTorch, differentiable):
 """
 from __future__ import annotations
 
+import inspect
 import logging
 from typing import Dict, List, Tuple
 
@@ -163,6 +164,69 @@ def _extract_state_dict(payload) -> dict:
     return cleaned
 
 
+_HUB_REPO = "braindecode/braindecode-bendr"
+_HUB_FILE = "model.safetensors"
+# Keys of the unused classification head: absent / extra by design.
+_HEAD_PREFIX = "final_layer."
+
+
+def _construct_bendr(bendr_cls) -> nn.Module:
+    """Build braindecode's BENDR (encoder only) across braindecode versions.
+
+    ``n_chans_pretrained`` existed in some releases and was removed in others;
+    only the keyword arguments the installed signature accepts are passed.
+    """
+    n_chans = len(_BENDR_TARGET_CHANNELS)
+    wanted = dict(
+        n_chans=n_chans,
+        n_chans_pretrained=n_chans,
+        n_times=7680,  # 30s x 256Hz
+        input_window_seconds=30.0,
+        sfreq=256.0,
+        n_outputs=1,
+        final_layer=False,
+        encoder_only=True,
+    )
+    params = inspect.signature(bendr_cls.__init__).parameters
+    if any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values()):
+        kwargs = wanted
+    else:
+        kwargs = {k: v for k, v in wanted.items() if k in params}
+    return bendr_cls(**kwargs)
+
+
+def _fetch_hub_state() -> dict:
+    """Download (cached by huggingface_hub) the BENDR weights as a state dict."""
+    from huggingface_hub import hf_hub_download
+    from safetensors.torch import load_file
+
+    path = hf_hub_download(repo_id=_HUB_REPO, filename=_HUB_FILE)
+    return load_file(path)
+
+
+def _load_bendr_state(model: nn.Module, state: dict) -> None:
+    """Load ``state`` into ``model`` and fail loudly when it does not fit.
+
+    Raises RuntimeError if the load is empty or if any encoder/contextualizer
+    key of the model is missing from ``state``. Unexpected keys of the unused
+    classification head are ignored; other unexpected keys are logged.
+    """
+    result = model.load_state_dict(state, strict=False)
+    missing = [k for k in result.missing_keys if not k.startswith(_HEAD_PREFIX)]
+    unexpected = [k for k in result.unexpected_keys if not k.startswith(_HEAD_PREFIX)]
+    n_model = len(model.state_dict())
+    n_loaded = n_model - len(result.missing_keys)
+    if n_loaded <= 0 or missing:
+        raise RuntimeError(
+            f"BENDR weights do not fit the model: {len(missing)} of {n_model} "
+            f"keys missing (e.g. {missing[:5]}), {len(unexpected)} unexpected "
+            f"(e.g. {unexpected[:5]}). Refusing to continue with partly random "
+            f"weights."
+        )
+    if unexpected:
+        logger.warning("BENDR: ignoring unexpected checkpoint keys: %s", unexpected[:5])
+
+
 class BENDREncoder(FoundationEncoder):
     """BENDR maps input channels to a fixed 20-channel 10-20 layout."""
 
@@ -198,55 +262,28 @@ class BENDREncoder(FoundationEncoder):
     def _build_encoder(self, **kwargs) -> nn.Module:
         from braindecode.models import BENDR
 
-        n_chans = len(_BENDR_TARGET_CHANNELS)
-        target_len = 7680  # 30s × 256Hz
-        model = BENDR(
-            n_chans=n_chans,
-            n_chans_pretrained=n_chans,
-            n_times=target_len,
-            input_window_seconds=30.0,
-            sfreq=256.0,
-            n_outputs=1,
-            final_layer=False,
-            encoder_only=True,
-        )
-        return model
+        return _construct_bendr(BENDR)
 
     def _get_embedding_dim(self) -> int:
         return 2048
 
     def _load_pretrained(self, checkpoint_path: str | None) -> None:
         if checkpoint_path is None:
-            # Try from_pretrained via HuggingFace
-            from braindecode.models import BENDR
-
-            n_chans = len(_BENDR_TARGET_CHANNELS)
             try:
-                model = BENDR.from_pretrained(
-                    "braindecode/braindecode-bendr",
-                    n_chans=n_chans,
-                    n_chans_pretrained=n_chans,
-                    n_times=7680,
-                    input_window_seconds=30.0,
-                    sfreq=256.0,
-                    n_outputs=1,
-                    final_layer=False,
-                    encoder_only=True,
-                    strict=False,
-                )
-                self.encoder.load_state_dict(model.state_dict(), strict=False)
+                state = _fetch_hub_state()
             except Exception as exc:
-                logger.warning(
-                    "BENDR pretrained weights could not be loaded (%s: %s); "
-                    "falling back to RANDOM initialization. Embeddings will not "
-                    "reflect the pretrained model.",
-                    type(exc).__name__,
-                    exc,
-                )
-            return
-        payload = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
-        state = _extract_state_dict(payload)
-        self.encoder.load_state_dict(state, strict=False)
+                raise RuntimeError(
+                    f"BENDR pretrained weights could not be fetched from "
+                    f"{_HUB_REPO} ({type(exc).__name__}: {exc}). Not falling "
+                    f"back to random initialization; pass checkpoint_path or "
+                    f"make the weights available offline."
+                ) from exc
+        else:
+            payload = torch.load(
+                checkpoint_path, map_location="cpu", weights_only=False
+            )
+            state = _extract_state_dict(payload)
+        _load_bendr_state(self.encoder, state)
 
     def _preprocess(self, x: torch.Tensor) -> torch.Tensor:
         """(B, C, T) -> (B, 20, T) with DC removal + layout mapping + minmax."""
