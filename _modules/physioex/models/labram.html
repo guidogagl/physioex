@@ -407,7 +407,14 @@ window.addEventListener("load", () => mermaid.run());
 <span class="sd">Variable channel count with channel-aware position embeddings.</span>
 <span class="sd">Maps input channels to LABRAM_CHANNEL_ORDER for correct pos embed slicing.</span>
 
-<span class="sd">Embeddings: forward_features -&gt; (B, 200).</span>
+<span class="sd">Embeddings: mean of the patch tokens (CLS row excluded) after the final</span>
+<span class="sd">``norm`` of the checkpoint, followed by ``fc_norm`` when the checkpoint has a</span>
+<span class="sd">trained one -&gt; (B, 200). This is the readout of the original fine-tuning code;</span>
+<span class="sd">the CLS token is not trained by LaBraM's masked-patch pretraining.</span>
+
+<span class="sd">Default weights: the ORIGINAL ``labram-base.pth`` (935963004/LaBraM). The</span>
+<span class="sd">braindecode HF re-export differs in the MLP weights of all 12 blocks and has no</span>
+<span class="sd">final ``norm``. It can still be used through ``checkpoint_path``.</span>
 
 <span class="sd">Preprocessing (pure PyTorch, differentiable):</span>
 <span class="sd">  1. Strip all-zero channels</span>
@@ -416,7 +423,9 @@ window.addEventListener("load", () => mermaid.run());
 <span class="sd">"""</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">inspect</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Set</span><span class="p">,</span> <span class="n">Tuple</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
@@ -430,6 +439,7 @@ window.addEventListener("load", () => mermaid.run());
 <span class="n">_PRETRAIN_SFREQ</span> <span class="o">=</span> <span class="mf">200.0</span>
 <span class="n">_PRETRAIN_PATCH</span> <span class="o">=</span> <span class="mi">200</span>  <span class="c1"># 1 s at 200 Hz</span>
 <span class="n">_SCALE_DIVISOR</span> <span class="o">=</span> <span class="mf">100.0</span>
+<span class="n">_EMBED_DIM</span> <span class="o">=</span> <span class="mi">200</span>
 
 <span class="c1"># Weight-load allowlist</span>
 <span class="n">_ALLOWED_MISSING</span><span class="p">:</span> <span class="n">Set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
@@ -438,7 +448,7 @@ window.addEventListener("load", () => mermaid.run());
     <span class="s2">"position_embedding"</span><span class="p">,</span>
     <span class="s2">"temporal_embedding"</span><span class="p">,</span>
 <span class="p">}</span>
-<span class="n">_ALLOWED_UNEXPECTED_PREFIXES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"mask_token"</span><span class="p">,</span> <span class="s2">"lm_head"</span><span class="p">)</span>
+<span class="n">_ALLOWED_UNEXPECTED_PREFIXES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"mask_token"</span><span class="p">,</span> <span class="s2">"lm_head"</span><span class="p">,</span> <span class="s2">"final_layer"</span><span class="p">)</span>
 <span class="n">_ALLOWED_UNEXPECTED_SUBSTRINGS</span> <span class="o">=</span> <span class="p">(</span>
     <span class="s2">".gamma_1"</span><span class="p">,</span>
     <span class="s2">".gamma_2"</span><span class="p">,</span>
@@ -545,6 +555,18 @@ window.addEventListener("load", () => mermaid.run());
         <span class="n">state</span> <span class="o">=</span> <span class="n">_unwrap_state_dict</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>
         <span class="n">state</span> <span class="o">=</span> <span class="n">_remap_labram_keys</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
 
+        <span class="c1"># fc_norm (trained only in fine-tuned checkpoints) is applied by the</span>
+        <span class="c1"># wrapper on the patch-token mean; it is not loaded into braindecode.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_fc_norm_state</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="p">{</span>
+                <span class="s2">"weight"</span><span class="p">:</span> <span class="n">state</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"fc_norm.weight"</span><span class="p">)</span><span class="o">.</span><span class="n">cpu</span><span class="p">(),</span>
+                <span class="s2">"bias"</span><span class="p">:</span> <span class="n">state</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"fc_norm.bias"</span><span class="p">)</span><span class="o">.</span><span class="n">cpu</span><span class="p">(),</span>
+            <span class="p">}</span>
+            <span class="k">if</span> <span class="s2">"fc_norm.weight"</span> <span class="ow">in</span> <span class="n">state</span> <span class="ow">and</span> <span class="s2">"fc_norm.bias"</span> <span class="ow">in</span> <span class="n">state</span>
+            <span class="k">else</span> <span class="kc">None</span>
+        <span class="p">)</span>
+        <span class="n">state</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">state</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">k</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"fc_norm."</span><span class="p">)}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_has_final_norm</span> <span class="o">=</span> <span class="s2">"norm.weight"</span> <span class="ow">in</span> <span class="n">state</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_pretrained_pos_embed</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"position_embedding"</span><span class="p">)</span><span class="o">.</span><span class="n">cpu</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_pretrained_temp_embed</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">state</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"temporal_embedding"</span><span class="p">)</span><span class="o">.</span><span class="n">cpu</span><span class="p">()</span>
@@ -564,11 +586,38 @@ window.addEventListener("load", () => mermaid.run());
         <span class="bp">self</span><span class="o">.</span><span class="n">_built_n_chans</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_input_chans</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
 
+        <span class="c1"># Time embedding has one row per second of a channel: windows longer than</span>
+        <span class="c1"># the pretrained range get stretched positions.</span>
+        <span class="n">window_s</span> <span class="o">=</span> <span class="mi">6000</span> <span class="o">//</span> <span class="n">_PRETRAIN_PATCH</span>
+        <span class="n">pretrain_rows</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_pretrained_temp_embed</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pretrained_temp_embed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="k">else</span> <span class="kc">None</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">pretrain_rows</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">window_s</span> <span class="o">&gt;</span> <span class="n">pretrain_rows</span><span class="p">:</span>
+            <span class="n">msg</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"LaBraM: the </span><span class="si">{</span><span class="n">window_s</span><span class="si">}</span><span class="s2"> s window exceeds the </span><span class="si">{</span><span class="n">pretrain_rows</span><span class="si">}</span><span class="s2"> s "</span>
+                <span class="sa">f</span><span class="s2">"per channel seen in pretraining; the </span><span class="si">{</span><span class="n">pretrain_rows</span><span class="si">}</span><span class="s2">-row time "</span>
+                <span class="sa">f</span><span class="s2">"embedding is linearly interpolated to </span><span class="si">{</span><span class="n">window_s</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2"> rows, "</span>
+                <span class="sa">f</span><span class="s2">"which stretches the positions. Embeddings are outside the "</span>
+                <span class="sa">f</span><span class="s2">"pretrained range (use windows of at most </span><span class="si">{</span><span class="n">pretrain_rows</span><span class="si">}</span><span class="s2"> s)."</span>
+            <span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="ne">UserWarning</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
             <span class="n">in_chan</span><span class="o">=</span><span class="n">in_chan</span><span class="p">,</span>
             <span class="n">checkpoint_path</span><span class="o">=</span><span class="n">resolved</span><span class="p">,</span>
             <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
-        <span class="p">)</span></div>
+        <span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">fc_norm</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fc_norm_state</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">fc_norm</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">LayerNorm</span><span class="p">(</span><span class="n">_EMBED_DIM</span><span class="p">,</span> <span class="n">eps</span><span class="o">=</span><span class="mf">1e-6</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">fc_norm</span><span class="o">.</span><span class="n">load_state_dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_fc_norm_state</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">fc_norm</span><span class="o">.</span><span class="n">parameters</span><span class="p">():</span>
+                <span class="n">p</span><span class="o">.</span><span class="n">requires_grad</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">fc_norm</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_build_encoder</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">:</span>
@@ -584,19 +633,33 @@ window.addEventListener("load", () => mermaid.run());
         <span class="n">n_times</span> <span class="o">=</span> <span class="mi">6000</span>  <span class="c1"># 30s × 200Hz</span>
         <span class="n">n_time_patches</span> <span class="o">=</span> <span class="n">n_times</span> <span class="o">//</span> <span class="n">_PRETRAIN_PATCH</span>
 
-        <span class="n">model</span> <span class="o">=</span> <span class="n">Labram</span><span class="p">(</span>
+        <span class="n">kwargs</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
             <span class="n">n_times</span><span class="o">=</span><span class="n">n_times</span><span class="p">,</span>
             <span class="n">n_chans</span><span class="o">=</span><span class="n">n_chans</span><span class="p">,</span>
             <span class="n">sfreq</span><span class="o">=</span><span class="n">_PRETRAIN_SFREQ</span><span class="p">,</span>
             <span class="n">n_outputs</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
         <span class="p">)</span>
+        <span class="c1"># braindecode &gt;= 2: default use_mean_pooling=True swaps the final norm for</span>
+        <span class="c1"># an fc_norm. The wrapper does the readout itself, so keep the final norm.</span>
+        <span class="k">if</span> <span class="s2">"use_mean_pooling"</span> <span class="ow">in</span> <span class="n">inspect</span><span class="o">.</span><span class="n">signature</span><span class="p">(</span><span class="n">Labram</span><span class="o">.</span><span class="fm">__init__</span><span class="p">)</span><span class="o">.</span><span class="n">parameters</span><span class="p">:</span>
+            <span class="n">kwargs</span><span class="p">[</span><span class="s2">"use_mean_pooling"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="n">model</span> <span class="o">=</span> <span class="n">Labram</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
         <span class="n">model</span><span class="o">.</span><span class="n">patch_embed</span><span class="o">.</span><span class="n">segment_patch</span><span class="o">.</span><span class="n">learned_patcher</span> <span class="o">=</span> <span class="kc">False</span>
 
         <span class="c1"># Load weights (strict with allowlist)</span>
         <span class="n">missing</span><span class="p">,</span> <span class="n">unexpected</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">load_state_dict</span><span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_state_for_loading</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">False</span>
         <span class="p">)</span>
-        <span class="n">real_missing</span> <span class="o">=</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">missing</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_ALLOWED_MISSING</span><span class="p">]</span>
+        <span class="n">has_norm</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_has_final_norm"</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+        <span class="n">fine_tuned</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_fc_norm_state"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">has_norm</span> <span class="ow">and</span> <span class="n">fine_tuned</span><span class="p">:</span>
+            <span class="c1"># Fine-tuned layout (no final norm, trained fc_norm): the readout is</span>
+            <span class="c1"># fc_norm(mean(tokens)); the untrained final norm must not act.</span>
+            <span class="n">model</span><span class="o">.</span><span class="n">norm</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Identity</span><span class="p">()</span>
+        <span class="n">allowed</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">_ALLOWED_MISSING</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">has_norm</span> <span class="ow">and</span> <span class="n">fine_tuned</span><span class="p">:</span>
+            <span class="n">allowed</span> <span class="o">|=</span> <span class="p">{</span><span class="s2">"norm.weight"</span><span class="p">,</span> <span class="s2">"norm.bias"</span><span class="p">}</span>
+        <span class="n">real_missing</span> <span class="o">=</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">missing</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">allowed</span><span class="p">]</span>
         <span class="n">real_unexpected</span> <span class="o">=</span> <span class="p">[</span>
             <span class="n">k</span>
             <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">unexpected</span>
@@ -686,9 +749,12 @@ window.addEventListener("load", () => mermaid.run());
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_encode</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""(B, C', T) -&gt; (B, 200) embeddings."""</span>
-        <span class="n">features</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">encoder</span><span class="o">.</span><span class="n">forward_features</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">input_chans</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_input_chans</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">features</span><span class="o">.</span><span class="n">ndim</span> <span class="o">&gt;</span> <span class="mi">2</span><span class="p">:</span>
-            <span class="n">features</span> <span class="o">=</span> <span class="n">features</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">tokens</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">encoder</span><span class="o">.</span><span class="n">forward_features</span><span class="p">(</span>
+            <span class="n">x</span><span class="p">,</span> <span class="n">input_chans</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_input_chans</span><span class="p">,</span> <span class="n">return_all_tokens</span><span class="o">=</span><span class="kc">True</span>
+        <span class="p">)</span>  <span class="c1"># (B, 1 + N, D): CLS row first, after the final norm</span>
+        <span class="n">features</span> <span class="o">=</span> <span class="n">tokens</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:]</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">fc_norm</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">features</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fc_norm</span><span class="p">(</span><span class="n">features</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">features</span></div>
 
 </pre></div>

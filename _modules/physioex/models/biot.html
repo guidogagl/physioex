@@ -404,8 +404,11 @@ window.addEventListener("load", () => mermaid.run());
 <span></span><span class="sd">"""BIOT — Biosignal IO Transformer (Yang et al., NeurIPS 2023).</span>
 
 <span class="sd">Pure encoder: (B, L, C, T) -&gt; (B, L, D)</span>
-<span class="sd">Fixed 16-channel double-banana montage. Derives bipolar pairs from</span>
-<span class="sd">available unipolar electrodes. Per-channel q95 normalization.</span>
+<span class="sd">Fixed 16-slot double-banana montage. Derives bipolar pairs from</span>
+<span class="sd">available unipolar electrodes. Per-channel q95 normalization. Slots that</span>
+<span class="sd">receive no signal are DROPPED from the transformer sequence (paper sec. 2.1,</span>
+<span class="sd">original ``n_channel_offset``); pass ``drop_missing_channels=False`` to get</span>
+<span class="sd">the legacy behaviour (zero-padded slots take part in attention).</span>
 
 <span class="sd">Embeddings: encoder internal mean -&gt; (B, 256).</span>
 
@@ -533,6 +536,55 @@ window.addEventListener("load", () => mermaid.run());
     <span class="k">return</span> <span class="n">mapped</span><span class="p">,</span> <span class="n">active</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_drop_index_key</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">core</span><span class="p">:</span> <span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Remove the ``index`` entry of the original BIOT checkpoints.</span>
+
+<span class="sd">    The original code keeps ``index = Parameter(arange(n))`` (so it is in the</span>
+<span class="sd">    state dict); braindecode registers it as a non-persistent buffer. The entry</span>
+<span class="sd">    is dropped only after checking it is exactly ``arange(n)``.</span>
+<span class="sd">    """</span>
+    <span class="n">key</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"index"</span><span class="p">,</span> <span class="s2">"encoder.index"</span><span class="p">)</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">state</span><span class="p">),</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">key</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">state</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="n">core</span><span class="o">.</span><span class="n">channel_tokens</span><span class="o">.</span><span class="n">num_embeddings</span>
+    <span class="n">idx</span> <span class="o">=</span> <span class="n">state</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">idx</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">(</span><span class="n">n</span><span class="p">,)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">torch</span><span class="o">.</span><span class="n">equal</span><span class="p">(</span>
+        <span class="n">idx</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span><span class="o">.</span><span class="n">cpu</span><span class="p">()</span><span class="o">.</span><span class="n">long</span><span class="p">(),</span> <span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">long</span><span class="p">)</span>
+    <span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"BIOT checkpoint 'index' is not arange(</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">); refusing to drop it."</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">state</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="n">key</span><span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_encode_active_slots</span><span class="p">(</span>
+    <span class="n">core</span><span class="p">:</span> <span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="n">active</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""BIOT encoder forward over the active slots only.</span>
+
+<span class="sd">    Same computation as braindecode's ``_BIOTEncoder.forward`` (checked by a</span>
+<span class="sd">    test with all slots active) but the channel token of each kept channel is</span>
+<span class="sd">    the one of its montage slot, and the other slots produce no token.</span>
+<span class="sd">    """</span>
+    <span class="n">B</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">T</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">active</span><span class="p">)</span>
+    <span class="n">sub</span> <span class="o">=</span> <span class="n">x</span><span class="p">[:,</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">active</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">x</span><span class="o">.</span><span class="n">device</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">long</span><span class="p">),</span> <span class="p">:]</span>
+    <span class="n">spec</span> <span class="o">=</span> <span class="n">core</span><span class="o">.</span><span class="n">stft</span><span class="p">(</span><span class="n">sub</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">n</span> <span class="o">*</span> <span class="n">B</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">T</span><span class="p">))</span>
+    <span class="n">spec</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">unflatten</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="p">[</span><span class="n">n</span><span class="p">,</span> <span class="n">B</span><span class="p">])</span>
+    <span class="n">seq</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">j</span><span class="p">,</span> <span class="n">slot</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">active</span><span class="p">):</span>
+        <span class="n">emb</span> <span class="o">=</span> <span class="n">core</span><span class="o">.</span><span class="n">patch_embedding</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="n">j</span><span class="p">])</span>
+        <span class="n">ts</span> <span class="o">=</span> <span class="n">emb</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">tok</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">core</span><span class="o">.</span><span class="n">channel_tokens</span><span class="p">(</span><span class="n">core</span><span class="o">.</span><span class="n">index</span><span class="p">[</span><span class="n">slot</span><span class="p">])</span>
+            <span class="o">.</span><span class="n">unsqueeze</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+            <span class="o">.</span><span class="n">unsqueeze</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+            <span class="o">.</span><span class="n">repeat</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">ts</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">seq</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">core</span><span class="o">.</span><span class="n">positional_encoding</span><span class="p">(</span><span class="n">emb</span> <span class="o">+</span> <span class="n">tok</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">core</span><span class="o">.</span><span class="n">transformer</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">cat</span><span class="p">(</span><span class="n">seq</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+
+
 <div class="viewcode-block" id="BIOTEncoder">
 <a class="viewcode-back" href="../../../api/_generated/physioex.models.BIOTEncoder.html#physioex.models.BIOTEncoder">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">BIOTEncoder</span><span class="p">(</span><span class="n">FoundationEncoder</span><span class="p">):</span>
@@ -550,10 +602,13 @@ window.addEventListener("load", () => mermaid.run());
         <span class="n">checkpoint_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">channel_names</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">channel_map</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">drop_missing_channels</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
         <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.models.foundation_checkpoints</span><span class="w"> </span><span class="kn">import</span> <span class="n">ensure_checkpoint</span>
 
+        <span class="bp">self</span><span class="o">.</span><span class="n">_drop_missing</span> <span class="o">=</span> <span class="n">drop_missing_channels</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_active_slots</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_channel_names</span> <span class="o">=</span> <span class="n">channel_names</span> <span class="ow">or</span> <span class="p">[]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_channel_map</span> <span class="o">=</span> <span class="n">channel_map</span> <span class="ow">or</span> <span class="p">{}</span>
         <span class="n">resolved</span> <span class="o">=</span> <span class="n">ensure_checkpoint</span><span class="p">(</span><span class="s2">"biot"</span><span class="p">,</span> <span class="n">checkpoint_path</span><span class="p">)</span>
@@ -591,6 +646,7 @@ window.addEventListener("load", () => mermaid.run());
             <span class="k">return</span>
         <span class="n">state</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">checkpoint_path</span><span class="p">,</span> <span class="n">map_location</span><span class="o">=</span><span class="s2">"cpu"</span><span class="p">,</span> <span class="n">weights_only</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
         <span class="n">state</span> <span class="o">=</span> <span class="n">_strip_encoder_prefix</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
+        <span class="n">state</span> <span class="o">=</span> <span class="n">_drop_index_key</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">encoder</span><span class="o">.</span><span class="n">encoder</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">encoder</span><span class="o">.</span><span class="n">encoder</span><span class="o">.</span><span class="n">load_state_dict</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_preprocess</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">:</span>
@@ -599,6 +655,7 @@ window.addEventListener("load", () => mermaid.run());
 
         <span class="c1"># Map to 16-channel double-banana layout</span>
         <span class="n">x</span><span class="p">,</span> <span class="n">active</span> <span class="o">=</span> <span class="n">_map_to_biot_layout</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolved_names</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_active_slots</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">active</span><span class="p">)</span>
 
         <span class="c1"># q95 normalization only on active (non-zero-padded) channels</span>
         <span class="k">if</span> <span class="n">active</span><span class="p">:</span>
@@ -611,6 +668,25 @@ window.addEventListener("load", () => mermaid.run());
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_encode</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""(B, 16, T) -&gt; (B, 256) embeddings."""</span>
+        <span class="n">core</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">encoder</span><span class="o">.</span><span class="n">encoder</span>
+        <span class="n">active</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_active_slots</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_drop_missing</span>
+            <span class="ow">and</span> <span class="n">active</span>
+            <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">active</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+            <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span>
+                <span class="nb">hasattr</span><span class="p">(</span><span class="n">core</span><span class="p">,</span> <span class="n">a</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="p">(</span>
+                    <span class="s2">"stft"</span><span class="p">,</span>
+                    <span class="s2">"patch_embedding"</span><span class="p">,</span>
+                    <span class="s2">"channel_tokens"</span><span class="p">,</span>
+                    <span class="s2">"index"</span><span class="p">,</span>
+                    <span class="s2">"positional_encoding"</span><span class="p">,</span>
+                    <span class="s2">"transformer"</span><span class="p">,</span>
+                <span class="p">)</span>
+            <span class="p">)</span>
+        <span class="p">):</span>
+            <span class="k">return</span> <span class="n">_encode_active_slots</span><span class="p">(</span><span class="n">core</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">active</span><span class="p">))</span>
         <span class="n">_</span><span class="p">,</span> <span class="n">emb</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">encoder</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>  <span class="c1"># BIOT returns (logits, embeddings)</span>
         <span class="k">return</span> <span class="n">emb</span></div>
 
