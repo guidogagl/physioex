@@ -44,6 +44,12 @@ _BIPOLAR_TO_STANDARD = {
     "O2-A1": "O2",
     "F3-A2": "F3",
     "F4-A1": "F4",
+    "C3-M2": "C3",
+    "C4-M1": "C4",
+    "O1-M2": "O1",
+    "O2-M1": "O2",
+    "F3-M2": "F3",
+    "F4-M1": "F4",
     "FZ-CZ": "FZ",
     "CZ-PZ": "PZ",
     "T3": "T7",
@@ -51,6 +57,24 @@ _BIPOLAR_TO_STANDARD = {
     "T5": "P7",
     "T6": "P8",
 }
+
+
+# Mastoid / earlobe references: "C4-M1", "C3-M2", "O1-M2", "F3-A2", ... The
+# position bank has electrode positions only, so the reference is dropped.
+_REFERENCE_SUFFIXES = ("M1", "M2", "A1", "A2")
+
+
+def _to_standard_name(name: str) -> str:
+    """Map a channel name to the 10-20 name the REVE position bank knows."""
+    if name in _BIPOLAR_TO_STANDARD:
+        return _BIPOLAR_TO_STANDARD[name]
+    upper = name.strip().upper()
+    if upper in _BIPOLAR_TO_STANDARD:
+        return _BIPOLAR_TO_STANDARD[upper]
+    head, sep, tail = upper.partition("-")
+    if sep and tail in _REFERENCE_SUFFIXES and head:
+        return _BIPOLAR_TO_STANDARD.get(head, head)
+    return name
 
 
 class REVEEncoder(FoundationEncoder):
@@ -81,7 +105,7 @@ class REVEEncoder(FoundationEncoder):
         )
         # Resolve to standard 10-20 names for position bank
         self._standard_names = (
-            [_BIPOLAR_TO_STANDARD.get(n, n) for n in self._resolved_names]
+            [_to_standard_name(n) for n in self._resolved_names]
             if self._resolved_names
             else ["Fpz"]
         )
