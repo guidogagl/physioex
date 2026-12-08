@@ -1,8 +1,11 @@
 """BIOT — Biosignal IO Transformer (Yang et al., NeurIPS 2023).
 
 Pure encoder: (B, L, C, T) -> (B, L, D)
-Fixed 16-channel double-banana montage. Derives bipolar pairs from
-available unipolar electrodes. Per-channel q95 normalization.
+Fixed 16-slot double-banana montage. Derives bipolar pairs from
+available unipolar electrodes. Per-channel q95 normalization. Slots that
+receive no signal are DROPPED from the transformer sequence (paper sec. 2.1,
+original ``n_channel_offset``); pass ``drop_missing_channels=False`` to get
+the legacy behaviour (zero-padded slots take part in attention).
 
 Embeddings: encoder internal mean -> (B, 256).
 
@@ -130,6 +133,55 @@ def _map_to_biot_layout(
     return mapped, active
 
 
+def _drop_index_key(state: dict, core: nn.Module) -> dict:
+    """Remove the ``index`` entry of the original BIOT checkpoints.
+
+    The original code keeps ``index = Parameter(arange(n))`` (so it is in the
+    state dict); braindecode registers it as a non-persistent buffer. The entry
+    is dropped only after checking it is exactly ``arange(n)``.
+    """
+    key = next((k for k in ("index", "encoder.index") if k in state), None)
+    if key is None:
+        return state
+    n = core.channel_tokens.num_embeddings
+    idx = state[key]
+    if idx.shape != (n,) or not torch.equal(
+        idx.detach().cpu().long(), torch.arange(n, dtype=torch.long)
+    ):
+        raise ValueError(
+            f"BIOT checkpoint 'index' is not arange({n}); refusing to drop it."
+        )
+    return {k: v for k, v in state.items() if k != key}
+
+
+def _encode_active_slots(
+    core: nn.Module, x: torch.Tensor, active: List[int]
+) -> torch.Tensor:
+    """BIOT encoder forward over the active slots only.
+
+    Same computation as braindecode's ``_BIOTEncoder.forward`` (checked by a
+    test with all slots active) but the channel token of each kept channel is
+    the one of its montage slot, and the other slots produce no token.
+    """
+    B, _, T = x.shape
+    n = len(active)
+    sub = x[:, torch.tensor(active, device=x.device, dtype=torch.long), :]
+    spec = core.stft(sub.transpose(0, 1).reshape(n * B, 1, T))
+    spec = spec.unflatten(0, [n, B])
+    seq = []
+    for j, slot in enumerate(active):
+        emb = core.patch_embedding(spec[j])
+        ts = emb.shape[1]
+        tok = (
+            core.channel_tokens(core.index[slot])
+            .unsqueeze(0)
+            .unsqueeze(0)
+            .repeat(B, ts, 1)
+        )
+        seq.append(core.positional_encoding(emb + tok))
+    return core.transformer(torch.cat(seq, dim=1)).mean(dim=1)
+
+
 class BIOTEncoder(FoundationEncoder):
     """BIOT with 16-channel double-banana layout + q95 normalization."""
 
@@ -143,10 +195,13 @@ class BIOTEncoder(FoundationEncoder):
         checkpoint_path: str | None = None,
         channel_names=None,
         channel_map=None,
+        drop_missing_channels: bool = True,
         **kwargs,
     ):
         from physioex.models.foundation_checkpoints import ensure_checkpoint
 
+        self._drop_missing = drop_missing_channels
+        self._active_slots: Optional[List[int]] = None
         self._channel_names = channel_names or []
         self._channel_map = channel_map or {}
         resolved = ensure_checkpoint("biot", checkpoint_path)
@@ -183,6 +238,7 @@ class BIOTEncoder(FoundationEncoder):
             return
         state = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
         state = _strip_encoder_prefix(state)
+        state = _drop_index_key(state, self.encoder.encoder)
         self.encoder.encoder.load_state_dict(state, strict=True)
 
     def _preprocess(self, x: torch.Tensor) -> torch.Tensor:
@@ -191,6 +247,7 @@ class BIOTEncoder(FoundationEncoder):
 
         # Map to 16-channel double-banana layout
         x, active = _map_to_biot_layout(x, self._resolved_names)
+        self._active_slots = list(active)
 
         # q95 normalization only on active (non-zero-padded) channels
         if active:
@@ -203,5 +260,24 @@ class BIOTEncoder(FoundationEncoder):
 
     def _encode(self, x: torch.Tensor) -> torch.Tensor:
         """(B, 16, T) -> (B, 256) embeddings."""
+        core = self.encoder.encoder
+        active = self._active_slots
+        if (
+            self._drop_missing
+            and active
+            and len(active) < x.shape[1]
+            and all(
+                hasattr(core, a)
+                for a in (
+                    "stft",
+                    "patch_embedding",
+                    "channel_tokens",
+                    "index",
+                    "positional_encoding",
+                    "transformer",
+                )
+            )
+        ):
+            return _encode_active_slots(core, x, sorted(active))
         _, emb = self.encoder(x)  # BIOT returns (logits, embeddings)
         return emb
