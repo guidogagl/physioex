@@ -32,7 +32,7 @@ suspended_() { [ -f "$1/run.json" ] && grep -q '"suspended"' "$1/run.json"; }
 log() { echo "[$(date +%F' '%T)] $NAME: $*"; }
 # Walltime: every training step saves last.pt and exits before the job limit (--suspend-minutes), the job resubmits
 # itself and the next one resumes (--resume). Margins cover the final test of a step that ends normally: up to
-# ~6 h for S2/S3 on SHHS with a slow encoder (Mamba: 1532 nights x 7 channel subsets), hence 420 min.
+# ~9 h for S2/S3 on SHHS with a slow encoder (1532 nights: test, 7 channel subsets, F off, forgetting), hence 600 min.
 T_START=$(date +%s); WALL_MIN=${WALL_MIN:-$((48 * 60))}          # = --time above (override: tests only)
 left() { echo $(( WALL_MIN - ($(date +%s) - T_START) / 60 )); }
 # Planned downtime (MAINT="<start> <end>"): a job never runs into it, since a power-off loses everything after the
@@ -115,15 +115,16 @@ for ST in S2 S3; do
   done_ $RUN/${ST}_F && continue
   INIT=(); [ $ST = S3 ] && INIT=(--init $RUN/S2_F)
   ARGS=("${S2_ARGS[@]}"); [ $ST = S3 ] && ARGS=("${S3_ARGS[@]}")
-  # Watchdog: a process that stops writing its log for 90 min is hung (seen twice on slstm-gru S2 on SHHS: GPU idle,
+  # Watchdog: a process that stops writing its log for 4 h is hung (the final test of S2/S3 on SHHS has silent phases
+  # of ~2 h: after "ablation F off") (seen twice on slstm-gru S2 on SHHS: GPU idle,
   # memory held, no error). It is killed and the job resubmits itself to resume from the periodic last.pt.
   rm -f $RUN/${ST}_F/.hung
-  $MM --stage $ST "${INIT[@]}" "${ARGS[@]}" --out $RUN/${ST}_F --resume --suspend-minutes $(( $(left) - 420 )) &
+  $MM --stage $ST "${INIT[@]}" "${ARGS[@]}" --out $RUN/${ST}_F --resume --suspend-minutes $(( $(left) - 600 )) &
   pid=$!
   ( while sleep 300; do
       f=$RUN/${ST}_F/train.log
-      if [ -f $f ] && [ $(( $(date +%s) - $(stat -c %Y $f) )) -gt 5400 ]; then
-        touch $RUN/${ST}_F/.hung; log "$ST log silent for 90 min: killing $pid"
+      if [ -f $f ] && [ $(( $(date +%s) - $(stat -c %Y $f) )) -gt 14400 ]; then
+        touch $RUN/${ST}_F/.hung; log "$ST log silent for 4 h: killing $pid"
         kill $pid; sleep 60; kill -9 $pid 2>/dev/null; break
       fi
     done ) &
