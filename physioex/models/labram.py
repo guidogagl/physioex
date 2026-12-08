@@ -4,7 +4,14 @@ Pure encoder: (B, L, C, T) -> (B, L, D)
 Variable channel count with channel-aware position embeddings.
 Maps input channels to LABRAM_CHANNEL_ORDER for correct pos embed slicing.
 
-Embeddings: forward_features -> (B, 200).
+Embeddings: mean of the patch tokens (CLS row excluded) after the final
+``norm`` of the checkpoint, followed by ``fc_norm`` when the checkpoint has a
+trained one -> (B, 200). This is the readout of the original fine-tuning code;
+the CLS token is not trained by LaBraM's masked-patch pretraining.
+
+Default weights: the ORIGINAL ``labram-base.pth`` (935963004/LaBraM). The
+braindecode HF re-export differs in the MLP weights of all 12 blocks and has no
+final ``norm``. It can still be used through ``checkpoint_path``.
 
 Preprocessing (pure PyTorch, differentiable):
   1. Strip all-zero channels
@@ -13,7 +20,9 @@ Preprocessing (pure PyTorch, differentiable):
 """
 from __future__ import annotations
 
+import inspect
 import logging
+import warnings
 from typing import Dict, List, Optional, Set, Tuple
 
 import torch
@@ -27,6 +36,7 @@ logger = logging.getLogger("physioex.foundation")
 _PRETRAIN_SFREQ = 200.0
 _PRETRAIN_PATCH = 200  # 1 s at 200 Hz
 _SCALE_DIVISOR = 100.0
+_EMBED_DIM = 200
 
 # Weight-load allowlist
 _ALLOWED_MISSING: Set[str] = {
@@ -35,7 +45,7 @@ _ALLOWED_MISSING: Set[str] = {
     "position_embedding",
     "temporal_embedding",
 }
-_ALLOWED_UNEXPECTED_PREFIXES = ("mask_token", "lm_head")
+_ALLOWED_UNEXPECTED_PREFIXES = ("mask_token", "lm_head", "final_layer")
 _ALLOWED_UNEXPECTED_SUBSTRINGS = (
     ".gamma_1",
     ".gamma_2",
@@ -138,6 +148,18 @@ class LaBraMEncoder(FoundationEncoder):
         state = _unwrap_state_dict(raw)
         state = _remap_labram_keys(state)
 
+        # fc_norm (trained only in fine-tuned checkpoints) is applied by the
+        # wrapper on the patch-token mean; it is not loaded into braindecode.
+        self._fc_norm_state = (
+            {
+                "weight": state.pop("fc_norm.weight").cpu(),
+                "bias": state.pop("fc_norm.bias").cpu(),
+            }
+            if "fc_norm.weight" in state and "fc_norm.bias" in state
+            else None
+        )
+        state = {k: v for k, v in state.items() if not k.startswith("fc_norm.")}
+        self._has_final_norm = "norm.weight" in state
         self._pretrained_pos_embed = state.pop("position_embedding").cpu()
         self._pretrained_temp_embed = (
             state.pop("temporal_embedding").cpu()
@@ -157,11 +179,38 @@ class LaBraMEncoder(FoundationEncoder):
         self._built_n_chans: Optional[int] = None
         self._input_chans: Optional[torch.Tensor] = None
 
+        # Time embedding has one row per second of a channel: windows longer than
+        # the pretrained range get stretched positions.
+        window_s = 6000 // _PRETRAIN_PATCH
+        pretrain_rows = (
+            int(self._pretrained_temp_embed.shape[1])
+            if self._pretrained_temp_embed is not None
+            else None
+        )
+        if pretrain_rows is not None and window_s > pretrain_rows:
+            msg = (
+                f"LaBraM: the {window_s} s window exceeds the {pretrain_rows} s "
+                f"per channel seen in pretraining; the {pretrain_rows}-row time "
+                f"embedding is linearly interpolated to {window_s + 1} rows, "
+                f"which stretches the positions. Embeddings are outside the "
+                f"pretrained range (use windows of at most {pretrain_rows} s)."
+            )
+            logger.warning(msg)
+            warnings.warn(msg, UserWarning, stacklevel=2)
+
         super().__init__(
             in_chan=in_chan,
             checkpoint_path=resolved,
             **kwargs,
         )
+
+        self.fc_norm = None
+        if self._fc_norm_state is not None:
+            self.fc_norm = nn.LayerNorm(_EMBED_DIM, eps=1e-6)
+            self.fc_norm.load_state_dict(self._fc_norm_state)
+            for p in self.fc_norm.parameters():
+                p.requires_grad = False
+            self.fc_norm.eval()
 
     def _build_encoder(self, **kwargs) -> nn.Module:
         # LaBraM needs to know the actual channel count at init.
@@ -176,19 +225,33 @@ class LaBraMEncoder(FoundationEncoder):
         n_times = 6000  # 30s × 200Hz
         n_time_patches = n_times // _PRETRAIN_PATCH
 
-        model = Labram(
+        kwargs = dict(
             n_times=n_times,
             n_chans=n_chans,
             sfreq=_PRETRAIN_SFREQ,
             n_outputs=0,
         )
+        # braindecode >= 2: default use_mean_pooling=True swaps the final norm for
+        # an fc_norm. The wrapper does the readout itself, so keep the final norm.
+        if "use_mean_pooling" in inspect.signature(Labram.__init__).parameters:
+            kwargs["use_mean_pooling"] = False
+        model = Labram(**kwargs)
         model.patch_embed.segment_patch.learned_patcher = False
 
         # Load weights (strict with allowlist)
         missing, unexpected = model.load_state_dict(
             self._state_for_loading, strict=False
         )
-        real_missing = [k for k in missing if k not in _ALLOWED_MISSING]
+        has_norm = getattr(self, "_has_final_norm", True)
+        fine_tuned = getattr(self, "_fc_norm_state", None) is not None
+        if not has_norm and fine_tuned:
+            # Fine-tuned layout (no final norm, trained fc_norm): the readout is
+            # fc_norm(mean(tokens)); the untrained final norm must not act.
+            model.norm = nn.Identity()
+        allowed = set(_ALLOWED_MISSING)
+        if not has_norm and fine_tuned:
+            allowed |= {"norm.weight", "norm.bias"}
+        real_missing = [k for k in missing if k not in allowed]
         real_unexpected = [
             k
             for k in unexpected
@@ -278,7 +341,10 @@ class LaBraMEncoder(FoundationEncoder):
 
     def _encode(self, x: torch.Tensor) -> torch.Tensor:
         """(B, C', T) -> (B, 200) embeddings."""
-        features = self.encoder.forward_features(x, input_chans=self._input_chans)
-        if features.ndim > 2:
-            features = features.reshape(features.shape[0], -1)
+        tokens = self.encoder.forward_features(
+            x, input_chans=self._input_chans, return_all_tokens=True
+        )  # (B, 1 + N, D): CLS row first, after the final norm
+        features = tokens[:, 1:].mean(dim=1)
+        if self.fc_norm is not None:
+            features = self.fc_norm(features)
         return features

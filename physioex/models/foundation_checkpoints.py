@@ -140,11 +140,19 @@ CHECKPOINT_REGISTRY: Dict[str, CheckpointSource] = {
         "pre_train_seed_42_2layertransformer/saved_models/ckp_last.pt",
         local_filename="pretrain_sleepEEG.pt",
     ),
+    # ORIGINAL LaBraM-Base pretraining checkpoint (935963004/LaBraM @ c431221).
+    # The braindecode re-export (braindecode/Labram-Braindecode) differs in the MLP
+    # weights of all 12 blocks and lacks the final norm. New cache file name so a
+    # braindecode file cached earlier as "labram-base.pth" is never reused.
     "labram": CheckpointSource(
-        source_type="huggingface_file",
-        repo_id="braindecode/Labram-Braindecode",
-        filenames=["braindecode_labram_base.pt"],
-        local_filename="labram-base.pth",
+        source_type="raw_url",
+        repo_id="https://github.com/935963004/LaBraM",
+        filenames=["labram-base-original.pth"],
+        raw_urls=[
+            "https://raw.githubusercontent.com/935963004/LaBraM/"
+            "c431221e6cfd23dbfa9950e0180682fb322b0548/checkpoints/labram-base.pth"
+        ],
+        local_filename="labram-base-original.pth",
     ),
 }
 
