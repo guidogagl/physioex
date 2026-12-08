@@ -71,4 +71,3 @@ def test_bendr_pretrained_failure_raises(monkeypatch):
     monkeypatch.setattr(bendr, "_fetch_hub_state", boom)
     with pytest.raises(RuntimeError, match="BENDR"):
         bendr.BENDREncoder(in_chan=1, channel_names=["C3"])
-

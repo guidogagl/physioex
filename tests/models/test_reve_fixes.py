@@ -47,4 +47,3 @@ def test_reve_transformers_pin():
     text = (Path(__file__).parents[2] / "pyproject.toml").read_text()
     line = next(l for l in text.splitlines() if l.startswith("foundation ="))
     assert re.search(r"transformers>=4\.\d+(\.\d+)?,\s*<4\.57", line), line
-

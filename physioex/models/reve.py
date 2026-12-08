@@ -11,7 +11,6 @@ Preprocessing (pure PyTorch, differentiable):
   3. Strip all-zero channels
   4. Resolve channel names for position bank
 """
-
 from typing import Dict, List
 
 import torch
@@ -23,6 +22,7 @@ from physioex.models.foundation_preproc import (
     zscore_per_recording,
     strip_zero_channels,
 )
+
 
 def _import_automodel():
     try:

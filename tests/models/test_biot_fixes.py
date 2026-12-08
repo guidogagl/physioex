@@ -26,9 +26,7 @@ def _make_biot(tmp_path, with_index=True, **kw):
         state["index"] = torch.arange(16)  # original code: Parameter in state dict
     path = tmp_path / "biot.ckpt"
     torch.save(state, path)
-    enc = BIOTEncoder(
-        in_chan=1, checkpoint_path=str(path), channel_names=["C3"], **kw
-    )
+    enc = BIOTEncoder(in_chan=1, checkpoint_path=str(path), channel_names=["C3"], **kw)
     return enc, state
 
 
@@ -81,4 +79,3 @@ def test_biot_drops_missing_channels_by_default(tmp_path):
     with torch.no_grad():
         ref = _encode_active_slots(enc.encoder.encoder, pre, [9, 10])
     assert torch.allclose(out.reshape(2, -1), ref, atol=1e-5)
-
