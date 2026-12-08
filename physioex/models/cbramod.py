@@ -72,6 +72,13 @@ class CBraModEncoder(FoundationEncoder):
         if checkpoint_path is not None:
             state = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
             self.encoder.load_state_dict(state, strict=False)
+        # braindecode's CBraMod.forward always applies ``proj_out`` (the
+        # masked-patch reconstruction head used in pretraining), even with
+        # ``return_encoder_output=True``. The original downstream code sets it
+        # to Identity, so do the same -- after loading, so the checkpoint keys
+        # are still consumed. Output dim is unchanged (d_model == emb_dim == 200).
+        if hasattr(self.encoder, "proj_out"):
+            self.encoder.proj_out = nn.Identity()
 
     def _preprocess(self, x: torch.Tensor) -> torch.Tensor:
         """(B, C, T) -> (B, C', T) with mean-center + clip/scale."""
