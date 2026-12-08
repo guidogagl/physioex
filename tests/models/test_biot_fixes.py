@@ -55,7 +55,9 @@ def test_biot_all_slots_equals_braindecode_forward(tmp_path):
     core = enc.encoder.encoder
     x = torch.randn(2, 16, 6000)
     with torch.no_grad():
-        ref = core(x)
+        # reference = the full braindecode model's pooled embedding: _BIOTEncoder.forward returns the
+        # pooled tensor in braindecode 2.0 but (tokens, token_mask) in 2.1, BIOT.forward pools in both
+        _, ref = enc.encoder(x)
         mine = _encode_active_slots(core, x, list(range(16)))
     assert torch.allclose(ref, mine, atol=1e-5)
 
