@@ -402,6 +402,15 @@ class BasePhysioDataset(Dataset):
             "duration_sec": header.duration_sec,
         }
 
+    def _channel_preferences_for(self, spec: SubjectSpec) -> Dict[str, List]:
+        """Channel preferences used to resolve ``spec``'s channels.
+
+        Default: the class attribute ``CHANNEL_PREFERENCES`` for every subject.
+        Datasets override this to choose per recording (e.g. the better-graded
+        electrode of a night).
+        """
+        return self.CHANNEL_PREFERENCES
+
     def _spec_for(self, subject: Union[int, str, None]) -> SubjectSpec:
         """Subject by flat index, by id, or the first one (``None``)."""
         if subject is None:
@@ -452,7 +461,7 @@ class BasePhysioDataset(Dataset):
                     requests,
                     header.available_channels,
                     header.channel_fs,
-                    preferences=self.CHANNEL_PREFERENCES,
+                    preferences=self._channel_preferences_for(spec),
                     allow_missing=True,
                 )
         else:
@@ -461,7 +470,7 @@ class BasePhysioDataset(Dataset):
                 requests,
                 header.available_channels,
                 header.channel_fs,
-                preferences=self.CHANNEL_PREFERENCES,
+                preferences=self._channel_preferences_for(spec),
                 allow_missing=True,
             )
         out: Dict[str, RawChannel] = OrderedDict()
@@ -873,7 +882,7 @@ class BasePhysioDataset(Dataset):
                 self.channels,
                 header.available_channels,
                 header.channel_fs,
-                preferences=self.CHANNEL_PREFERENCES,
+                preferences=self._channel_preferences_for(spec),
                 allow_missing=True,
             )
 
