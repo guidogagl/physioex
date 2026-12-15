@@ -58,16 +58,18 @@ def _csvs(root: Path):
     d.mkdir(parents=True, exist_ok=True)
     (d / "pats-harmonized-dataset-0.1.0.csv").write_text(
         "nsrrid,timepoint,nsrr_age,nsrr_sex,nsrr_ahi_hp3r_aasm15\n"
-        "800003,0,5,male,3.5\n"
+        "800003,0,,male,3.5\n"
         "800003,1,5,male,\n"
         "800003,3,6,male,1.2\n"
         "800022,0,9,female,7.0\n"
     )
     (d / "pats-dataset-0.1.0.csv").write_text(
-        "public_subject_id,public_site_id,timepoint,studyinfo_randomized_arm\n"
-        "800003,2,0,\n"
-        "800003,2,1,1\n"
-        "800022,4,0,\n"
+        "public_subject_id,public_site_id,timepoint,studyinfo_randomized_arm,"
+        "psg_reliable_stage23\n"
+        "800003,2,0,,0\n"
+        "800003,2,1,1,\n"
+        "800003,2,3,,1\n"
+        "800022,4,0,,1\n"
     )
 
 
@@ -133,6 +135,9 @@ def test_discovery_and_metadata(tmp_path):
     m = base.get_subject_metadata("pats-800003-baseline")
     assert m["nsrr_ahi_hp3r_aasm15"] == 3.5 and m["public_site_id"] == 2
     assert m["studyinfo_randomized_arm"] == 1
+    # Screening PSG has no age: taken from timepoint 1 (baseline visit).
+    assert m["age_timepoint"] == 1 and m["psg_reliable_stage23"] == 0
+    assert base.subject_metadata("pats-800003-baseline")["age"] == 5
     assert base.subject_metadata("pats-800022-baseline")["sex"] == "F"
 
     fu = PATSDataset(
@@ -141,6 +146,8 @@ def test_discovery_and_metadata(tmp_path):
     assert [s.subject_id for s in fu._subjects] == ["pats-800003-followup"]
     m = fu.subject_metadata("pats-800003-followup")
     assert m["age"] == 6 and m["sex"] == "M"
+    mf = fu.get_subject_metadata("pats-800003-followup")
+    assert mf["age_timepoint"] == 3 and mf["psg_reliable_stage23"] == 1
     assert (
         fu.get_subject_metadata("pats-800003-followup")["nsrr_ahi_hp3r_aasm15"] == 1.2
     )

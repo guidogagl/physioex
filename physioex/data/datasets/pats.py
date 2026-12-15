@@ -28,7 +28,12 @@ Layout on disk::
 
 Session id = EDF stem (``pats-<id>-<visit>``).  Subject metadata: the
 harmonized CSV row of the visit's PSG timepoint (``nsrr_age``, ``nsrr_sex``,
-AHI, ...) completed with the site and the randomized arm from the dataset CSV.
+AHI, ...) completed with the site and the randomized arm from the dataset CSV,
+and with the reading-centre quality grades and scoring-reliability flags of
+that polysomnogram (``psg_overall_study_quality``, ``psg_reliable_stage23``,
+...).  The screening PSG row has no age: ``nsrr_age`` then comes from the
+baseline visit (timepoint 1, randomized children only) and ``age_timepoint``
+says which timepoint it is from.
 
 The EEG is stored already referenced (``C3_M2``, ``C4_M1``, ``F3_M2``, ...);
 EOG ``LOC``/``ROC``, chin ``EMG``.  Sampling rate 200, 250, 256, 300 or 512 Hz
@@ -69,6 +74,26 @@ _STUDY_COLUMNS = (
     "studyinfo_strat_bmip",
     "studyinfo_strat_race",
 )
+
+#: Dataset-CSV columns of the polysomnogram itself, taken from the row of the
+#: visit's PSG timepoint: reading-centre quality grades (1-5) and the
+#: scorer's reliability flags (1 = reliable, 0 = not reliable).
+_PSG_COLUMNS = (
+    "psg_overall_study_quality",
+    "psg_c3_signal_quality_grade",
+    "psg_c4_signal_quality_grade",
+    "psg_e1_signal_quality_grade",
+    "psg_emg_sleep_quality_grade",
+    "psg_reliable_wakesleep",
+    "psg_reliable_stage12",
+    "psg_reliable_stage23",
+    "psg_reliable_remnrem",
+)
+
+#: Timepoint whose harmonized ``nsrr_age`` is used when the PSG timepoint has
+#: none: the screening PSG (timepoint 0) carries no age, the baseline visit
+#: (timepoint 1, weeks later, randomized children only) does.
+_AGE_FALLBACK_TIMEPOINT = 1
 
 
 def _read_csv_rows(path: Path) -> List[Dict[str, Any]]:
@@ -150,18 +175,32 @@ class PATSDataset(_NSRRBaseDataset):
     @classmethod
     def _load_metadata(cls, root: str, visit: str) -> Dict[str, Dict[str, Any]]:
         """Harmonized-CSV rows of the visit's PSG timepoint keyed by id, completed
-        with the study columns of the dataset CSV (newest version of each file)."""
+        with the study and PSG-quality columns of the dataset CSV (newest version
+        of each file).  When the PSG timepoint has no ``nsrr_age`` (screening),
+        the age of timepoint 1 is used and ``age_timepoint`` records it."""
         ddir = Path(root) / "datasets"
-        timepoint = PATS_VISITS[visit]
+        timepoint = str(PATS_VISITS[visit])
         meta: Dict[str, Dict[str, Any]] = {}
         harm = sorted(ddir.glob("pats-harmonized-dataset-*.csv"))
         if not harm:
             logger.warning("PATSDataset harmonized CSV not found under %s", ddir)
         else:
+            fallback_age: Dict[str, Any] = {}
             for row in _read_csv_rows(harm[-1]):
                 key = _int_key(row.get("nsrrid"))
-                if key is not None and _int_key(row.get("timepoint")) == str(timepoint):
+                tp = _int_key(row.get("timepoint"))
+                if key is None:
+                    continue
+                if tp == timepoint:
                     meta[key] = row
+                elif tp == str(_AGE_FALLBACK_TIMEPOINT):
+                    fallback_age[key] = row.get("nsrr_age")
+            for key, row in meta.items():
+                if row.get("nsrr_age") is not None:
+                    row["age_timepoint"] = int(timepoint)
+                elif fallback_age.get(key) is not None:
+                    row["nsrr_age"] = fallback_age[key]
+                    row["age_timepoint"] = _AGE_FALLBACK_TIMEPOINT
         ds = sorted(ddir.glob("pats-dataset-*.csv"))
         if ds:
             study: Dict[str, Dict[str, Any]] = {}
@@ -173,6 +212,10 @@ class PATSDataset(_NSRRBaseDataset):
                 for col in _STUDY_COLUMNS:
                     if acc.get(col) is None and row.get(col) is not None:
                         acc[col] = row[col]
+                if _int_key(row.get("timepoint")) == timepoint:
+                    for col in _PSG_COLUMNS:
+                        if col in row:
+                            acc[col] = row[col]
             for key, row in meta.items():
                 row.update(study.get(key, {}))
         return meta
