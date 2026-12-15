@@ -102,7 +102,7 @@ from physioex.data.datasets import get_dataset, available_datasets
 from physioex.models.tinysleepnet import TinySleepNet
 from physioex.train.trainer import Trainer
 
-print(available_datasets())  # -> ['alzheimers', 'ccshs', 'cfs', 'chat', 'dcsm', ...]
+print(available_datasets())  # -> ['abc', 'alzheimers', 'ccshs', 'cfs', 'chat', 'dcsm', ...]
 
 dataset = get_dataset("hmc")(
     channels=["EEG", "EOG", "EMG"],
@@ -243,7 +243,8 @@ documentation.
 | `wsc` | [Wisconsin Sleep Cohort](https://sleepdata.org/datasets/wsc) | NSRR | 1,500 participants at baseline, several visits |
 | `stages` | [Stanford Technology Analytics and Genomics in Sleep](https://sleepdata.org/datasets/stages) | NSRR | 1,914 recordings, 13 sites |
 | `ccshs` | [Cleveland Children's Sleep and Health Study](https://sleepdata.org/datasets/ccshs) | NSRR | 515 children |
-| `cfs` | [Cleveland Family Study](https://sleepdata.org/datasets/cfs) | NSRR | visit-5 recordings |
+| `cfs` | [Cleveland Family Study](https://sleepdata.org/datasets/cfs) | NSRR | 730 visit-5 recordings |
+| `abc` | [Apnea, Bariatric surgery, and CPAP study](https://sleepdata.org/datasets/abc) | NSRR | 132 recordings at three visits |
 | `chat` | [Childhood Adenotonsillectomy Trial](https://sleepdata.org/datasets/chat) | NSRR | baseline and follow-up recordings |
 | `hpap` | [HomePAP](https://sleepdata.org/datasets/homepap) | NSRR | three subsets (lab-full, lab-split, home) |
 | `mass` | [Montreal Archive of Sleep Studies](http://ceams-carsm.ca/mass/) | CEAMS | 200 recordings |

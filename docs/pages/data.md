@@ -56,15 +56,22 @@ Available from the [National Sleep Research Resource](https://sleepdata.org) aft
   home recording each (NSRR `ccshs-trec`): C3/A2 and C4/A1 EEG and LOC/ROC EOG at 128 Hz, chin EMG at
   256 Hz; stages scored with Rechtschaffen & Kales and merged to N3. Eleven recordings whose hypnogram
   does not match the NSRR summary table are excluded by default (`exclude_subjects=[]` keeps them).
-- **CFS, Cleveland Family Study** (`cfs`). The visit-5 in-lab recordings of a family-based study of sleep
-  apnea.
+- **CFS, Cleveland Family Study** (`cfs`). The 730 visit-5 in-lab recordings of a family-based study of
+  sleep apnea: C3/C4 EEG re-referenced to the contralateral mastoid (M2/M1) and LOC/ROC EOG at 128 Hz, chin
+  EMG and ECG at 256 Hz, PlethWV at 128 Hz. Nineteen recordings are excluded by default: ten whose
+  hypnogram does not match the NSRR summary table, eight scored sleep/wake only, one without stage
+  minutes in that table.
+- **ABC, Apnea, Bariatric surgery, and CPAP study** (`abc`). Adults with severe obesity and obstructive
+  sleep apnea, in-lab recordings at three visits, one unit per visit selected with `visit`
+  (`abc_baseline` 49, `abc_month09` 43, `abc_month18` 40 recordings; the same people appear in several
+  visits). C3/C4 EEG re-referenced to M2/M1, E1/E2 EOG to M2/M1, chin EMG, ECG and Pleth at 256 Hz. One
+  recording whose REM minutes do not match the NSRR summary table is excluded by default.
 - **CHAT, Childhood Adenotonsillectomy Trial** (`chat`). Recordings of children at baseline and follow-up,
   plus the non-randomized baseline group.
 - **HomePAP** (`hpap`). A positive-airway-pressure study with three subsets, `lab-full`, `lab-split` and
   `home`, selected with the `subset` argument.
 
-The `cfs` and `chat` readers follow the other NSRR readers but have not yet been
-tested on the real recordings.
+The `chat` reader follows the other NSRR readers but has not yet been tested on the real recordings.
 
 ### Other datasets
 
@@ -97,13 +104,13 @@ requested channels absent from a night in `subject["missing_channels"]` (those c
 
 ## Resolving a dataset by name
 
-`physioex.data.datasets` exposes a registry of the 17 concrete datasets:
+`physioex.data.datasets` exposes a registry of the 18 concrete datasets:
 
 ```python
 from physioex.data.datasets import get_dataset, available_datasets
 
 available_datasets()
-# ['alzheimers', 'ccshs', 'cfs', 'chat', 'dcsm', 'hmc', 'hpap', 'hsp_challenge',
+# ['abc', 'alzheimers', 'ccshs', 'cfs', 'chat', 'dcsm', 'hmc', 'hpap', 'hsp_challenge',
 #  'hsp_i0003', 'mass', 'mesa', 'mros', 'parkinsons', 'shhs', 'sleepedf', 'stages', 'wsc']
 
 HMCDataset = get_dataset("hmc")   # the class, not an instance

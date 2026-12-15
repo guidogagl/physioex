@@ -9,6 +9,7 @@ and ``_list_subjects`` (which calls ``_pair_edfs_with_xml`` with the right paths
 from __future__ import annotations
 
 import logging
+import xml.etree.ElementTree as ET
 from datetime import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -19,6 +20,72 @@ from physioex.data.base import BasePhysioDataset, SubjectSpec
 from physioex.data.readers.annotations import parse_nsrr_xml
 
 logger = logging.getLogger("physioex.data")
+
+#: Stage vocabulary of the NSRR XML (``EventType`` ``Stages|Stages``) -> 5-class AASM.
+#: Stage 3 and 4 merge to N3; Movement / Unscored -> -1.  Used by the strict parser,
+#: which raises on any concept not listed here.
+NSRR_STRICT_STAGE_MAP: Dict[str, int] = {
+    "Wake|0": 0,
+    "Stage 1 sleep|1": 1,
+    "Stage 2 sleep|2": 2,
+    "Stage 3 sleep|3": 3,
+    "Stage 4 sleep|4": 3,  # S3 + S4 -> N3
+    "REM sleep|5": 4,
+    "Movement|6": -1,
+    "Unscored|9": -1,
+}
+
+
+def parse_nsrr_stages_strict(
+    xml_path,
+    stage_map: Optional[Dict[str, int]] = None,
+    epoch_length_sec: float = 30.0,
+) -> Dict[str, Any]:
+    """Parse the stage events of an NSRR XML, refusing unknown stage concepts.
+
+    Returns a dict with ``labels`` (int16, indexed by event ONSET, length
+    ``floor(recording_duration / epoch)``), ``duration_sec`` (from the
+    "Recording Start Time" event, else the end of the last stage event) and
+    ``clock_time`` (string or None).  Any stage concept missing from
+    ``stage_map`` raises ``ValueError``, so a vocabulary change cannot
+    silently become "unscored".
+    """
+    if stage_map is None:
+        stage_map = NSRR_STRICT_STAGE_MAP
+    root = ET.parse(str(xml_path)).getroot()
+    events = []
+    rec_dur: Optional[float] = None
+    clock: Optional[str] = None
+    for ev in root.iter("ScoredEvent"):
+        etype = (ev.findtext("EventType") or "").strip()
+        concept = (ev.findtext("EventConcept") or "").strip()
+        if concept == "Recording Start Time":
+            rec_dur = float(ev.findtext("Duration"))
+            clock = ev.findtext("ClockTime")
+            continue
+        if not etype.startswith("Stages"):
+            continue
+        if concept not in stage_map:
+            raise ValueError(f"{xml_path}: unknown stage concept {concept!r}")
+        events.append(
+            (float(ev.findtext("Start")), float(ev.findtext("Duration")), concept)
+        )
+    if not events:
+        return {
+            "labels": np.array([], dtype=np.int16),
+            "duration_sec": rec_dur,
+            "clock_time": clock,
+        }
+    end = max(s + d for s, d, _ in events)
+    total = rec_dur if rec_dur is not None else end
+    n = int(total // epoch_length_sec)
+    labels = np.full(n, -1, dtype=np.int16)
+    for s, d, c in events:
+        i0 = int(round(s / epoch_length_sec))
+        i1 = min(int(round((s + d) / epoch_length_sec)), n)
+        if i0 < n:
+            labels[i0:i1] = stage_map[c]
+    return {"labels": labels, "duration_sec": total, "clock_time": clock}
 
 
 class _NSRRBaseDataset(BasePhysioDataset):

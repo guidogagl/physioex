@@ -4,6 +4,22 @@ All notable changes to PhysioEx are documented here. Versions follow the
 `physioex.__version__` string (read dynamically by the build) and the `v*` git tags
 that publish to PyPI.
 
+## Unreleased
+
+### Added
+- `ABCDataset` (`abc`): NSRR Apnea, Bariatric surgery, and CPAP study, one unit per visit
+  (`visit="baseline" | "month09" | "month18"` -> `abc_baseline`, `abc_month09`, `abc_month18`), EEG/EOG
+  re-referenced to the contralateral mastoid, ECG/PPG/ABD/THX preferences; foundation-model configs
+  `abc_<visit>` and `cfs`.
+- `physioex.data.datasets._nsrr.parse_nsrr_stages_strict`: the strict NSRR stage parser (unknown stage
+  concepts raise, length from the recording duration), shared by CCSHS, CFS and ABC.
+
+### Fixed
+- `CFSDataset` on the NSRR 0.7.0 distribution: the metadata CSV is now found
+  (`cfs-visit5-harmonized-dataset-*.csv`; the old name still matches), EEG resolves to `C3-M2` / `C4-M1`
+  (it raised `ChannelNotAvailableError`: the EDFs have no `EEG` channel), labels use the strict parser
+  (`LABELS_REVISION = 2`), and 19 recordings are excluded by default (hypnogram vs NSRR summary table).
+
 ## 2.1.0 — 2026-12-06
 
 ### Added

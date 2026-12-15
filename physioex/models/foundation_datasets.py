@@ -292,6 +292,37 @@ DATASET_CONFIGS: Dict[str, DatasetConfig] = {
         class_name="CCSHSDataset",
         channel_map={"C3__A2": "C3", "C4__A1": "C4"},
     ),
+    "cfs": DatasetConfig(
+        channels=["EEG", "EEG"],
+        default_root="cfs",
+        module_path="physioex.data.datasets.cfs",
+        class_name="CFSDataset",
+        channel_map={"C3__M2": "C3", "C4__M1": "C4"},
+    ),
+    "abc_baseline": DatasetConfig(
+        channels=["EEG", "EEG"],
+        default_root="abc",
+        module_path="physioex.data.datasets.abc",
+        class_name="ABCDataset",
+        extra_kwargs={"visit": "baseline"},
+        channel_map={"C3__M2": "C3", "C4__M1": "C4"},
+    ),
+    "abc_month09": DatasetConfig(
+        channels=["EEG", "EEG"],
+        default_root="abc",
+        module_path="physioex.data.datasets.abc",
+        class_name="ABCDataset",
+        extra_kwargs={"visit": "month09"},
+        channel_map={"C3__M2": "C3", "C4__M1": "C4"},
+    ),
+    "abc_month18": DatasetConfig(
+        channels=["EEG", "EEG"],
+        default_root="abc",
+        module_path="physioex.data.datasets.abc",
+        class_name="ABCDataset",
+        extra_kwargs={"visit": "month18"},
+        channel_map={"C3__M2": "C3", "C4__M1": "C4"},
+    ),
     # ── STAGES ──────────────────────────────────────────────────────
     "stages": DatasetConfig(
         channels=["EEG"] * 6,

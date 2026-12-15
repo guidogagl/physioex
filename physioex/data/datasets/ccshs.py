@@ -25,14 +25,13 @@ a vocabulary change cannot silently become "unscored".
 from __future__ import annotations
 
 import logging
-import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
 
 import numpy as np
 
 from physioex.data.base import SubjectSpec, get_data_root
-from physioex.data.datasets._nsrr import _NSRRBaseDataset
+from physioex.data.datasets._nsrr import _NSRRBaseDataset, parse_nsrr_stages_strict
 
 logger = logging.getLogger("physioex.data")
 
@@ -54,42 +53,10 @@ def parse_ccshs_xml(xml_path, epoch_length_sec: float = 30.0) -> Dict[str, Any]:
     Returns dict with ``labels`` (int16, indexed by event ONSET, length
     ``floor(recording_duration / epoch)``), ``duration_sec`` (from the
     "Recording Start Time" event, else the end of the last stage event) and
-    ``clock_time`` (string or None).
+    ``clock_time`` (string or None).  Thin wrapper of
+    :func:`physioex.data.datasets._nsrr.parse_nsrr_stages_strict`.
     """
-    root = ET.parse(str(xml_path)).getroot()
-    events = []
-    rec_dur: Optional[float] = None
-    clock: Optional[str] = None
-    for ev in root.iter("ScoredEvent"):
-        etype = (ev.findtext("EventType") or "").strip()
-        concept = (ev.findtext("EventConcept") or "").strip()
-        if concept == "Recording Start Time":
-            rec_dur = float(ev.findtext("Duration"))
-            clock = ev.findtext("ClockTime")
-            continue
-        if not etype.startswith("Stages"):
-            continue
-        if concept not in CCSHS_STAGE_MAP:
-            raise ValueError(f"{xml_path}: unknown stage concept {concept!r}")
-        events.append(
-            (float(ev.findtext("Start")), float(ev.findtext("Duration")), concept)
-        )
-    if not events:
-        return {
-            "labels": np.array([], dtype=np.int16),
-            "duration_sec": rec_dur,
-            "clock_time": clock,
-        }
-    end = max(s + d for s, d, _ in events)
-    total = rec_dur if rec_dur is not None else end
-    n = int(total // epoch_length_sec)
-    labels = np.full(n, -1, dtype=np.int16)
-    for s, d, c in events:
-        i0 = int(round(s / epoch_length_sec))
-        i1 = min(int(round((s + d) / epoch_length_sec)), n)
-        if i0 < n:
-            labels[i0:i1] = CCSHS_STAGE_MAP[c]
-    return {"labels": labels, "duration_sec": total, "clock_time": clock}
+    return parse_nsrr_stages_strict(xml_path, CCSHS_STAGE_MAP, epoch_length_sec)
 
 
 class CCSHSDataset(_NSRRBaseDataset):
