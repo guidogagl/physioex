@@ -18,7 +18,7 @@ PhysioEx provides a standard, reproducible way to train and evaluate
 state-of-the-art sleep-staging models, so that the effort can go into
 understanding what the models learn rather than into re-implementing them.
 
-- **Data.** Seventeen sleep datasets are read directly from the raw recordings;
+- **Data.** Eighteen sleep datasets are read directly from the raw recordings;
   preprocessing runs lazily, per channel, and is cached on disk.
 - **Models.** Classic sleep-staging architectures, cardiorespiratory models and
   pretrained foundation encoders share one interface; published weights are
