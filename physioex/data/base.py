@@ -28,6 +28,7 @@ from physioex.data.readers.edf import (
     ResolvedChannel,
     ChannelNotAvailableError,
     DEFAULT_PREFERENCES,
+    edf_open_path,
     probe_edf_header,
     resolve_channels,
     read_channel,
@@ -281,7 +282,7 @@ class BasePhysioDataset(Dataset):
         non-EDF formats."""
         import pyedflib
 
-        with pyedflib.EdfReader(str(spec.edf_path)) as f:
+        with pyedflib.EdfReader(str(edf_open_path(spec.edf_path))) as f:
             return read_channel(f, resolved)
 
     def _channel_header(self, spec: SubjectSpec, resolved: ResolvedChannel) -> Dict:
@@ -301,7 +302,7 @@ class BasePhysioDataset(Dataset):
         if not indices:
             return {}
         try:
-            with pyedflib.EdfReader(str(spec.edf_path)) as f:
+            with pyedflib.EdfReader(str(edf_open_path(spec.edf_path))) as f:
                 if resolved.is_differential:
                     if len(indices) != 2:
                         return {}
