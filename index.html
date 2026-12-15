@@ -489,7 +489,7 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"phys
 <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.models.tinysleepnet</span><span class="w"> </span><span class="kn">import</span> <span class="n">TinySleepNet</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.train.trainer</span><span class="w"> </span><span class="kn">import</span> <span class="n">Trainer</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="n">available_datasets</span><span class="p">())</span>  <span class="c1"># -&gt; ['alzheimers', 'ccshs', 'cfs', 'chat', 'dcsm', ...]</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">available_datasets</span><span class="p">())</span>  <span class="c1"># -&gt; ['abc', 'alzheimers', 'ccshs', 'cfs', 'chat', 'dcsm', ...]</span>
 
 <span class="n">dataset</span> <span class="o">=</span> <span class="n">get_dataset</span><span class="p">(</span><span class="s2">"hmc"</span><span class="p">)(</span>
     <span class="n">channels</span><span class="o">=</span><span class="p">[</span><span class="s2">"EEG"</span><span class="p">,</span> <span class="s2">"EOG"</span><span class="p">,</span> <span class="s2">"EMG"</span><span class="p">],</span>
@@ -758,39 +758,44 @@ documentation.</p>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cfs</span></code></p></td>
 <td><p><a class="reference external" href="https://sleepdata.org/datasets/cfs">Cleveland Family Study</a></p></td>
 <td><p>NSRR</p></td>
-<td><p>visit-5 recordings</p></td>
+<td><p>730 visit-5 recordings</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">chat</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">abc</span></code></p></td>
+<td><p><a class="reference external" href="https://sleepdata.org/datasets/abc">Apnea, Bariatric surgery, and CPAP study</a></p></td>
+<td><p>NSRR</p></td>
+<td><p>132 recordings at three visits</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">chat</span></code></p></td>
 <td><p><a class="reference external" href="https://sleepdata.org/datasets/chat">Childhood Adenotonsillectomy Trial</a></p></td>
 <td><p>NSRR</p></td>
 <td><p>baseline and follow-up recordings</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">hpap</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">hpap</span></code></p></td>
 <td><p><a class="reference external" href="https://sleepdata.org/datasets/homepap">HomePAP</a></p></td>
 <td><p>NSRR</p></td>
 <td><p>three subsets (lab-full, lab-split, home)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">mass</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">mass</span></code></p></td>
 <td><p><a class="reference external" href="http://ceams-carsm.ca/mass/">Montreal Archive of Sleep Studies</a></p></td>
 <td><p>CEAMS</p></td>
 <td><p>200 recordings</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">alzheimers</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">alzheimers</span></code></p></td>
 <td><p>Alzheimer’s disease dataset</p></td>
 <td><p>UZ Leuven</p></td>
 <td><p>69 participants</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">parkinsons</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">parkinsons</span></code></p></td>
 <td><p>Parkinson’s disease dataset</p></td>
 <td><p>UZ Leuven</p></td>
 <td><p>87 participants, up to 157 recordings</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">hsp_challenge</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">hsp_challenge</span></code></p></td>
 <td><p><a class="reference external" href="https://bdsp.io/content/hsp/">Human Sleep Project</a>, Moody Challenge 2026 release</p></td>
 <td><p>BDSP / Kaggle</p></td>
 <td><p>6,600 nights from 3 sites, cognitive impairment labels</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">hsp_i0003</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">hsp_i0003</span></code></p></td>
 <td><p><a class="reference external" href="https://bdsp.io/content/hsp/">Human Sleep Project</a>, site I0003 (Zarr, needs <code class="docutils literal notranslate"><span class="pre">physioex[hsp]</span></code>)</p></td>
 <td><p>BDSP</p></td>
 <td><p>8,533 nights, mostly pediatric</p></td>

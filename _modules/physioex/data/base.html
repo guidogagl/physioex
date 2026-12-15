@@ -825,6 +825,15 @@ window.addEventListener("load", () => mermaid.run());
         <span class="p">}</span></div>
 
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_channel_preferences_for</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">spec</span><span class="p">:</span> <span class="n">SubjectSpec</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">List</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Channel preferences used to resolve ``spec``'s channels.</span>
+
+<span class="sd">        Default: the class attribute ``CHANNEL_PREFERENCES`` for every subject.</span>
+<span class="sd">        Datasets override this to choose per recording (e.g. the better-graded</span>
+<span class="sd">        electrode of a night).</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">CHANNEL_PREFERENCES</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_spec_for</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">subject</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="kc">None</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">SubjectSpec</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Subject by flat index, by id, or the first one (``None``)."""</span>
         <span class="k">if</span> <span class="n">subject</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -877,7 +886,7 @@ window.addEventListener("load", () => mermaid.run());
                     <span class="n">requests</span><span class="p">,</span>
                     <span class="n">header</span><span class="o">.</span><span class="n">available_channels</span><span class="p">,</span>
                     <span class="n">header</span><span class="o">.</span><span class="n">channel_fs</span><span class="p">,</span>
-                    <span class="n">preferences</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">CHANNEL_PREFERENCES</span><span class="p">,</span>
+                    <span class="n">preferences</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_channel_preferences_for</span><span class="p">(</span><span class="n">spec</span><span class="p">),</span>
                     <span class="n">allow_missing</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
                 <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
@@ -886,7 +895,7 @@ window.addEventListener("load", () => mermaid.run());
                 <span class="n">requests</span><span class="p">,</span>
                 <span class="n">header</span><span class="o">.</span><span class="n">available_channels</span><span class="p">,</span>
                 <span class="n">header</span><span class="o">.</span><span class="n">channel_fs</span><span class="p">,</span>
-                <span class="n">preferences</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">CHANNEL_PREFERENCES</span><span class="p">,</span>
+                <span class="n">preferences</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_channel_preferences_for</span><span class="p">(</span><span class="n">spec</span><span class="p">),</span>
                 <span class="n">allow_missing</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="n">out</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">RawChannel</span><span class="p">]</span> <span class="o">=</span> <span class="n">OrderedDict</span><span class="p">()</span>
@@ -1317,7 +1326,7 @@ window.addEventListener("load", () => mermaid.run());
                 <span class="bp">self</span><span class="o">.</span><span class="n">channels</span><span class="p">,</span>
                 <span class="n">header</span><span class="o">.</span><span class="n">available_channels</span><span class="p">,</span>
                 <span class="n">header</span><span class="o">.</span><span class="n">channel_fs</span><span class="p">,</span>
-                <span class="n">preferences</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">CHANNEL_PREFERENCES</span><span class="p">,</span>
+                <span class="n">preferences</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_channel_preferences_for</span><span class="p">(</span><span class="n">spec</span><span class="p">),</span>
                 <span class="n">allow_missing</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
             <span class="p">)</span>
 

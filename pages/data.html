@@ -479,15 +479,26 @@ arousal and limb-movement events. Selectable by site and by recording (<code cla
 home recording each (NSRR <code class="docutils literal notranslate"><span class="pre">ccshs-trec</span></code>): C3/A2 and C4/A1 EEG and LOC/ROC EOG at 128 Hz, chin EMG at
 256 Hz; stages scored with Rechtschaffen &amp; Kales and merged to N3. Eleven recordings whose hypnogram
 does not match the NSRR summary table are excluded by default (<code class="docutils literal notranslate"><span class="pre">exclude_subjects=[]</span></code> keeps them).</p></li>
-<li><p><strong>CFS, Cleveland Family Study</strong> (<code class="docutils literal notranslate"><span class="pre">cfs</span></code>). The visit-5 in-lab recordings of a family-based study of sleep
-apnea.</p></li>
+<li><p><strong>CFS, Cleveland Family Study</strong> (<code class="docutils literal notranslate"><span class="pre">cfs</span></code>). The 730 visit-5 in-lab recordings of a family-based study of
+sleep apnea. Default derivations follow the AASM: EEG C3-M2 (then C4-M1), EOG LOC-M2 (then ROC-M1), chin
+EMG EMG1-EMG2; EEG/EOG at 128 Hz, EMG and ECG at 256 Hz. <code class="docutils literal notranslate"><span class="pre">eeg_selection=&quot;quality&quot;</span></code> puts first, per
+recording, the central electrode with the better NSRR technician grade (<code class="docutils literal notranslate"><span class="pre">queeg1</span></code>/<code class="docutils literal notranslate"><span class="pre">queeg2</span></code>). Only 324
+recordings have a plethysmogram (<code class="docutils literal notranslate"><span class="pre">PlethWV</span></code>); the rest carry the 1 Hz pulse rate only. Eight recordings
+scored sleep/wake only are excluded by default.</p></li>
+<li><p><strong>ABC, Apnea, Bariatric surgery, and CPAP study</strong> (<code class="docutils literal notranslate"><span class="pre">abc</span></code>). Adults with severe obesity and obstructive
+sleep apnea, in-lab recordings at three visits, one unit per visit selected with <code class="docutils literal notranslate"><span class="pre">visit</span></code>
+(<code class="docutils literal notranslate"><span class="pre">abc_baseline</span></code> 49, <code class="docutils literal notranslate"><span class="pre">abc_month09</span></code> 43, <code class="docutils literal notranslate"><span class="pre">abc_month18</span></code> 40 recordings; the same people appear in several
+visits). EEG C3-M2 (then C4-M1), EOG E1-M2 (then E2-M1), chin EMG Chin1-Chin2, ECG and Pleth at 256 Hz.</p></li>
+</ul>
+<p>Single electrodes are requested by name (<code class="docutils literal notranslate"><span class="pre">&quot;LOC&quot;</span></code>), any other pair with <code class="docutils literal notranslate"><span class="pre">{&quot;name&quot;:</span> <span class="pre">(&quot;LOC&quot;,</span> <span class="pre">&quot;ROC&quot;)}</span></code>, and a
+custom order with <code class="docutils literal notranslate"><span class="pre">{&quot;modality&quot;:</span> <span class="pre">&quot;EOG&quot;,</span> <span class="pre">&quot;preference&quot;:</span> <span class="pre">[(&quot;LOC&quot;,</span> <span class="pre">&quot;ROC&quot;)]}</span></code>.</p>
+<ul class="simple">
 <li><p><strong>CHAT, Childhood Adenotonsillectomy Trial</strong> (<code class="docutils literal notranslate"><span class="pre">chat</span></code>). Recordings of children at baseline and follow-up,
 plus the non-randomized baseline group.</p></li>
 <li><p><strong>HomePAP</strong> (<code class="docutils literal notranslate"><span class="pre">hpap</span></code>). A positive-airway-pressure study with three subsets, <code class="docutils literal notranslate"><span class="pre">lab-full</span></code>, <code class="docutils literal notranslate"><span class="pre">lab-split</span></code> and
 <code class="docutils literal notranslate"><span class="pre">home</span></code>, selected with the <code class="docutils literal notranslate"><span class="pre">subset</span></code> argument.</p></li>
 </ul>
-<p>The <code class="docutils literal notranslate"><span class="pre">cfs</span></code> and <code class="docutils literal notranslate"><span class="pre">chat</span></code> readers follow the other NSRR readers but have not yet been
-tested on the real recordings.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">chat</span></code> reader follows the other NSRR readers but has not yet been tested on the real recordings.</p>
 </section>
 <section id="other-datasets">
 <h3>Other datasets<a class="headerlink" href="#other-datasets" title="Link to this heading">#</a></h3>
@@ -524,11 +535,11 @@ read from the event annotations. Cohort variants share one cache.</p></li>
 </section>
 <section id="resolving-a-dataset-by-name">
 <h2>Resolving a dataset by name<a class="headerlink" href="#resolving-a-dataset-by-name" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">physioex.data.datasets</span></code> exposes a registry of the 17 concrete datasets:</p>
+<p><code class="docutils literal notranslate"><span class="pre">physioex.data.datasets</span></code> exposes a registry of the 18 concrete datasets:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_dataset</span><span class="p">,</span> <span class="n">available_datasets</span>
 
 <span class="n">available_datasets</span><span class="p">()</span>
-<span class="c1"># ['alzheimers', 'ccshs', 'cfs', 'chat', 'dcsm', 'hmc', 'hpap', 'hsp_challenge',</span>
+<span class="c1"># ['abc', 'alzheimers', 'ccshs', 'cfs', 'chat', 'dcsm', 'hmc', 'hpap', 'hsp_challenge',</span>
 <span class="c1">#  'hsp_i0003', 'mass', 'mesa', 'mros', 'parkinsons', 'shhs', 'sleepedf', 'stages', 'wsc']</span>
 
 <span class="n">HMCDataset</span> <span class="o">=</span> <span class="n">get_dataset</span><span class="p">(</span><span class="s2">"hmc"</span><span class="p">)</span>   <span class="c1"># the class, not an instance</span>
