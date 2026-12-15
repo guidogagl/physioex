@@ -68,9 +68,10 @@ def test_registered():
 
 
 def test_default_exclusions():
-    assert len(CFSDataset.EXCLUDED_SUBJECTS) == 19
+    assert len(CFSDataset.EXCLUDED_SUBJECTS) == 8  # sleep/wake-only scoring
     assert all(s.startswith("cfs-visit5-80") for s in CFSDataset.EXCLUDED_SUBJECTS)
-    assert ABCDataset.EXCLUDED_SUBJECTS == frozenset({"abc-month09-900001"})
+    assert "cfs-visit5-802125" not in CFSDataset.EXCLUDED_SUBJECTS  # CSV-discordant, kept
+    assert ABCDataset.EXCLUDED_SUBJECTS == frozenset()
 
 
 def test_abc_unknown_visit_raises(tmp_path):
@@ -108,10 +109,38 @@ def test_abc_channel_resolution():
 
 
 def test_cfs_channel_resolution():
-    res = resolve_channels(["EEG", "EEG", "ECG", "PPG", "ABD", "THX"], CFS_CH,
+    res = resolve_channels(["EEG", "EEG", "EOG", "EOG", "EMG", "ECG", "PPG", "ABD", "THX"], CFS_CH,
                            dict(zip(CFS_CH, map(float, CFS_FS))), CFSDataset.CHANNEL_PREFERENCES)
-    assert [r.physical for r in res] == [("C3", "M2"), ("C4", "M1"), "ECG1", "PlethWV",
-                                          "ABDO EFFORT", "THOR EFFORT"]
+    assert [r.physical for r in res] == [("C3", "M2"), ("C4", "M1"), ("LOC", "M2"), ("ROC", "M1"),
+                                          ("EMG1", "EMG2"), "ECG1", "PlethWV", "ABDO EFFORT", "THOR EFFORT"]
+
+
+@pytest.mark.parametrize("cls,ch,fs", [(CFSDataset, CFS_CH, CFS_FS), (ABCDataset, ABC_CH, ABC_FS)])
+def test_single_and_bipolar_requests(cls, ch, fs):
+    """Singles by name, any pair by {"name": (a, b)}, a custom preference by modality dict."""
+    eye_l, eye_r = ("LOC", "ROC") if cls is CFSDataset else ("E1", "E2")
+    reqs = ["EOG", eye_l, {"name": (eye_l, eye_r)}, {"modality": "EEG", "preference": [("C4", "M1")]}, "C3"]
+    res = resolve_channels(reqs, ch, dict(zip(ch, map(float, fs))), cls.CHANNEL_PREFERENCES)
+    assert [r.physical for r in res] == [(eye_l, "M2"), eye_l, (eye_l, eye_r), ("C4", "M1"), "C3"]
+
+
+def test_cfs_eeg_selection_quality(tmp_path):
+    for n in (800002, 800010):
+        _cfs_subject(tmp_path, n)
+    d = tmp_path / "datasets"
+    d.mkdir()
+    (d / "cfs-visit5-dataset-0.7.0.csv").write_text("nsrrid,queeg1,queeg2\n800002,5,5\n800010,2,5\n")
+    with tempfile.TemporaryDirectory() as cache:
+        kw = dict(root=str(tmp_path), channels=["EEG"], pipelines="raw", sequence_length=4, cache_dir=cache)
+        fixed = CFSDataset(**kw)
+        assert {s: r[0].physical for s, r in fixed._resolved.items()} == {
+            "cfs-visit5-800002": ("C3", "M2"), "cfs-visit5-800010": ("C3", "M2")}
+        q = CFSDataset(eeg_selection="quality", **kw)
+        assert {s: r[0].physical for s, r in q._resolved.items()} == {
+            "cfs-visit5-800002": ("C3", "M2"),   # equal grades -> C3-M2
+            "cfs-visit5-800010": ("C4", "M1")}   # queeg2 > queeg1 -> C4-M1
+    with pytest.raises(ValueError):
+        CFSDataset(eeg_selection="best", **kw)
 
 
 # ── subjects, visits, metadata ──────────────────────────────────────────────────────────────
@@ -132,11 +161,8 @@ def test_abc_visit_dirs_and_metadata(tmp_path):
         assert b.DATASET_NAME == "abc_baseline"
         assert sorted(b.get_subjects()) == ["abc-baseline-900001", "abc-baseline-900002"]
         assert b._metadata["900002"]["nsrr_sex"] == "male"
-        dflt = ABCDataset(root=str(tmp_path), visit="month09", channels=["EEG"], pipelines="raw",
-                          sequence_length=4, cache_dir=cache)
-        assert dflt.get_subjects() == []  # abc-month09-900001 is in the default exclusion list
         m = ABCDataset(root=str(tmp_path), visit="month09", channels=["EEG"], pipelines="raw",
-                       sequence_length=4, cache_dir=cache, exclude_subjects=[])
+                       sequence_length=4, cache_dir=cache)
         assert m.DATASET_NAME == "abc_month09"
         assert m.get_subjects() == ["abc-month09-900001"]
         assert m._metadata["900001"]["age"] == 46

@@ -8,7 +8,7 @@ three visits.  Each visit is a separate unit, selected with ``visit``:
 visit       unit name            recordings
 ==========  ===================  ===========
 baseline    ``abc_baseline``     49
-month09     ``abc_month09``      42 (43, one excluded)
+month09     ``abc_month09``      43
 month18     ``abc_month18``      40
 ==========  ===================  ===========
 
@@ -32,7 +32,10 @@ visit's dataset CSV keyed by ``nsrrid`` (``age``), with ``nsrr_sex`` /
 
 All electrodes are recorded against a common reference with the mastoids
 ``M1``/``M2`` as separate channels; EEG and EOG are re-referenced by the
-differential-pair resolution (``("C3", "M2")``, ``("E1", "M2")``).  EEG, EOG,
+differential-pair resolution into the AASM derivations: EEG ``C3-M2`` (then
+``C4-M1``), EOG ``E1-M2`` (then ``E2-M1``), chin EMG ``Chin1-Chin2``.  Single
+electrodes stay requestable by name (``"E1"``) and any other pair by
+``{"name": ("E1", "E2")}``.  EEG, EOG,
 EMG, ECG and Pleth are 256 Hz; ``Abdo``/``Thor`` 32 Hz.
 
 Stage labels come from the NSRR XML through the strict parser
@@ -98,11 +101,11 @@ class ABCDataset(_NSRRBaseDataset):
     DATASET_PREFIX = "abc-"
     CSV_ID_COLUMN = "nsrrid"
 
-    #: Recordings left out by default (subject ids are EDF stems), from a cross-check of the
-    #: per-stage minutes in the NSRR XML against ``abc-<visit>-dataset-*.csv``
-    #: (``ttldursp_{s1,s2,s3,sr}_f1t1``): REM differs by 22 min.  Every other night agrees
-    #: within 5 min.  Pass ``exclude_subjects=[]`` to keep them.
-    EXCLUDED_SUBJECTS = frozenset({"abc-month09-900001"})
+    #: Recordings left out by default (subject ids are EDF stems).  None: every night's
+    #: hypnogram has all five stages.  ``abc-month09-900001`` has 22 REM minutes more in the
+    #: XML than in the NSRR dataset CSV, but a MASS-trained SeqSleepNet scores it at kappa
+    #: 0.77, so the XML is kept.
+    EXCLUDED_SUBJECTS: frozenset = frozenset()
 
     CHANNEL_PREFERENCES: Dict[str, List] = {
         "EEG": [

@@ -8,17 +8,26 @@ that publish to PyPI.
 
 ### Added
 - `ABCDataset` (`abc`): NSRR Apnea, Bariatric surgery, and CPAP study, one unit per visit
-  (`visit="baseline" | "month09" | "month18"` -> `abc_baseline`, `abc_month09`, `abc_month18`), EEG/EOG
-  re-referenced to the contralateral mastoid, ECG/PPG/ABD/THX preferences; foundation-model configs
+  (`visit="baseline" | "month09" | "month18"` -> `abc_baseline`, `abc_month09`, `abc_month18`), AASM
+  derivations (EEG C3-M2, EOG E1-M2, chin EMG pair), ECG/PPG/ABD/THX preferences; foundation-model configs
   `abc_<visit>` and `cfs`.
+- `CFSDataset(eeg_selection="quality")`: per recording, the central EEG electrode with the better NSRR
+  technician grade (`queeg1`/`queeg2`) first. Default `"fixed"` (C3-M2).
+- `BasePhysioDataset._channel_preferences_for(spec)`: per-recording channel preferences hook (default: the
+  class `CHANNEL_PREFERENCES`).
 - `physioex.data.datasets._nsrr.parse_nsrr_stages_strict`: the strict NSRR stage parser (unknown stage
   concepts raise, length from the recording duration), shared by CCSHS, CFS and ABC.
+- `scripts/validate_dataset_port.py`: zero-shot `seqsleepnet-phan` check of a ported dataset.
+
+### Changed
+- `CFSDataset` default EOG and EMG are the AASM derivations LOC-M2 and EMG1-EMG2 (they were the single
+  electrodes LOC and EMG1, still available by name).
 
 ### Fixed
 - `CFSDataset` on the NSRR 0.7.0 distribution: the metadata CSV is now found
-  (`cfs-visit5-harmonized-dataset-*.csv`; the old name still matches), EEG resolves to `C3-M2` / `C4-M1`
+  (`cfs-visit5-harmonized-dataset-*.csv`; the old name still matches), EEG resolves to C3-M2 / C4-M1
   (it raised `ChannelNotAvailableError`: the EDFs have no `EEG` channel), labels use the strict parser
-  (`LABELS_REVISION = 2`), and 19 recordings are excluded by default (hypnogram vs NSRR summary table).
+  (`LABELS_REVISION = 2`), and the 8 recordings scored sleep/wake only are excluded by default.
 
 ## 2.1.0 — 2026-12-06
 

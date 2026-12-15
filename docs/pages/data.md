@@ -57,15 +57,18 @@ Available from the [National Sleep Research Resource](https://sleepdata.org) aft
   256 Hz; stages scored with Rechtschaffen & Kales and merged to N3. Eleven recordings whose hypnogram
   does not match the NSRR summary table are excluded by default (`exclude_subjects=[]` keeps them).
 - **CFS, Cleveland Family Study** (`cfs`). The 730 visit-5 in-lab recordings of a family-based study of
-  sleep apnea: C3/C4 EEG re-referenced to the contralateral mastoid (M2/M1) and LOC/ROC EOG at 128 Hz, chin
-  EMG and ECG at 256 Hz, PlethWV at 128 Hz. Nineteen recordings are excluded by default: ten whose
-  hypnogram does not match the NSRR summary table, eight scored sleep/wake only, one without stage
-  minutes in that table.
+  sleep apnea. Default derivations follow the AASM: EEG C3-M2 (then C4-M1), EOG LOC-M2 (then ROC-M1), chin
+  EMG EMG1-EMG2; EEG/EOG at 128 Hz, EMG and ECG at 256 Hz. `eeg_selection="quality"` puts first, per
+  recording, the central electrode with the better NSRR technician grade (`queeg1`/`queeg2`). Only 324
+  recordings have a plethysmogram (`PlethWV`); the rest carry the 1 Hz pulse rate only. Eight recordings
+  scored sleep/wake only are excluded by default.
 - **ABC, Apnea, Bariatric surgery, and CPAP study** (`abc`). Adults with severe obesity and obstructive
   sleep apnea, in-lab recordings at three visits, one unit per visit selected with `visit`
   (`abc_baseline` 49, `abc_month09` 43, `abc_month18` 40 recordings; the same people appear in several
-  visits). C3/C4 EEG re-referenced to M2/M1, E1/E2 EOG to M2/M1, chin EMG, ECG and Pleth at 256 Hz. One
-  recording whose REM minutes do not match the NSRR summary table is excluded by default.
+  visits). EEG C3-M2 (then C4-M1), EOG E1-M2 (then E2-M1), chin EMG Chin1-Chin2, ECG and Pleth at 256 Hz.
+
+Single electrodes are requested by name (`"LOC"`), any other pair with `{"name": ("LOC", "ROC")}`, and a
+custom order with `{"modality": "EOG", "preference": [("LOC", "ROC")]}`.
 - **CHAT, Childhood Adenotonsillectomy Trial** (`chat`). Recordings of children at baseline and follow-up,
   plus the non-randomized baseline group.
 - **HomePAP** (`hpap`). A positive-airway-pressure study with three subsets, `lab-full`, `lab-split` and
