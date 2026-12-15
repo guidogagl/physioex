@@ -11,6 +11,11 @@ that publish to PyPI.
   cohort (`cohort="ssc" | "cnc" | "dhc"` -> `mnc_ssc`, `mnc_cnc`, `mnc_dhc`); metadata from
   `cohorts_deid.xlsx` (diagnosis, CSF hypocretin-1, DQB1*06:02, Stephansen 2018 flags) and the named split
   `stephansen2018`; foundation-model configs `mnc_<cohort>`.
+- `physioex.data.readers.edf.edf_open_path`: EDFs whose header start time pyedflib rejects (e.g. `NA`) are
+  read through a repaired copy under `$PHYSIOEX_CACHE_DIR/edf_repaired/`; the raw file is not modified.
+- `MNCDataset(ssc_label_shift="auto")`: SSC hypnograms are one epoch early when the EDF duration is not a
+  whole number of 30 s epochs (651 of 772 nights); their labels move one epoch later. `"none"` keeps the
+  published labels (unit `mnc_ssc_unshifted`).
 - `physioex.data.readers.annotations.parse_luna_xml` / `LUNA_STAGE_MAP`: strict Luna hypnogram XML parser.
 - `ABCDataset` (`abc`): NSRR Apnea, Bariatric surgery, and CPAP study, one unit per visit
   (`visit="baseline" | "month09" | "month18"` -> `abc_baseline`, `abc_month09`, `abc_month18`), AASM

@@ -72,7 +72,9 @@ Available from the [National Sleep Research Resource](https://sleepdata.org) aft
   Danish hypersomnia cohort recordings). Labels from the Luna XML hypnograms (`parse_luna_xml`). EEG C3
   (then C4), EOG E1, chin EMG, ECG. Subject metadata from `cohorts_deid.xlsx` where listed: diagnosis
   (T1 narcolepsy, other hypersomnia, control), CSF hypocretin-1, DQB1*06:02 and the Stephansen split flags;
-  `get_splits(split="stephansen2018")` returns the 251 SSC sleep-scoring test nights.
+  `get_splits(split="stephansen2018")` returns the 251 SSC sleep-scoring test nights. SSC hypnograms are
+  one epoch early when the EDF duration is not a whole number of epochs; `ssc_label_shift="auto"`
+  (default) corrects them, `"none"` keeps the published labels.
 
 Single electrodes are requested by name (`"LOC"`), any other pair with `{"name": ("LOC", "ROC")}`, and a
 custom order with `{"modality": "EOG", "preference": [("LOC", "ROC")]}`.

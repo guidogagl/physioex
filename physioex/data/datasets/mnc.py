@@ -33,6 +33,23 @@ Session id = EDF stem without ``-nsrr``.  Labels come from the Luna XML via
 (``NN1``/``NN2``/``NN3`` codes in the eannot) and ``dhc`` ``N0020``/``N0022``
 (103 epochs ``Nwake`` in the eannot where the XML has NREM1); the XML is used.
 
+SSC label offset.  In SSC recordings whose EDF duration is not a whole number
+of 30 s epochs (651 of 772; remainder 5-25 s) the hypnogram is one epoch
+early: label ``t`` describes signal epoch ``t + 1``.  A MASS-trained
+SeqSleepNet, zero-shot, peaks at lag -1 on 95 % of those nights and at lag 0
+on 94 % of the nights with a whole-epoch duration (and at lag 0 on CNC, DHC,
+CFS, ABC, CCSHS); the kappa gain is the same (~+0.05) for every remainder, so
+the shift is a whole epoch.  The XML always holds ``floor(duration / 30)``
+epochs and its start time equals the EDF start, so the files do not show the
+cause.  With ``ssc_label_shift="auto"`` (default) those nights' labels move
+one epoch later (first epoch -1, last label dropped); the rule reads only
+the EDF header.  ``"none"`` keeps the labels as published (unit
+``mnc_ssc_unshifted``, its own cache).
+
+62 SSC EDFs carry ``NA`` as the header start time, which pyedflib refuses;
+they are read through a repaired copy
+(:func:`~physioex.data.readers.edf.edf_open_path`), the raw file is untouched.
+
 Channels are single labelled derivations (no separate mastoids): EEG ``C3``
 (then ``C4``; C4 is missing in 46 SSC nights), EOG ``E1``/``E2``, chin EMG
 ``cchin``/``cchin_l``/``chin``, ECG ``ECG``/``ECG1_2`` (absent in 16 CNC
@@ -174,6 +191,20 @@ def load_mnc_metadata(path: Path) -> Dict[tuple, Dict[str, Any]]:
     return out
 
 
+def edf_duration_sec(edf_path: Path) -> float:
+    """Recording duration from the EDF header (number of records x record duration)."""
+    with open(edf_path, "rb") as fh:
+        head = fh.read(256)
+    return int(head[236:244]) * float(head[244:252])
+
+
+def ssc_needs_shift(edf_path: Path, epoch_length_sec: float = 30.0) -> bool:
+    """SSC rule: the hypnogram is one epoch early when the EDF duration is not a
+    whole number of epochs (see the module docstring)."""
+    rem = edf_duration_sec(edf_path) % epoch_length_sec
+    return min(rem, epoch_length_sec - rem) > 1e-6
+
+
 class MNCDataset(BasePhysioDataset):
     """NSRR MNC, one scored cohort per instance: ``mnc_ssc``, ``mnc_cnc``, ``mnc_dhc``.
 
@@ -184,6 +215,10 @@ class MNCDataset(BasePhysioDataset):
         ``cohorts_deid.xlsx``).  Default ``<data_root>/mnc``.
     cohort : str
         ``"ssc"`` (default), ``"cnc"`` or ``"dhc"``.
+    ssc_label_shift : str
+        ``"auto"`` (default): SSC nights whose EDF duration is not a multiple of
+        30 s get their labels moved one epoch later.  ``"none"``: labels as
+        published (unit ``mnc_ssc_unshifted``).  Ignored for CNC and DHC.
     **kwargs
         Forwarded to :class:`BasePhysioDataset`.
     """
@@ -191,7 +226,8 @@ class MNCDataset(BasePhysioDataset):
     DATASET_NAME = "mnc_ssc"  # overridden in __init__
     DATASET_SUBDIR = "mnc"
     DEFAULT_EPOCH_LENGTH_SEC = 30.0
-    LABELS_REVISION = 1
+    #: 2: SSC one-epoch label shift (``ssc_label_shift='auto'``).
+    LABELS_REVISION = 2
 
     CHANNEL_PREFERENCES: Dict[str, List] = {
         "EEG": ["C3", "C4"],
@@ -202,15 +238,28 @@ class MNCDataset(BasePhysioDataset):
         "THX": ["thorax"],
     }
 
-    def __init__(self, root: Optional[str] = None, cohort: str = "ssc", **kwargs):
+    def __init__(
+        self,
+        root: Optional[str] = None,
+        cohort: str = "ssc",
+        ssc_label_shift: str = "auto",
+        **kwargs,
+    ):
         if cohort not in MNC_COHORTS:
             raise ValueError(
                 f"Unknown cohort {cohort!r}. Available: {list(MNC_COHORTS)}"
             )
+        if ssc_label_shift not in ("auto", "none"):
+            raise ValueError(
+                f"ssc_label_shift must be 'auto' or 'none'; got {ssc_label_shift!r}"
+            )
         if root is None:
             root = str(get_data_root() / self.DATASET_SUBDIR)
         self._cohort = cohort
+        self._shift = cohort == "ssc" and ssc_label_shift == "auto"
         self.DATASET_NAME = f"mnc_{cohort}"
+        if cohort == "ssc" and ssc_label_shift == "none":
+            self.DATASET_NAME = "mnc_ssc_unshifted"
         meta_path = Path(root) / METADATA_FILE
         if meta_path.exists():
             self._metadata = load_mnc_metadata(meta_path)
@@ -242,9 +291,12 @@ class MNCDataset(BasePhysioDataset):
         return subjects
 
     def _read_subject_labels(self, spec: SubjectSpec) -> np.ndarray:
-        return parse_luna_xml(
+        labels = parse_luna_xml(
             spec.label_path, LUNA_STAGE_MAP, self.DEFAULT_EPOCH_LENGTH_SEC
         )
+        if self._shift and len(labels) and ssc_needs_shift(spec.edf_path):
+            labels = np.concatenate([np.full(1, -1, dtype=labels.dtype), labels[:-1]])
+        return labels
 
     def get_splits(self, fold: int = 0, split: Optional[str] = None):
         """``split="stephansen2018"``: the sleep-scoring test nights of

@@ -98,6 +98,64 @@ class ResolvedChannel:
     _indices: Tuple[int, ...] = field(default=())
 
 
+# ---------- Start-time repair ----------
+
+_START_TIME = slice(176, 184)
+
+
+def _valid_start_time(field: bytes) -> bool:
+    s = field.decode("latin-1")
+    return (
+        len(s) == 8
+        and s[2] == s[5] == "."
+        and s[0:2].isdigit()
+        and s[3:5].isdigit()
+        and s[6:8].isdigit()
+    )
+
+
+def edf_open_path(edf_path: Union[str, Path]) -> Path:
+    """Path that pyedflib can open for ``edf_path``.
+
+    Some EDFs (e.g. 62 NSRR MNC SSC recordings) carry ``NA`` in the 8-byte
+    header start-time field, which pyedflib rejects.  For those, a copy with
+    the start time set to ``00.00.00`` is written once under
+    ``$PHYSIOEX_CACHE_DIR/edf_repaired/`` (keyed by the absolute source path,
+    rebuilt when the source changes) and its path returned; the raw file is
+    never modified.  Any other file is returned unchanged.
+    """
+    import hashlib
+    import os
+    import shutil
+
+    edf_path = Path(edf_path)
+    with open(edf_path, "rb") as fh:
+        head = fh.read(256)
+    if len(head) < 256 or _valid_start_time(head[_START_TIME]):
+        return edf_path
+    root = Path(
+        os.environ.get("PHYSIOEX_CACHE_DIR", os.path.expanduser("~/.cache/physioex"))
+    )
+    src = edf_path.resolve()
+    key = hashlib.sha1(str(src).encode()).hexdigest()[:12]
+    dst = root / "edf_repaired" / f"{key}_{edf_path.name}"
+    st = src.stat()
+    if (
+        dst.exists()
+        and dst.stat().st_size == st.st_size
+        and dst.stat().st_mtime >= st.st_mtime
+    ):
+        return dst
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(f".{dst.name}.{os.getpid()}.tmp")
+    shutil.copyfile(src, tmp)
+    with open(tmp, "r+b") as fh:
+        fh.seek(_START_TIME.start)
+        fh.write(b"00.00.00")
+    os.replace(tmp, dst)
+    return dst
+
+
 # ---------- Header probe ----------
 
 
@@ -106,7 +164,7 @@ def probe_edf_header(edf_path: Union[str, Path]) -> EDFHeader:
     edf_path = Path(edf_path)
     mtime = edf_path.stat().st_mtime
 
-    with pyedflib.EdfReader(str(edf_path)) as f:
+    with pyedflib.EdfReader(str(edf_open_path(edf_path))) as f:
         labels = list(f.getSignalLabels())
         n = len(labels)
         fs = {labels[i]: float(f.getSampleFrequency(i)) for i in range(n)}
@@ -440,7 +498,7 @@ def read_channels_from_edf(
             return _sanitize(physical)
 
     out: Dict[str, Tuple[np.ndarray, float]] = {}
-    with pyedflib.EdfReader(str(edf_path)) as f:
+    with pyedflib.EdfReader(str(edf_open_path(edf_path))) as f:
         for rc in resolved_list:
             sig, fs = read_channel(f, rc)
             out[_encode_physical(rc.physical)] = (sig, fs)

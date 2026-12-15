@@ -240,3 +240,63 @@ def test_end_to_end_labels(tmp_path):
         assert ds[0]["labels"].tolist() == STAGES[:4]
         assert ds[len(ds) - 1]["labels"].tolist() == STAGES[-4:]
         assert ds[0]["subject"]["dataset"] == "mnc_cnc"
+
+
+def test_ssc_label_shift(tmp_path):
+    from tests.factories.edf import write_fake_edf
+
+    for cohort, stem in (("ssc", "ssc_2000_1"), ("cnc", "chp002")):
+        _subject(tmp_path / cohort, stem)
+        # duration 245 s: not a whole number of epochs -> SSC rule applies
+        write_fake_edf(
+            tmp_path / cohort / f"{stem}-nsrr.edf",
+            n_channels=1,
+            duration_sec=245,
+            fs_per_channel=[128],
+            channel_names=["C3"],
+        )
+    _subject(tmp_path / "ssc", "ssc_2001_1")  # 240 s: whole epochs, no shift
+    ssc = MNCDataset(
+        root=str(tmp_path), cohort="ssc", channels=["EEG"], sequence_length=4
+    )
+    by = {s.subject_id: s for s in ssc._subjects}
+    assert ssc._read_subject_labels(by["ssc_2000_1"]).tolist() == [-1] + STAGES[:-1]
+    assert ssc._read_subject_labels(by["ssc_2001_1"]).tolist() == STAGES
+    raw = MNCDataset(
+        root=str(tmp_path),
+        cohort="ssc",
+        ssc_label_shift="none",
+        channels=["EEG"],
+        sequence_length=4,
+    )
+    assert raw.DATASET_NAME == "mnc_ssc_unshifted"
+    assert raw._read_subject_labels(by["ssc_2000_1"]).tolist() == STAGES
+    cnc = MNCDataset(
+        root=str(tmp_path), cohort="cnc", channels=["EEG"], sequence_length=4
+    )
+    assert cnc._read_subject_labels(cnc._subjects[0]).tolist() == STAGES
+
+
+def test_edf_open_path_repairs_na_start_time(tmp_path, monkeypatch):
+    import pyedflib
+
+    from physioex.data.readers.edf import edf_open_path, probe_edf_header
+    from tests.factories.edf import write_fake_edf
+
+    monkeypatch.setenv("PHYSIOEX_CACHE_DIR", str(tmp_path / "cache"))
+    good = tmp_path / "good.edf"
+    write_fake_edf(
+        good, n_channels=1, duration_sec=60, fs_per_channel=[100], channel_names=["C3"]
+    )
+    assert edf_open_path(good) == good
+    bad = tmp_path / "bad.edf"
+    data = bytearray(good.read_bytes())
+    data[176:184] = b"NA      "
+    bad.write_bytes(bytes(data))
+    with pytest.raises(OSError):
+        pyedflib.EdfReader(str(bad))
+    fixed = edf_open_path(bad)
+    assert fixed != bad and fixed.parent == tmp_path / "cache" / "edf_repaired"
+    assert bad.read_bytes()[176:184] == b"NA      "  # raw untouched
+    assert edf_open_path(bad) == fixed  # reused
+    assert probe_edf_header(bad).duration_sec == 60
