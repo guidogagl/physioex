@@ -66,6 +66,15 @@ Available from the [National Sleep Research Resource](https://sleepdata.org) aft
   sleep apnea, in-lab recordings at three visits, one unit per visit selected with `visit`
   (`abc_baseline` 49, `abc_month09` 43, `abc_month18` 40 recordings; the same people appear in several
   visits). EEG C3-M2 (then C4-M1), EOG E1-M2 (then E2-M1), chin EMG Chin1-Chin2, ECG and Pleth at 256 Hz.
+- **MNC, Mignot Nature Communications narcolepsy collection** (`mnc`). The narcolepsy studies of
+  Stephansen et al. (2018); only the three cohorts with a hypnogram are read, one unit per cohort selected
+  with `cohort` (`mnc_ssc` 768 Stanford Sleep Cohort, `mnc_cnc` 78 Chinese narcolepsy cohort, `mnc_dhc` 83
+  Danish hypersomnia cohort recordings). Labels from the Luna XML hypnograms (`parse_luna_xml`). EEG C3
+  (then C4), EOG E1, chin EMG, ECG. Subject metadata from `cohorts_deid.xlsx` where listed: diagnosis
+  (T1 narcolepsy, other hypersomnia, control), CSF hypocretin-1, DQB1*06:02 and the Stephansen split flags;
+  `get_splits(split="stephansen2018")` returns the 251 SSC sleep-scoring test nights. SSC hypnograms are
+  one epoch early when the EDF duration is not a whole number of epochs; `ssc_label_shift="auto"`
+  (default) corrects them, `"none"` keeps the published labels.
 
 Single electrodes are requested by name (`"LOC"`), any other pair with `{"name": ("LOC", "ROC")}`, and a
 custom order with `{"modality": "EOG", "preference": [("LOC", "ROC")]}`.
@@ -107,14 +116,14 @@ requested channels absent from a night in `subject["missing_channels"]` (those c
 
 ## Resolving a dataset by name
 
-`physioex.data.datasets` exposes a registry of the 18 concrete datasets:
+`physioex.data.datasets` exposes a registry of the 19 concrete datasets:
 
 ```python
 from physioex.data.datasets import get_dataset, available_datasets
 
 available_datasets()
 # ['abc', 'alzheimers', 'ccshs', 'cfs', 'chat', 'dcsm', 'hmc', 'hpap', 'hsp_challenge',
-#  'hsp_i0003', 'mass', 'mesa', 'mros', 'parkinsons', 'shhs', 'sleepedf', 'stages', 'wsc']
+#  'hsp_i0003', 'mass', 'mesa', 'mnc', 'mros', 'parkinsons', 'shhs', 'sleepedf', 'stages', 'wsc']
 
 HMCDataset = get_dataset("hmc")   # the class, not an instance
 ```

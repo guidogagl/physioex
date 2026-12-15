@@ -431,6 +431,7 @@ window.addEventListener("load", () => mermaid.run());
     <span class="n">ResolvedChannel</span><span class="p">,</span>
     <span class="n">ChannelNotAvailableError</span><span class="p">,</span>
     <span class="n">DEFAULT_PREFERENCES</span><span class="p">,</span>
+    <span class="n">edf_open_path</span><span class="p">,</span>
     <span class="n">probe_edf_header</span><span class="p">,</span>
     <span class="n">resolve_channels</span><span class="p">,</span>
     <span class="n">read_channel</span><span class="p">,</span>
@@ -695,7 +696,7 @@ window.addEventListener("load", () => mermaid.run());
 <span class="sd">        non-EDF formats."""</span>
         <span class="kn">import</span><span class="w"> </span><span class="nn">pyedflib</span>
 
-        <span class="k">with</span> <span class="n">pyedflib</span><span class="o">.</span><span class="n">EdfReader</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">edf_path</span><span class="p">))</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+        <span class="k">with</span> <span class="n">pyedflib</span><span class="o">.</span><span class="n">EdfReader</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">edf_open_path</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">edf_path</span><span class="p">)))</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">read_channel</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">resolved</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_channel_header</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">spec</span><span class="p">:</span> <span class="n">SubjectSpec</span><span class="p">,</span> <span class="n">resolved</span><span class="p">:</span> <span class="n">ResolvedChannel</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">:</span>
@@ -715,7 +716,7 @@ window.addEventListener("load", () => mermaid.run());
         <span class="k">if</span> <span class="ow">not</span> <span class="n">indices</span><span class="p">:</span>
             <span class="k">return</span> <span class="p">{}</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="k">with</span> <span class="n">pyedflib</span><span class="o">.</span><span class="n">EdfReader</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">edf_path</span><span class="p">))</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+            <span class="k">with</span> <span class="n">pyedflib</span><span class="o">.</span><span class="n">EdfReader</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">edf_open_path</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">edf_path</span><span class="p">)))</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
                 <span class="k">if</span> <span class="n">resolved</span><span class="o">.</span><span class="n">is_differential</span><span class="p">:</span>
                     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">indices</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
                         <span class="k">return</span> <span class="p">{}</span>
