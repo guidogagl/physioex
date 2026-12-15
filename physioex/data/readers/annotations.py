@@ -5,6 +5,7 @@ Supports:
   - TSV (Alzheimer's, Parkinson's, some others)
   - Embedded EDF annotations (HMC, Napping -- handled via pyedflib.readAnnotations)
   - STAGES CSV (13-site clinical sleep dataset with 3 encoding variants)
+  - Luna XML (``<Instances>`` of stage classes; NSRR MNC)
 
 Each parser returns a 1D numpy.ndarray of int16 per-epoch labels, where:
   - 0-4 are AASM 5-class mappings (W, N1, N2, N3, REM)
@@ -78,6 +79,64 @@ def parse_nsrr_xml(
         if i1 > n_epochs:
             i1 = n_epochs
         labels[i0:i1] = stage
+    return labels
+
+
+#: Stage classes of the Luna XML hypnograms shipped with NSRR MNC.  NREM3/NREM4 merge
+#: to N3.  ``8``/``9``/blank/``NaN`` are unscored epochs (mid-night gaps, trailing
+#: records after lights-on).
+LUNA_STAGE_MAP: Dict[str, int] = {
+    "wake": 0,
+    "NREM1": 1,
+    "NREM2": 2,
+    "NREM3": 3,
+    "NREM4": 3,
+    "REM": 4,
+    "unscored": -1,
+    "8": -1,
+    "9": -1,
+    "": -1,
+    "NaN": -1,
+}
+
+
+def parse_luna_xml(
+    xml_path: Union[str, Path],
+    stage_map: Optional[Dict[str, int]] = None,
+    epoch_length_sec: float = 30.0,
+) -> np.ndarray:
+    """Parse a Luna-format hypnogram XML (``<Annotations><Instances>``).
+
+    Each ``<Instance class="...">`` carries ``<Start>`` and ``<Duration>`` in
+    seconds from the recording start.  Labels are placed by onset; the array
+    length is ``DurationSeconds // epoch_length_sec`` (the recording length),
+    epochs without an instance stay -1.  Class names are stripped of white
+    space; a class absent from ``stage_map`` raises :class:`ValueError`.
+    """
+    stage_map = LUNA_STAGE_MAP if stage_map is None else stage_map
+    root = ET.parse(str(xml_path)).getroot()
+    ep = root.findtext("EpochLength")
+    if ep is not None and abs(float(ep) - epoch_length_sec) > 1e-6:
+        raise ValueError(f"{xml_path}: EpochLength {ep} != {epoch_length_sec}")
+    instances = []
+    for inst in root.iter("Instance"):
+        cls = (inst.get("class") or "").strip()
+        if cls not in stage_map:
+            raise ValueError(f"{xml_path}: unknown stage class {cls!r}")
+        instances.append(
+            (float(inst.findtext("Start")), float(inst.findtext("Duration")), cls)
+        )
+    dur = root.findtext("DurationSeconds")
+    if dur is not None:
+        total = float(dur)
+    else:
+        total = max((s + d for s, d, _ in instances), default=0.0)
+    n = int(total // epoch_length_sec)
+    labels = np.full(n, -1, dtype=np.int16)
+    for start, duration, cls in instances:
+        i0 = int(round(start / epoch_length_sec))
+        i1 = i0 + max(1, int(round(duration / epoch_length_sec)))
+        labels[max(i0, 0) : min(i1, n)] = stage_map[cls]
     return labels
 
 

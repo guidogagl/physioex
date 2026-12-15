@@ -299,6 +299,27 @@ DATASET_CONFIGS: Dict[str, DatasetConfig] = {
         class_name="CFSDataset",
         channel_map={"C3__M2": "C3", "C4__M1": "C4"},
     ),
+    "mnc_ssc": DatasetConfig(
+        channels=["EEG", "EEG"],
+        default_root="mnc",
+        module_path="physioex.data.datasets.mnc",
+        class_name="MNCDataset",
+        extra_kwargs={"cohort": "ssc"},
+    ),
+    "mnc_cnc": DatasetConfig(
+        channels=["EEG", "EEG"],
+        default_root="mnc",
+        module_path="physioex.data.datasets.mnc",
+        class_name="MNCDataset",
+        extra_kwargs={"cohort": "cnc"},
+    ),
+    "mnc_dhc": DatasetConfig(
+        channels=["EEG", "EEG"],
+        default_root="mnc",
+        module_path="physioex.data.datasets.mnc",
+        class_name="MNCDataset",
+        extra_kwargs={"cohort": "dhc"},
+    ),
     "abc_baseline": DatasetConfig(
         channels=["EEG", "EEG"],
         default_root="abc",

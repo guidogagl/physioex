@@ -7,6 +7,11 @@ that publish to PyPI.
 ## Unreleased
 
 ### Added
+- `MNCDataset` (`mnc`): NSRR Mignot narcolepsy collection, the three cohorts with a hypnogram, one unit per
+  cohort (`cohort="ssc" | "cnc" | "dhc"` -> `mnc_ssc`, `mnc_cnc`, `mnc_dhc`); metadata from
+  `cohorts_deid.xlsx` (diagnosis, CSF hypocretin-1, DQB1*06:02, Stephansen 2018 flags) and the named split
+  `stephansen2018`; foundation-model configs `mnc_<cohort>`.
+- `physioex.data.readers.annotations.parse_luna_xml` / `LUNA_STAGE_MAP`: strict Luna hypnogram XML parser.
 - `ABCDataset` (`abc`): NSRR Apnea, Bariatric surgery, and CPAP study, one unit per visit
   (`visit="baseline" | "month09" | "month18"` -> `abc_baseline`, `abc_month09`, `abc_month18`), AASM
   derivations (EEG C3-M2, EOG E1-M2, chin EMG pair), ECG/PPG/ABD/THX preferences; foundation-model configs
