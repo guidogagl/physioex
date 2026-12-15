@@ -75,6 +75,13 @@ Available from the [National Sleep Research Resource](https://sleepdata.org) aft
   `get_splits(split="stephansen2018")` returns the 251 SSC sleep-scoring test nights. SSC hypnograms are
   one epoch early when the EDF duration is not a whole number of epochs; `ssc_label_shift="auto"`
   (default) corrects them, `"none"` keeps the published labels.
+- **PATS, Pediatric Adenotonsillectomy Trial for Snoring** (`pats`). Children aged 3-12 with mild
+  sleep-disordered breathing, randomized to adenotonsillectomy or watchful waiting; one unit per visit
+  selected with `visit` (`pats_baseline` 499 screening, `pats_followup` 232 month-12 recordings; the same
+  children appear in both). Labels from the Luna `.annot` files (`parse_luna_annot`, clock-time epochs read
+  against the EDF start time). EEG already referenced (C3_M2, then C4_M1, F, O), EOG LOC/ROC, chin EMG, ECG,
+  pleth; 200-512 Hz depending on the site. Subject metadata: the harmonized CSV row of the visit (age, sex,
+  AHI, ...) with site and randomized arm from the dataset CSV.
 
 Single electrodes are requested by name (`"LOC"`), any other pair with `{"name": ("LOC", "ROC")}`, and a
 custom order with `{"modality": "EOG", "preference": [("LOC", "ROC")]}`.
@@ -116,14 +123,15 @@ requested channels absent from a night in `subject["missing_channels"]` (those c
 
 ## Resolving a dataset by name
 
-`physioex.data.datasets` exposes a registry of the 19 concrete datasets:
+`physioex.data.datasets` exposes a registry of the 20 concrete datasets:
 
 ```python
 from physioex.data.datasets import get_dataset, available_datasets
 
 available_datasets()
 # ['abc', 'alzheimers', 'ccshs', 'cfs', 'chat', 'dcsm', 'hmc', 'hpap', 'hsp_challenge',
-#  'hsp_i0003', 'mass', 'mesa', 'mnc', 'mros', 'parkinsons', 'shhs', 'sleepedf', 'stages', 'wsc']
+#  'hsp_i0003', 'mass', 'mesa', 'mnc', 'mros', 'parkinsons', 'pats', 'shhs', 'sleepedf', 'stages',
+#  'wsc']
 
 HMCDataset = get_dataset("hmc")   # the class, not an instance
 ```
