@@ -50,16 +50,25 @@ def parse_unit(spec: str):
     return spec, limit, split
 
 
-def make_dataset(unit: str):
+def channel_request(eeg):
+    """``None`` -> the dataset's EEG preference; ``"C4,M1"`` -> that differential pair; ``"C4"`` -> that channel."""
+    if not eeg:
+        return CHANNELS
+    parts = tuple(x.strip() for x in eeg.split(","))
+    pref = parts if len(parts) == 2 else parts[0]
+    return [{"modality": "EEG", "preference": [pref]}]
+
+
+def make_dataset(unit: str, eeg=None, keep_excluded=False):
     from physioex.models.foundation_datasets import get_dataset_config
 
     cfg = get_dataset_config(unit)
     cls = getattr(importlib.import_module(cfg.module_path), cfg.class_name)
+    kw = dict(cfg.extra_kwargs)
+    if keep_excluded:
+        kw["exclude_subjects"] = []
     return cls(
-        channels=CHANNELS,
-        pipelines=PIPELINE,
-        sequence_length=SEQ_LEN,
-        **cfg.extra_kwargs,
+        channels=channel_request(eeg), pipelines=PIPELINE, sequence_length=SEQ_LEN, **kw
     )
 
 
@@ -119,7 +128,7 @@ def cmd_fill(a):
     k, n = (int(x) for x in a.shard.split("/"))
     for spec in a.units:
         unit, limit, split = parse_unit(spec)
-        ds = make_dataset(unit)
+        ds = make_dataset(unit, a.eeg, a.keep_excluded)
         ids = subject_ids(ds, limit, split)
         mine = ids[k::n]
         loader = eval_loader(ds, mine)
@@ -169,9 +178,10 @@ def cmd_eval(a):
     per_night_rows, lag_rows, summary = [], [], []
     for spec in a.units:
         unit, limit, split = parse_unit(spec)
-        ds = make_dataset(unit)
+        ds = make_dataset(unit, a.eeg, a.keep_excluded)
         ids = subject_ids(ds, limit, split)
         loader = eval_loader(ds, ids)
+        unit = unit + a.tag
         t0 = time.time()
         captured.clear()
         res = Trainer.voting_evaluate(
@@ -302,6 +312,16 @@ def main():
     e.add_argument("--units", nargs="+", required=True)
     e.add_argument("--out", required=True)
     e.add_argument("--gpu_id", type=int, default=None)
+    e.add_argument("--tag", default="", help="suffix for the output unit names")
+    for p_ in (f, e):
+        p_.add_argument(
+            "--eeg", default=None, help='EEG override: "C4,M1" (pair) or "C4" (channel)'
+        )
+        p_.add_argument(
+            "--keep-excluded",
+            action="store_true",
+            help="exclude_subjects=[] (default exclusions kept in)",
+        )
     a = ap.parse_args()
     return cmd_fill(a) if a.cmd == "fill" else cmd_eval(a)
 
