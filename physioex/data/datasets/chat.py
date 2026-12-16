@@ -121,8 +121,21 @@ class CHATDataset(_NSRRBaseDataset):
     #: 1: strict NSRR stage parser, per-group layout (was the lenient parser).
     LABELS_REVISION = 1
 
-    #: Recordings left out by default (subject ids are EDF stems).
-    EXCLUDED_SUBJECTS: frozenset = frozenset()
+    #: Recordings left out by default (subject ids are EDF stems); pass
+    #: ``exclude_subjects=[]`` to keep them.  Found by the raw check of the
+    #: NSRR 0.14.0 release (1639 nights):
+    #:
+    #: - scored Wake / Stage 2 only (no N1, N3 or REM): sleep/wake scoring,
+    #:   as the 8 excluded CFS nights;
+    #: - EEG, EOG and ECG flat (zero) in 72-84 % of the epochs.
+    EXCLUDED_SUBJECTS: frozenset = frozenset(
+        {
+            "chat-baseline-nonrandomized-300329",  # W / N2 only
+            "chat-baseline-nonrandomized-300732",  # W / N2 only
+            "chat-followup-300853",  # flat signals, 72-83 % of epochs
+            "chat-baseline-nonrandomized-300952",  # flat signals, 72 % of epochs
+        }
+    )
 
     CHANNEL_PREFERENCES: Dict[str, List] = {
         "EEG": [
@@ -132,6 +145,13 @@ class CHATDataset(_NSRRBaseDataset):
             ("F4", "M1"),
             ("O1", "M2"),
             ("O2", "M1"),
+            # One night (baseline-300927) has pre-referenced labels.
+            "C3-A2",
+            "C4-A1",
+            "F3-A2",
+            "F4-A1",
+            "O1-A2",
+            "O2-A1",
             "EEG",
             "EEG1",
             "EEG2",
@@ -144,6 +164,8 @@ class CHATDataset(_NSRRBaseDataset):
             "EOG(R)",
             "LOC",
             "ROC",
+            "E1",
+            "E2",
         ],
         "EMG": [
             ("Lchin", "Rchin"),
