@@ -114,15 +114,39 @@ def _valid_start_time(field: bytes) -> bool:
     )
 
 
+def _dead_range_signals(header: bytes) -> List[int]:
+    """Indices of signals whose physical minimum equals their physical maximum."""
+    n = int(header[252:256])
+    o = 256 + 104 * n
+    out = []
+    for i in range(n):
+        try:
+            lo = float(header[o + 8 * i : o + 8 * i + 8])
+            hi = float(header[o + 8 * n + 8 * i : o + 8 * n + 8 * i + 8])
+        except ValueError:
+            continue
+        if lo == hi:
+            out.append(i)
+    return out
+
+
 def edf_open_path(edf_path: Union[str, Path]) -> Path:
     """Path that pyedflib can open for ``edf_path``.
 
-    Some EDFs (e.g. 62 NSRR MNC SSC recordings) carry ``NA`` in the 8-byte
-    header start-time field, which pyedflib rejects.  For those, a copy with
-    the start time set to ``00.00.00`` is written once under
-    ``$PHYSIOEX_CACHE_DIR/edf_repaired/`` (keyed by the absolute source path,
-    rebuilt when the source changes) and its path returned; the raw file is
-    never modified.  Any other file is returned unchanged.
+    Two header defects make pyedflib refuse an EDF, and both are repaired in a
+    copy:
+
+    - ``NA`` in the 8-byte start-time field (e.g. 62 NSRR MNC SSC recordings):
+      the copy gets ``00.00.00``;
+    - a signal whose physical minimum equals its physical maximum (e.g. dead
+      ECG / chin channels in 343 NSRR CHAT recordings, both ``0.00``): the copy
+      gets physical range ``-1`` .. ``1`` on those signals only.  Their samples
+      carry no information either way; every other signal is unchanged.
+
+    The copy is written once under ``$PHYSIOEX_CACHE_DIR/edf_repaired/`` (keyed
+    by the absolute source path, rebuilt when the source changes) and its path
+    returned; the raw file is never modified.  Any other file is returned
+    unchanged.
     """
     import hashlib
     import os
@@ -131,7 +155,16 @@ def edf_open_path(edf_path: Union[str, Path]) -> Path:
     edf_path = Path(edf_path)
     with open(edf_path, "rb") as fh:
         head = fh.read(256)
-    if len(head) < 256 or _valid_start_time(head[_START_TIME]):
+        if len(head) < 256:
+            return edf_path
+        try:
+            n = int(head[252:256])
+        except ValueError:
+            return edf_path
+        head += fh.read(256 * n)
+    bad_start = not _valid_start_time(head[_START_TIME])
+    dead = _dead_range_signals(head) if len(head) == 256 * (n + 1) else []
+    if not bad_start and not dead:
         return edf_path
     root = Path(
         os.environ.get("PHYSIOEX_CACHE_DIR", os.path.expanduser("~/.cache/physioex"))
@@ -150,8 +183,15 @@ def edf_open_path(edf_path: Union[str, Path]) -> Path:
     tmp = dst.with_name(f".{dst.name}.{os.getpid()}.tmp")
     shutil.copyfile(src, tmp)
     with open(tmp, "r+b") as fh:
-        fh.seek(_START_TIME.start)
-        fh.write(b"00.00.00")
+        if bad_start:
+            fh.seek(_START_TIME.start)
+            fh.write(b"00.00.00")
+        o = 256 + 104 * n
+        for i in dead:
+            fh.seek(o + 8 * i)
+            fh.write(b"-1".ljust(8))
+            fh.seek(o + 8 * n + 8 * i)
+            fh.write(b"1".ljust(8))
     os.replace(tmp, dst)
     return dst
 

@@ -67,7 +67,7 @@ from typing import Any, Dict, Iterable, List, Optional
 import numpy as np
 
 from physioex.data.base import SubjectSpec, get_data_root
-from physioex.data.datasets._nsrr import _NSRRBaseDataset
+from physioex.data.datasets._nsrr import _NSRRBaseDataset, _int_key, _read_csv_rows
 from physioex.data.readers.annotations import parse_luna_annot
 
 logger = logging.getLogger("physioex.data")
@@ -104,23 +104,6 @@ _PSG_COLUMNS = (
 #: none: the screening PSG (timepoint 0) carries no age, the baseline visit
 #: (timepoint 1, weeks later, randomized children only) does.
 _AGE_FALLBACK_TIMEPOINT = 1
-
-
-def _read_csv_rows(path: Path) -> List[Dict[str, Any]]:
-    import pandas as pd
-
-    df = pd.read_csv(path, low_memory=False, encoding="latin-1")
-    return [
-        {c: (None if pd.isna(v) else v) for c, v in row.items()}
-        for row in df.to_dict(orient="records")
-    ]
-
-
-def _int_key(value: Any) -> Optional[str]:
-    try:
-        return str(int(float(value)))
-    except (TypeError, ValueError):
-        return None
 
 
 class PATSDataset(_NSRRBaseDataset):

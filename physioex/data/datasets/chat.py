@@ -1,47 +1,115 @@
 """CHAT (Childhood Adenotonsillectomy Trial) sleep dataset, NSRR format.
 
-CHAT has three session groups: baseline, followup and the nonrandomized
-baseline subset, all with one recording per subject::
+CHAT randomised children aged 5-9.9 years with mild-to-moderate obstructive
+sleep apnea to early adenotonsillectomy or watchful waiting.  The NSRR release
+has three session groups, one PSG per child in each:
+
+- ``baseline``: screening PSG of the 453 randomised children;
+- ``followup``: PSG of the randomised children about 7 months later (407);
+- ``nonrandomized``: screening PSG of 779 children who were not enrolled
+  (not eligible or declined).
+
+Layout as distributed by NSRR (one subfolder per group)::
 
     <root>/
         polysomnography/
-            edfs/
-                chat-baseline-300002.edf
-                chat-followup-300002.edf
-                chat-baseline-nonrandomized-300006.edf
-                ...
-            annotations-events-nsrr/
-                chat-baseline-300002-nsrr.xml
+            edfs/{baseline,followup,nonrandomized}/
+                chat-baseline-300001.edf
+                chat-followup-300001.edf
+                chat-baseline-nonrandomized-300003.edf
+            annotations-events-nsrr/{baseline,followup,nonrandomized}/
+                chat-baseline-300001-nsrr.xml
                 ...
         datasets/
-            chat-harmonized-dataset-0.2.0.csv
+            chat-harmonized-dataset-<v>.csv      (nsrrid + vnum: 3 baseline, 10 followup)
+            chat-baseline-dataset-<v>.csv        (study + PSG quality, randomised)
+            chat-followup-dataset-<v>.csv
+            chat-nonrandomized-dataset-<v>.csv   (age_nr, omahi3 only)
 
-Session id = EDF stem (e.g. ``chat-baseline-300002``).  Annotations are NSRR
-XML parsed by ``parse_nsrr_xml``.  Subject metadata is loaded from the NSRR
-harmonized CSV keyed by ``nsrrid``.
+A flat ``polysomnography/edfs/`` (older layout) is still read.  Session id =
+EDF stem.  Stages come from the NSRR XML through the strict parser (an unknown
+stage concept raises).  EEG is referential (C3, C4, ..., M1, M2), so the
+derivations are electrode pairs.  Units: ``mV`` in most EDFs, ``uV`` in the
+rest; both are scaled to µV by the reader.
+
+343 EDFs carry a dead ECG / chin / snore channel with physical minimum =
+maximum = 0, which pyedflib refuses; they are read through a repaired copy
+(:func:`~physioex.data.readers.edf.edf_open_path`), the raw file is untouched.
 """
 from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterable, List, Optional
 
-from physioex.data.base import get_data_root
-from physioex.data.datasets._nsrr import _NSRRBaseDataset
+import numpy as np
+
+from physioex.data.base import SubjectSpec, get_data_root
+from physioex.data.datasets._nsrr import (
+    NSRR_STRICT_STAGE_MAP,
+    _int_key,
+    _NSRRBaseDataset,
+    _read_csv_rows,
+    parse_nsrr_stages_strict,
+)
 
 logger = logging.getLogger("physioex.data")
 
+#: Session group -> (EDF subfolder, EDF stem prefix, harmonized ``vnum``).
+CHAT_VISITS: Dict[str, tuple] = {
+    "baseline": ("baseline", "chat-baseline-", 3),
+    "followup": ("followup", "chat-followup-", 10),
+    "nonrandomized": ("nonrandomized", "chat-baseline-nonrandomized-", None),
+}
+
+#: Columns taken from the per-visit study CSV (randomised groups): site,
+#: randomised arm, obstructive AHI, sleep period and the PSG signal-quality
+#: grades of the channels physioex reads.
+_STUDY_COLUMNS = (
+    "clusterid",
+    "arm",
+    "omahi3",
+    "slpprdp",
+    "overall",
+    "quc3",
+    "quc4",
+    "qum1",
+    "qum2",
+    "queogl",
+    "queogr",
+    "quchin",
+    "quhr",
+    "qupwf",
+    "quchest",
+    "quabdo",
+)
+
+#: Columns of the nonrandomized CSV; ``age_nr`` also becomes ``nsrr_age``.
+_NONRANDOMIZED_COLUMNS = ("age_nr", "omahi3", "omai0p")
+
 
 class CHATDataset(_NSRRBaseDataset):
-    """CHAT sleep dataset (baseline + followup + nonrandomized baseline)."""
+    """CHAT sleep dataset; one session group per instance, or all of them.
 
-    DATASET_NAME = "chat"
+    Parameters
+    ----------
+    root : str
+        Top-level CHAT directory.  Default ``<data_root>/chat``.
+    visit : str or None
+        ``"baseline"``, ``"followup"`` or ``"nonrandomized"`` (registered units
+        ``chat_<visit>``); ``None`` (default) reads all three as ``chat``.
+    exclude_subjects : iterable of str
+        Subject ids (EDF stems) to leave out.  ``None`` uses
+        :attr:`EXCLUDED_SUBJECTS`; pass ``[]`` to keep every recording.
+    **kwargs
+        Forwarded to :class:`_NSRRBaseDataset` / :class:`BasePhysioDataset`.
+    """
+
+    DATASET_NAME = "chat"  # chat_<visit> when a visit is given
     DATASET_SUBDIR = "chat"
-    #: Session stems as distributed by NSRR: chat-baseline-*, chat-followup-*
-    #: and chat-baseline-nonrandomized-*. The session id equals the
-    #: subject_id; ``_nsrrid_of`` recovers the nsrrid for the CSV lookup by
-    #: stripping the longest matching stem.
     DATASET_PREFIX = "chat-"
+    #: The wav2sleep split lists cover all groups under one key.
+    DATASET_SPLIT_KEY = "chat"
     #: Longer stem variants, in order of priority for ``_nsrrid_of``.
     SESSION_STEM_PRIORITY = (
         "chat-baseline-nonrandomized-",
@@ -50,13 +118,27 @@ class CHATDataset(_NSRRBaseDataset):
     )
     HARMONIZED_CSV_GLOB = "chat-harmonized-dataset-*.csv"
     CSV_ID_COLUMN = "nsrrid"
+    #: 1: strict NSRR stage parser, per-group layout (was the lenient parser).
+    LABELS_REVISION = 1
 
-    #: Alternate channel names as distributed by NSRR (wav2sleep order):
-    #: ECG, PPG (Masimo plethysmograph) and the ABD/THX respiratory-effort
-    #: belts. ``ABD`` and ``THX`` are usable as channel requests.
+    #: Recordings left out by default (subject ids are EDF stems).
+    EXCLUDED_SUBJECTS: frozenset = frozenset()
+
     CHANNEL_PREFERENCES: Dict[str, List] = {
-        "EEG": ["EEG", "EEG1", "EEG2"],
+        "EEG": [
+            ("C3", "M2"),
+            ("C4", "M1"),
+            ("F3", "M2"),
+            ("F4", "M1"),
+            ("O1", "M2"),
+            ("O2", "M1"),
+            "EEG",
+            "EEG1",
+            "EEG2",
+        ],
         "EOG": [
+            ("E1", "M2"),
+            ("E2", "M1"),
             "EOG",
             "EOG(L)",
             "EOG(R)",
@@ -64,13 +146,21 @@ class CHATDataset(_NSRRBaseDataset):
             "ROC",
         ],
         "EMG": [
+            ("Lchin", "Rchin"),
+            ("LChin", "RChin"),
+            ("Lchin", "Cchin"),
+            ("Rchin", "Cchin"),
+            ("LChin", "CChin"),
+            ("RChin", "CChin"),
             "EMG",
             "EMG1",
         ],
         "ECG": [
+            ("ECG1", "ECG2"),
+            "ECG1",
+            "ECG2",
             "ECG",
             "EKG",
-            "ECG1",
             "ECG L",
             "ECGL",
             "ECG L-ECG R",
@@ -107,10 +197,22 @@ class CHATDataset(_NSRRBaseDataset):
     def __init__(
         self,
         root: Optional[str] = None,
+        visit: Optional[str] = None,
+        exclude_subjects: Optional[Iterable[str]] = None,
         **kwargs,
     ):
+        if visit is not None and visit not in CHAT_VISITS:
+            raise ValueError(
+                f"Unknown visit {visit!r}. Available: {list(CHAT_VISITS)} or None"
+            )
         if root is None:
             root = str(get_data_root() / self.DATASET_SUBDIR)
+        self._visit = visit
+        if visit is not None:
+            self.DATASET_NAME = f"chat_{visit}"
+        self._exclude = frozenset(
+            self.EXCLUDED_SUBJECTS if exclude_subjects is None else exclude_subjects
+        )
         self._metadata = self._load_metadata(root)
         super().__init__(root=root, **kwargs)
 
@@ -120,12 +222,62 @@ class CHATDataset(_NSRRBaseDataset):
 
     @classmethod
     def _load_metadata(cls, root: str) -> Dict[str, Dict[str, Any]]:
-        """Load the harmonized CSV into a dict keyed by nsrrid (as string)."""
-        meta = cls.load_harmonized_csv(root)
-        return {str(int(k)): v for k, v in meta.items()}
+        """Metadata rows keyed by session id (EDF stem).
+
+        The harmonized CSV row of ``vnum`` 3 goes to ``chat-baseline-<id>`` and
+        that of ``vnum`` 10 to ``chat-followup-<id>``; the per-visit study CSV
+        adds :data:`_STUDY_COLUMNS`.  Nonrandomized sessions take
+        ``chat-nonrandomized-dataset`` (``age_nr`` becomes ``nsrr_age``; no
+        sex).  A harmonized CSV without ``vnum`` (older releases) applies each
+        row to every session of that child.
+        """
+        ddir = Path(root) / "datasets"
+        meta: Dict[str, Dict[str, Any]] = {}
+        by_vnum = {v[2]: v[1] for v in CHAT_VISITS.values() if v[2] is not None}
+        harm = sorted(ddir.glob(cls.HARMONIZED_CSV_GLOB))
+        if not harm:
+            logger.warning("CHATDataset harmonized CSV not found under %s", ddir)
+        else:
+            for row in _read_csv_rows(harm[-1]):
+                key = _int_key(row.get("nsrrid"))
+                if key is None:
+                    continue
+                vnum = _int_key(row.get("vnum")) if "vnum" in row else None
+                if vnum is None:
+                    for _, prefix, _ in CHAT_VISITS.values():
+                        meta.setdefault(prefix + key, dict(row))
+                elif int(vnum) in by_vnum:
+                    meta[by_vnum[int(vnum)] + key] = dict(row)
+        for visit in ("baseline", "followup"):
+            prefix = CHAT_VISITS[visit][1]
+            found = sorted(ddir.glob(f"chat-{visit}-dataset-*.csv"))
+            if not found:
+                continue
+            for row in _read_csv_rows(found[-1]):
+                key = _int_key(row.get("nsrrid"))
+                if key is None:
+                    continue
+                acc = meta.setdefault(prefix + key, {"nsrrid": int(key)})
+                for col in _STUDY_COLUMNS:
+                    if col in row:
+                        acc[col] = row[col]
+        found = sorted(ddir.glob("chat-nonrandomized-dataset-*.csv"))
+        if found:
+            prefix = CHAT_VISITS["nonrandomized"][1]
+            for row in _read_csv_rows(found[-1]):
+                key = _int_key(row.get("nsrrid"))
+                if key is None:
+                    continue
+                acc = meta.setdefault(prefix + key, {"nsrrid": int(key)})
+                for col in _NONRANDOMIZED_COLUMNS:
+                    if col in row:
+                        acc[col] = row[col]
+                if acc.get("nsrr_age") is None and row.get("age_nr") is not None:
+                    acc["nsrr_age"] = row["age_nr"]
+        return meta
 
     def _row_key_of(self, subject_id: str) -> Optional[str]:
-        return str(int(self._nsrrid_of(subject_id)))
+        return subject_id
 
     def _nsrrid_of(self, subject_id: str) -> str:
         """Extract the NSRR id from a subject_id by stripping the longest
@@ -135,16 +287,48 @@ class CHATDataset(_NSRRBaseDataset):
                 return subject_id[len(prefix) :]
         return super()._nsrrid_of(subject_id)
 
-    def _list_subjects(self):
-        root = Path(self.root)
-        specs = self._pair_edfs_with_xml(
-            root / "polysomnography" / "edfs",
-            root / "polysomnography" / "annotations-events-nsrr",
-        )
-        # Enrich with metadata from the harmonized CSV.
-        # subject_id is e.g. "chat-baseline-300002" -> nsrrid "300002"
+    # ------------------------------------------------------------------
+    # Subjects and labels
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _visit_of(stem: str) -> Optional[str]:
+        if stem.startswith("chat-baseline-nonrandomized-"):
+            return "nonrandomized"
+        if stem.startswith("chat-baseline-"):
+            return "baseline"
+        if stem.startswith("chat-followup-"):
+            return "followup"
+        return None
+
+    def _list_subjects(self) -> List[SubjectSpec]:
+        psg = Path(self.root) / "polysomnography"
+        edf_root = psg / "edfs"
+        xml_root = psg / "annotations-events-nsrr"
+        visits = [self._visit] if self._visit else list(CHAT_VISITS)
+        specs: List[SubjectSpec] = []
+        for visit in visits:
+            sub = CHAT_VISITS[visit][0]
+            if (edf_root / sub).is_dir():
+                specs += self._pair_edfs_with_xml(edf_root / sub, xml_root / sub)
+        # Older flat layout: every EDF directly under edfs/.
+        flat = [
+            s
+            for s in self._pair_edfs_with_xml(edf_root, xml_root)
+            if self._visit is None or self._visit_of(s.subject_id) == self._visit
+        ]
+        seen = {s.subject_id for s in specs}
+        specs += [s for s in flat if s.subject_id not in seen]
+        if self._exclude:
+            specs = [s for s in specs if s.subject_id not in self._exclude]
+        specs.sort(key=lambda s: s.subject_id)
         for spec in specs:
             row = self._subject_row(spec.subject_id)
             if row is not None:
                 spec.external_meta.update(row)
         return specs
+
+    def _read_subject_labels(self, spec: SubjectSpec) -> np.ndarray:
+        return parse_nsrr_stages_strict(
+            spec.label_path, NSRR_STRICT_STAGE_MAP, self.epoch_length_sec
+        )["labels"]
