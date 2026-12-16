@@ -7,6 +7,17 @@ that publish to PyPI.
 ## Unreleased
 
 ### Added
+- `CHATDataset(visit=...)`: NSRR Childhood Adenotonsillectomy Trial, one unit per session group
+  (`visit="baseline" | "followup" | "nonrandomized"` -> `chat_baseline`, `chat_followup`,
+  `chat_nonrandomized`; `visit=None` reads all three). Reads the per-group `edfs/<group>/` layout of the
+  NSRR distribution (a flat `edfs/` still works). Metadata keyed by session: harmonized CSV row of the visit
+  (`vnum` 3 / 10), arm, cluster and PSG quality grades from the visit's dataset CSV, `age_nr` and AHI for the
+  non-randomized group. AASM derivations (EEG C3-M2, EOG E1-M2, chin Lchin-Rchin, ECG ECG1-ECG2) plus pleth,
+  ABD and chest belts; strict stage parser (`LABELS_REVISION = 1`); four recordings excluded by default
+  (two scored wake/N2 only, two flat for most of the night). Foundation-model configs `chat_<visit>`.
+- `physioex.data.readers.edf.edf_open_path`: also repairs signals whose physical minimum equals the
+  maximum (dead channels in about 340 CHAT EDFs, which pyedflib refuses): the copy sets them to -1/1, the
+  other signals are untouched.
 - `PATSDataset` (`pats`): NSRR Pediatric Adenotonsillectomy Trial for Snoring, one unit per visit
   (`visit="baseline" | "followup"` -> `pats_baseline`, `pats_followup`); metadata from the harmonized CSV
   row of the visit's PSG timepoint plus site and randomized arm; foundation-model configs `pats_<visit>`.
@@ -39,6 +50,8 @@ that publish to PyPI.
 - `scripts/validate_dataset_port.py`: zero-shot `seqsleepnet-phan` check of a ported dataset.
 
 ### Changed
+- NSRR readers open the EDF header through `edf_open_path` when reading the recording start and duration;
+  `_read_csv_rows` and `_int_key` moved from `pats.py` to `_nsrr.py`.
 - `CFSDataset` default EOG and EMG are the AASM derivations LOC-M2 and EMG1-EMG2 (they were the single
   electrodes LOC and EMG1, still available by name).
 

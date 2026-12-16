@@ -247,7 +247,7 @@ documentation.
 | `abc` | [Apnea, Bariatric surgery, and CPAP study](https://sleepdata.org/datasets/abc) | NSRR | 132 recordings at three visits |
 | `mnc` | [Mignot Nature Communications narcolepsy collection](https://sleepdata.org/datasets/mnc) | NSRR | 929 scored recordings in three cohorts |
 | `pats` | [Pediatric Adenotonsillectomy Trial for Snoring](https://sleepdata.org/datasets/pats) | NSRR | 731 recordings at two visits |
-| `chat` | [Childhood Adenotonsillectomy Trial](https://sleepdata.org/datasets/chat) | NSRR | baseline and follow-up recordings |
+| `chat` | [Childhood Adenotonsillectomy Trial](https://sleepdata.org/datasets/chat) | NSRR | 1,635 recordings in three session groups |
 | `hpap` | [HomePAP](https://sleepdata.org/datasets/homepap) | NSRR | three subsets (lab-full, lab-split, home) |
 | `mass` | [Montreal Archive of Sleep Studies](http://ceams-carsm.ca/mass/) | CEAMS | 200 recordings |
 | `alzheimers` | Alzheimer's disease dataset | UZ Leuven | 69 participants |

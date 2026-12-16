@@ -84,15 +84,24 @@ Available from the [National Sleep Research Resource](https://sleepdata.org) aft
   AHI, ...) with site, randomized arm, PSG quality grades and scoring-reliability flags from the dataset CSV;
   the screening PSG has no age, so `nsrr_age` comes from the baseline visit (`age_timepoint`). The EEG is about
   twice adult amplitude, so adult-trained models without per-night normalisation transfer poorly.
-
-Single electrodes are requested by name (`"LOC"`), any other pair with `{"name": ("LOC", "ROC")}`, and a
-custom order with `{"modality": "EOG", "preference": [("LOC", "ROC")]}`.
-- **CHAT, Childhood Adenotonsillectomy Trial** (`chat`). Recordings of children at baseline and follow-up,
-  plus the non-randomized baseline group.
+- **CHAT, Childhood Adenotonsillectomy Trial** (`chat`). Children aged 5-9 with obstructive sleep apnea,
+  randomized to early adenotonsillectomy or watchful waiting; one unit per session group selected with
+  `visit` (`chat_baseline` 453 randomized baseline, `chat_followup` 406 month-7 recordings of the same
+  children, `chat_nonrandomized` 776 screened children who were not randomized). Labels from the NSRR XML
+  (strict parser). EEG C3-M2 (then C4-M1, F, O; the few recordings stored as `C3-A2` are read too), EOG
+  E1-M2, chin EMG Lchin-Rchin, ECG ECG1-ECG2, pleth, ABD and chest belts; 200-512 Hz depending on the site.
+  Subject metadata: the harmonized CSV row of the visit (`vnum` 3 baseline, 10 follow-up) with arm, AHI and
+  PSG quality grades from the visit's dataset CSV; non-randomized children have only age (`age_nr`) and AHI,
+  no sex. About 340 EDFs mark dead channels (ECG, chin) with physical minimum equal to maximum, which
+  pyedflib refuses; they are read through a repaired copy (`edf_open_path`). The pleth is missing or flat
+  in about a quarter of the nights. In 32 recordings every channel is 8-15 times too large or too small (a
+  calibration fault in the source files, kept as is). Four recordings are excluded by default: two scored
+  wake/N2 only and two flat for most of the night (`exclude_subjects=[]` keeps them).
 - **HomePAP** (`hpap`). A positive-airway-pressure study with three subsets, `lab-full`, `lab-split` and
   `home`, selected with the `subset` argument.
 
-The `chat` reader follows the other NSRR readers but has not yet been tested on the real recordings.
+Single electrodes are requested by name (`"LOC"`), any other pair with `{"name": ("LOC", "ROC")}`, and a
+custom order with `{"modality": "EOG", "preference": [("LOC", "ROC")]}`.
 
 ### Other datasets
 
