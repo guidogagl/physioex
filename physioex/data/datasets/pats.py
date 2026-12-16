@@ -43,6 +43,15 @@ about 35 uV), the others ``UV``.  About 30 % of the nights declare a negative
 physical maximum for the EEG, i.e. the polarity is inverted in the header;
 the signal is read as declared.
 
+Paediatric EEG is about twice the adult amplitude (median whole-night C3_M2
+std 74 uV, against about 40 uV in CFS/ABC).  A model trained on adults with a
+log-power spectrogram and no per-night normalisation (the ``seqsleepnet``
+preset) is biased towards deep sleep here: a pretrained SeqSleepNet scores
+kappa 0.23 (baseline) / 0.32 (follow-up) as read, 0.49 / 0.54 when each night
+is rescaled to 40 uV, the same as the CHAT reader on children of the same age.
+Labels and signals are aligned (C3 delta-power AUC for N3 0.97, peak at lag 0
+in 709 of 728 nights).
+
 Stage labels come from the Luna ``.annot`` file
 (:func:`~physioex.data.readers.annotations.parse_luna_annot`): one row per
 30 s epoch with clock-time ``start``/``stop``; event rows (arousal,
