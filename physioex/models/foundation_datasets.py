@@ -320,6 +320,22 @@ DATASET_CONFIGS: Dict[str, DatasetConfig] = {
         class_name="MNCDataset",
         extra_kwargs={"cohort": "dhc"},
     ),
+    "pats_baseline": DatasetConfig(
+        channels=["EEG", "EEG"],
+        default_root="pats",
+        module_path="physioex.data.datasets.pats",
+        class_name="PATSDataset",
+        extra_kwargs={"visit": "baseline"},
+        channel_map={"C3_M2": "C3", "C4_M1": "C4"},
+    ),
+    "pats_followup": DatasetConfig(
+        channels=["EEG", "EEG"],
+        default_root="pats",
+        module_path="physioex.data.datasets.pats",
+        class_name="PATSDataset",
+        extra_kwargs={"visit": "followup"},
+        channel_map={"C3_M2": "C3", "C4_M1": "C4"},
+    ),
     "abc_baseline": DatasetConfig(
         channels=["EEG", "EEG"],
         default_root="abc",

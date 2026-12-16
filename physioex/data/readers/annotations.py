@@ -6,6 +6,7 @@ Supports:
   - Embedded EDF annotations (HMC, Napping -- handled via pyedflib.readAnnotations)
   - STAGES CSV (13-site clinical sleep dataset with 3 encoding variants)
   - Luna XML (``<Instances>`` of stage classes; NSRR MNC)
+  - Luna ``.annot`` TSV with clock-time intervals (NSRR PATS)
 
 Each parser returns a 1D numpy.ndarray of int16 per-epoch labels, where:
   - 0-4 are AASM 5-class mappings (W, N1, N2, N3, REM)
@@ -135,6 +136,90 @@ def parse_luna_xml(
     labels = np.full(n, -1, dtype=np.int16)
     for start, duration, cls in instances:
         i0 = int(round(start / epoch_length_sec))
+        i1 = i0 + max(1, int(round(duration / epoch_length_sec)))
+        labels[max(i0, 0) : min(i1, n)] = stage_map[cls]
+    return labels
+
+
+#: Stage classes of Luna ``.annot`` files (NSRR PATS) -> 5-class AASM.
+LUNA_ANNOT_STAGE_MAP: Dict[str, int] = {
+    "W": 0,
+    "N1": 1,
+    "N2": 2,
+    "N3": 3,
+    "R": 4,
+    "?": -1,
+    "U": -1,
+    "L": -1,
+}
+
+#: ``.annot`` classes that are events, not stages; they are skipped.
+LUNA_ANNOT_EVENT_CLASSES = frozenset(
+    {
+        "arousal",
+        "apnea",
+        "hypopnea",
+        "desat",
+        "LM",
+        "PLM",
+        "artifact",
+        "lights_off",
+        "lights_on",
+    }
+)
+
+
+def _clock_to_sec(value: str) -> float:
+    h, m, s = value.strip().split(":")
+    return int(h) * 3600 + int(m) * 60 + float(s)
+
+
+def parse_luna_annot(
+    annot_path: Union[str, Path],
+    start_sec: float,
+    duration_sec: Optional[float] = None,
+    stage_map: Optional[Dict[str, int]] = None,
+    epoch_length_sec: float = 30.0,
+) -> np.ndarray:
+    """Parse the stage rows of a Luna ``.annot`` file (NSRR PATS).
+
+    The file is tab-separated with header ``class instance channel start stop
+    meta``; ``start``/``stop`` are clock times ``hh:mm:ss[.s]``.  An onset is
+    converted to seconds from the recording start ``start_sec`` (seconds of
+    day of the EDF header start time), modulo 24 h so nights that cross
+    midnight work.  Labels are placed by onset; the array length is
+    ``duration_sec // epoch_length_sec`` (the EDF length) when given, else the
+    end of the last stage row.  Epochs without a stage row stay -1.
+
+    Classes in :data:`LUNA_ANNOT_EVENT_CLASSES` are skipped; any other class
+    absent from ``stage_map`` raises :class:`ValueError`.
+    """
+    stage_map = LUNA_ANNOT_STAGE_MAP if stage_map is None else stage_map
+    rows = []
+    with open(annot_path) as f:
+        header = f.readline().rstrip("\n").split("\t")
+        if header[:5] != ["class", "instance", "channel", "start", "stop"]:
+            raise ValueError(f"{annot_path}: not a Luna .annot header: {header}")
+        for line in f:
+            cols = line.rstrip("\n").split("\t")
+            if not cols[0] or cols[0].startswith("#"):
+                continue
+            cls = cols[0].strip()
+            if cls in LUNA_ANNOT_EVENT_CLASSES:
+                continue
+            if cls not in stage_map:
+                raise ValueError(f"{annot_path}: unknown class {cls!r}")
+            onset = (_clock_to_sec(cols[3]) - start_sec) % 86400.0
+            stop = (_clock_to_sec(cols[4]) - start_sec) % 86400.0
+            rows.append((onset, (stop - onset) % 86400.0, cls))
+    if duration_sec is not None:
+        total = float(duration_sec)
+    else:
+        total = max((s + d for s, d, _ in rows), default=0.0)
+    n = int(total // epoch_length_sec)
+    labels = np.full(n, -1, dtype=np.int16)
+    for onset, duration, cls in rows:
+        i0 = int(round(onset / epoch_length_sec))
         i1 = i0 + max(1, int(round(duration / epoch_length_sec)))
         labels[max(i0, 0) : min(i1, n)] = stage_map[cls]
     return labels
