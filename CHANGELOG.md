@@ -10,7 +10,10 @@ that publish to PyPI.
 - `PATSDataset` (`pats`): NSRR Pediatric Adenotonsillectomy Trial for Snoring, one unit per visit
   (`visit="baseline" | "followup"` -> `pats_baseline`, `pats_followup`); metadata from the harmonized CSV
   row of the visit's PSG timepoint plus site and randomized arm; foundation-model configs `pats_<visit>`.
-  Stages only: the `.annot` events are not read yet.
+  Baseline age comes from timepoint 1 (`age_timepoint`, the screening row has none); reading-centre quality
+  grades and scoring-reliability flags of each PSG are in the subject metadata. Stages only: the `.annot`
+  events are not read yet. Paediatric EEG is about 2x adult amplitude: adult-trained spectrogram models
+  without per-night normalisation score low zero-shot (SeqSleepNet kappa 0.23/0.32).
 - `physioex.data.readers.annotations.parse_luna_annot` / `LUNA_ANNOT_STAGE_MAP`: Luna `.annot` stage rows
   with clock-time onsets (midnight wrap), unknown classes raise.
 - `MNCDataset` (`mnc`): NSRR Mignot narcolepsy collection, the three cohorts with a hypnogram, one unit per

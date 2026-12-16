@@ -81,7 +81,9 @@ Available from the [National Sleep Research Resource](https://sleepdata.org) aft
   children appear in both). Labels from the Luna `.annot` files (`parse_luna_annot`, clock-time epochs read
   against the EDF start time). EEG already referenced (C3_M2, then C4_M1, F, O), EOG LOC/ROC, chin EMG, ECG,
   pleth; 200-512 Hz depending on the site. Subject metadata: the harmonized CSV row of the visit (age, sex,
-  AHI, ...) with site and randomized arm from the dataset CSV.
+  AHI, ...) with site, randomized arm, PSG quality grades and scoring-reliability flags from the dataset CSV;
+  the screening PSG has no age, so `nsrr_age` comes from the baseline visit (`age_timepoint`). The EEG is about
+  twice adult amplitude, so adult-trained models without per-night normalisation transfer poorly.
 
 Single electrodes are requested by name (`"LOC"`), any other pair with `{"name": ("LOC", "ROC")}`, and a
 custom order with `{"modality": "EOG", "preference": [("LOC", "ROC")]}`.
