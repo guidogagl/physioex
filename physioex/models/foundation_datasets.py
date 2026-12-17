@@ -111,6 +111,9 @@ _PARKINSONS_CHANNEL_MAP = {
 
 # ── Dataset configs ──────────────────────────────────────────────────
 
+#: CHAT EEG pairs, plus the pre-referenced labels of one recording (baseline-300927).
+_CHAT_CHANNEL_MAP = {"C3__M2": "C3", "C4__M1": "C4", "C3-A2": "C3", "C4-A1": "C4"}
+
 DATASET_CONFIGS: Dict[str, DatasetConfig] = {
     # ── Core datasets ───────────────────────────────────────────────
     "hmc": DatasetConfig(
@@ -326,7 +329,7 @@ DATASET_CONFIGS: Dict[str, DatasetConfig] = {
         module_path="physioex.data.datasets.chat",
         class_name="CHATDataset",
         extra_kwargs={"visit": "baseline"},
-        channel_map={"C3__M2": "C3", "C4__M1": "C4"},
+        channel_map=_CHAT_CHANNEL_MAP,
     ),
     "chat_followup": DatasetConfig(
         channels=["EEG", "EEG"],
@@ -334,7 +337,7 @@ DATASET_CONFIGS: Dict[str, DatasetConfig] = {
         module_path="physioex.data.datasets.chat",
         class_name="CHATDataset",
         extra_kwargs={"visit": "followup"},
-        channel_map={"C3__M2": "C3", "C4__M1": "C4"},
+        channel_map=_CHAT_CHANNEL_MAP,
     ),
     "chat_nonrandomized": DatasetConfig(
         channels=["EEG", "EEG"],
@@ -342,7 +345,7 @@ DATASET_CONFIGS: Dict[str, DatasetConfig] = {
         module_path="physioex.data.datasets.chat",
         class_name="CHATDataset",
         extra_kwargs={"visit": "nonrandomized"},
-        channel_map={"C3__M2": "C3", "C4__M1": "C4"},
+        channel_map=_CHAT_CHANNEL_MAP,
     ),
     "pats_baseline": DatasetConfig(
         channels=["EEG", "EEG"],

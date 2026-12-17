@@ -94,8 +94,8 @@ Available from the [National Sleep Research Resource](https://sleepdata.org) aft
   Subject metadata: the harmonized CSV row of the visit (`vnum` 3 baseline, 10 follow-up) with arm, AHI and
   PSG quality grades from the visit's dataset CSV; non-randomized children have only age (`age_nr`) and AHI,
   no sex. About 340 EDFs mark dead channels (ECG, chin) with physical minimum equal to maximum, which
-  pyedflib refuses; they are read through a repaired copy (`edf_open_path`). The pleth is missing or flat
-  in about a quarter of the nights. In 32 recordings every channel is 8-15 times too large or too small (a
+  pyedflib refuses; they are read through a repaired copy (`edf_open_path`). No pleth channel is found
+  in 216 of the 1635 nights (PPG requests read zeros there, with a warning). In 32 recordings every channel is 8-15 times too large or too small (a
   calibration fault in the source files, kept as is). Four recordings are excluded by default: two scored
   wake/N2 only and two flat for most of the night (`exclude_subjects=[]` keeps them).
 - **HomePAP** (`hpap`). A positive-airway-pressure study with three subsets, `lab-full`, `lab-split` and

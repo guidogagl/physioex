@@ -102,7 +102,7 @@ def test_registered():
     for v in CHAT_VISITS:
         cfg = DATASET_CONFIGS[f"chat_{v}"]
         assert cfg.extra_kwargs == {"visit": v}
-        assert cfg.channel_map == {"C3__M2": "C3", "C4__M1": "C4"}
+        assert cfg.channel_map["C3__M2"] == "C3" and cfg.channel_map["C4-A1"] == "C4"
 
 
 def test_unknown_visit_raises(tmp_path):
