@@ -12,8 +12,8 @@ that publish to PyPI.
   `chat_nonrandomized`; `visit=None` reads all three). Reads the per-group `edfs/<group>/` layout of the
   NSRR distribution (a flat `edfs/` still works). Metadata keyed by session: harmonized CSV row of the visit
   (`vnum` 3 / 10), arm, cluster and PSG quality grades from the visit's dataset CSV, `age_nr` and AHI for the
-  non-randomized group. AASM derivations (EEG C3-M2, EOG E1-M2, chin Lchin-Rchin, ECG ECG1-ECG2) plus pleth,
-  ABD and chest belts; strict stage parser (`LABELS_REVISION = 1`); four recordings excluded by default
+  non-randomized group. AASM derivations (EEG C3-M2, EOG E1-M2, chin Lchin-Rchin) plus ECG1 (the lead the
+  pretrained wav2sleep expects; ECG1-ECG2 on request), pleth, ABD and chest belts; strict stage parser (`LABELS_REVISION = 1`); four recordings excluded by default
   (two scored wake/N2 only, two flat for most of the night). Foundation-model configs `chat_<visit>`.
 - `physioex.data.readers.edf.edf_open_path`: also repairs signals whose physical minimum equals the
   maximum (dead channels in about 340 CHAT EDFs, which pyedflib refuses): the copy sets them to -1/1, the

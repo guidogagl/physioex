@@ -168,7 +168,7 @@ def test_channel_pairs(tmp_path):
         ("C3", "M2"),
         ("E1", "M2"),
         ("Lchin", "Rchin"),
-        ("ECG1", "ECG2"),
+        "ECG1",
         "ABD",
     ]
 

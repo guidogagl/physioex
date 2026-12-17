@@ -178,8 +178,13 @@ class CHATDataset(_NSRRBaseDataset):
             "EMG1",
         ],
         "ECG": [
-            ("ECG1", "ECG2"),
+            # ECG1 alone first: the lead wav2sleep was trained on (its order is
+            # ECG, EKG, ECG1, and 1271 of 1639 nights have no ECG channel). With
+            # the ECG1-ECG2 pair first its CHAT kappa drops 0.06-0.07 (ECG,
+            # ECG+THX); with ECG1 it matches the paper. The pair stays available
+            # by name. A channel named ECG is dead in 314 of 360 nights.
             "ECG1",
+            ("ECG1", "ECG2"),
             "ECG2",
             "ECG",
             "EKG",
