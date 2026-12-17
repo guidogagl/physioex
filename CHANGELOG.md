@@ -7,6 +7,28 @@ that publish to PyPI.
 ## Unreleased
 
 ### Added
+- `CHATDataset(visit=...)`: NSRR Childhood Adenotonsillectomy Trial, one unit per session group
+  (`visit="baseline" | "followup" | "nonrandomized"` -> `chat_baseline`, `chat_followup`,
+  `chat_nonrandomized`; `visit=None` reads all three). Reads the per-group `edfs/<group>/` layout of the
+  NSRR distribution (a flat `edfs/` still works). Metadata keyed by session: harmonized CSV row of the visit
+  (`vnum` 3 / 10), arm, cluster and PSG quality grades from the visit's dataset CSV, `age_nr` and AHI for the
+  non-randomized group. AASM derivations (EEG C3-M2, EOG E1-M2, chin Lchin-Rchin) plus ECG1 (with it the
+  pretrained wav2sleep reproduces its paper kappa; ECG1-ECG2 on request), pleth, ABD and chest belts; strict stage parser (`LABELS_REVISION = 1`); four recordings excluded by default
+  (two scored wake/N2 only, two flat for most of the night). Foundation-model configs `chat_<visit>`.
+- `physioex.data.readers.edf.edf_open_path`: also repairs signals whose physical minimum equals the
+  maximum (dead channels in about 340 CHAT EDFs, which pyedflib refuses): the copy sets them to -1/1, the
+  other signals are untouched. `probe_edf_header` lists them in the new `EDFHeader.dead_channels` and
+  leaves them out of `available_channels`, so channel resolution skips them; cached headers without the
+  field are probed again.
+- `PATSDataset` (`pats`): NSRR Pediatric Adenotonsillectomy Trial for Snoring, one unit per visit
+  (`visit="baseline" | "followup"` -> `pats_baseline`, `pats_followup`); metadata from the harmonized CSV
+  row of the visit's PSG timepoint plus site and randomized arm; foundation-model configs `pats_<visit>`.
+  Baseline age comes from timepoint 1 (`age_timepoint`, the screening row has none); reading-centre quality
+  grades and scoring-reliability flags of each PSG are in the subject metadata. Stages only: the `.annot`
+  events are not read yet. Paediatric EEG is about 2x adult amplitude: adult-trained spectrogram models
+  without per-night normalisation score low zero-shot (SeqSleepNet kappa 0.23/0.32).
+- `physioex.data.readers.annotations.parse_luna_annot` / `LUNA_ANNOT_STAGE_MAP`: Luna `.annot` stage rows
+  with clock-time onsets (midnight wrap), unknown classes raise.
 - `MNCDataset` (`mnc`): NSRR Mignot narcolepsy collection, the three cohorts with a hypnogram, one unit per
   cohort (`cohort="ssc" | "cnc" | "dhc"` -> `mnc_ssc`, `mnc_cnc`, `mnc_dhc`); metadata from
   `cohorts_deid.xlsx` (diagnosis, CSF hypocretin-1, DQB1*06:02, Stephansen 2018 flags) and the named split
@@ -30,6 +52,8 @@ that publish to PyPI.
 - `scripts/validate_dataset_port.py`: zero-shot `seqsleepnet-phan` check of a ported dataset.
 
 ### Changed
+- NSRR readers open the EDF header through `edf_open_path` when reading the recording start and duration;
+  `_read_csv_rows` and `_int_key` moved from `pats.py` to `_nsrr.py`.
 - `CFSDataset` default EOG and EMG are the AASM derivations LOC-M2 and EMG1-EMG2 (they were the single
   electrodes LOC and EMG1, still available by name).
 

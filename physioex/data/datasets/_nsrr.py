@@ -88,6 +88,25 @@ def parse_nsrr_stages_strict(
     return {"labels": labels, "duration_sec": total, "clock_time": clock}
 
 
+def _read_csv_rows(path: Path) -> List[Dict[str, Any]]:
+    """Rows of an NSRR CSV as dicts, NaN -> None (latin-1: some CSVs are not UTF-8)."""
+    import pandas as pd
+
+    df = pd.read_csv(path, low_memory=False, encoding="latin-1")
+    return [
+        {c: (None if pd.isna(v) else v) for c, v in row.items()}
+        for row in df.to_dict(orient="records")
+    ]
+
+
+def _int_key(value: Any) -> Optional[str]:
+    """``"300002"`` for 300002, 300002.0 or "300002"; ``None`` when not an integer id."""
+    try:
+        return str(int(float(value)))
+    except (TypeError, ValueError):
+        return None
+
+
 class _NSRRBaseDataset(BasePhysioDataset):
     """Common behaviour: label parsing + subject enumeration for NSRR layouts.
 
@@ -275,7 +294,9 @@ class _NSRRBaseDataset(BasePhysioDataset):
                     continue
                 import pyedflib
 
-                with pyedflib.EdfReader(str(spec.edf_path)) as f:
+                from physioex.data.readers.edf import edf_open_path
+
+                with pyedflib.EdfReader(str(edf_open_path(spec.edf_path))) as f:
                     dt = f.getStartdatetime()
                 if dt is None:
                     return None
@@ -297,13 +318,13 @@ class _NSRRBaseDataset(BasePhysioDataset):
         """Probe the EDF header and remember the startdatetime as seconds-of-day
         (so ``subject_metadata()`` can report ``recording_start`` without
         re-reading the file)."""
-        from physioex.data.readers.edf import probe_edf_header
+        from physioex.data.readers.edf import edf_open_path, probe_edf_header
 
         header = probe_edf_header(spec.edf_path)
         try:
             import pyedflib
 
-            with pyedflib.EdfReader(str(spec.edf_path)) as f:
+            with pyedflib.EdfReader(str(edf_open_path(spec.edf_path))) as f:
                 dt = f.getStartdatetime()
             if dt is not None:
                 header.start_sec = float(dt.hour * 3600 + dt.minute * 60 + dt.second)

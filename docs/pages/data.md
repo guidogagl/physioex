@@ -75,15 +75,36 @@ Available from the [National Sleep Research Resource](https://sleepdata.org) aft
   `get_splits(split="stephansen2018")` returns the 251 SSC sleep-scoring test nights. SSC hypnograms are
   one epoch early when the EDF duration is not a whole number of epochs; `ssc_label_shift="auto"`
   (default) corrects them, `"none"` keeps the published labels.
-
-Single electrodes are requested by name (`"LOC"`), any other pair with `{"name": ("LOC", "ROC")}`, and a
-custom order with `{"modality": "EOG", "preference": [("LOC", "ROC")]}`.
-- **CHAT, Childhood Adenotonsillectomy Trial** (`chat`). Recordings of children at baseline and follow-up,
-  plus the non-randomized baseline group.
+- **PATS, Pediatric Adenotonsillectomy Trial for Snoring** (`pats`). Children aged 3-12 with mild
+  sleep-disordered breathing, randomized to adenotonsillectomy or watchful waiting; one unit per visit
+  selected with `visit` (`pats_baseline` 499 screening, `pats_followup` 232 month-12 recordings; the same
+  children appear in both). Labels from the Luna `.annot` files (`parse_luna_annot`, clock-time epochs read
+  against the EDF start time). EEG already referenced (C3_M2, then C4_M1, F, O), EOG LOC/ROC, chin EMG, ECG,
+  pleth; 200-512 Hz depending on the site. Subject metadata: the harmonized CSV row of the visit (age, sex,
+  AHI, ...) with site, randomized arm, PSG quality grades and scoring-reliability flags from the dataset CSV;
+  the screening PSG has no age, so `nsrr_age` comes from the baseline visit (`age_timepoint`). The EEG is about
+  twice adult amplitude, so adult-trained models without per-night normalisation transfer poorly.
+- **CHAT, Childhood Adenotonsillectomy Trial** (`chat`). Children aged 5-9 with obstructive sleep apnea,
+  randomized to early adenotonsillectomy or watchful waiting; one unit per session group selected with
+  `visit` (`chat_baseline` 453 randomized baseline, `chat_followup` 406 month-7 recordings of the same
+  children, `chat_nonrandomized` 776 screened children who were not randomized). Labels from the NSRR XML
+  (strict parser). EEG C3-M2 (then C4-M1, F, O; the few recordings stored as `C3-A2` are read too), EOG
+  E1-M2, chin EMG Lchin-Rchin, ECG1 (with it the pretrained wav2sleep reproduces its paper kappa; the
+  ECG1-ECG2 pair, requested by name, gives the cleaner heart rate on some nights), pleth, ABD and chest belts; 200-512 Hz depending on the site.
+  Subject metadata: the harmonized CSV row of the visit (`vnum` 3 baseline, 10 follow-up) with arm, AHI and
+  PSG quality grades from the visit's dataset CSV; non-randomized children have only age (`age_nr`) and AHI,
+  no sex. About 340 EDFs mark dead channels (ECG, chin) with physical minimum equal to maximum, which
+  pyedflib refuses; the file is opened through a repaired copy (`edf_open_path`), and the dead channels
+  are left out of the available channels (the next preference is used, e.g. Lchin-Cchin). No pleth channel is found
+  in 216 of the 1635 nights (a PPG request is zero-filled there and logged at
+  INFO level, not warned). In 32 recordings every channel is 8-15 times too large or too small (a
+  calibration fault in the source files, kept as is). Four recordings are excluded by default: two scored
+  wake/N2 only and two flat for most of the night (`exclude_subjects=[]` keeps them).
 - **HomePAP** (`hpap`). A positive-airway-pressure study with three subsets, `lab-full`, `lab-split` and
   `home`, selected with the `subset` argument.
 
-The `chat` reader follows the other NSRR readers but has not yet been tested on the real recordings.
+Single electrodes are requested by name (`"LOC"`), any other pair with `{"name": ("LOC", "ROC")}`, and a
+custom order with `{"modality": "EOG", "preference": [("LOC", "ROC")]}`.
 
 ### Other datasets
 
@@ -116,14 +137,15 @@ requested channels absent from a night in `subject["missing_channels"]` (those c
 
 ## Resolving a dataset by name
 
-`physioex.data.datasets` exposes a registry of the 19 concrete datasets:
+`physioex.data.datasets` exposes a registry of the 20 concrete datasets:
 
 ```python
 from physioex.data.datasets import get_dataset, available_datasets
 
 available_datasets()
 # ['abc', 'alzheimers', 'ccshs', 'cfs', 'chat', 'dcsm', 'hmc', 'hpap', 'hsp_challenge',
-#  'hsp_i0003', 'mass', 'mesa', 'mnc', 'mros', 'parkinsons', 'shhs', 'sleepedf', 'stages', 'wsc']
+#  'hsp_i0003', 'mass', 'mesa', 'mnc', 'mros', 'parkinsons', 'pats', 'shhs', 'sleepedf', 'stages',
+#  'wsc']
 
 HMCDataset = get_dataset("hmc")   # the class, not an instance
 ```

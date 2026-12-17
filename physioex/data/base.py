@@ -799,10 +799,11 @@ class BasePhysioDataset(Dataset):
                             or abs(float(cached.get("source_mtime", 0)) - src_mtime)
                             < 1e-3
                         ):
-                            if "start_sec" in cached:
+                            if "start_sec" in cached and "dead_channels" in cached:
                                 return EDFHeader.from_dict(cached)
                             # Written before ``start_sec`` existed (label readers such as STAGES need it
-                            # to align the hypnogram to the EDF start): probe the header again.
+                            # to align the hypnogram to the EDF start) or before dead channels were left
+                            # out of ``available_channels``: probe the header again.
                             stale_header = cached
                     except Exception:
                         pass
@@ -813,7 +814,7 @@ class BasePhysioDataset(Dataset):
             if stale_header is None:
                 raise
             logger.warning(
-                f"[{self.DATASET_NAME}] {spec.subject_id}: cached header predates the 'start_sec' field and "
+                f"[{self.DATASET_NAME}] {spec.subject_id}: cached header predates the 'start_sec'/'dead_channels' fields and "
                 f"cannot be refreshed ({type(exc).__name__}: {exc}); using the cached header"
             )
             return EDFHeader.from_dict(stale_header)

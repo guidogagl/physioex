@@ -19,6 +19,7 @@ from physioex.data.datasets.ccshs import CCSHSDataset
 from physioex.data.datasets.cfs import CFSDataset
 from physioex.data.datasets.abc import ABCDataset
 from physioex.data.datasets.mnc import MNCDataset
+from physioex.data.datasets.pats import PATSDataset
 from physioex.data.datasets.chat import CHATDataset
 from physioex.data.datasets.hsp_challenge import HSPChallengeDataset
 from physioex.data.datasets.hsp_pediatric import HSPPediatricDataset
@@ -40,6 +41,7 @@ REGISTRY = {
     "cfs": CFSDataset,
     "abc": ABCDataset,
     "mnc": MNCDataset,
+    "pats": PATSDataset,
     "chat": CHATDataset,
     "hsp_challenge": HSPChallengeDataset,
     "hsp_i0003": HSPPediatricDataset,
@@ -72,6 +74,7 @@ __all__ = [
     "CCSHSDataset",
     "ABCDataset",
     "MNCDataset",
+    "PATSDataset",
     "CFSDataset",
     "CHATDataset",
     "HSPChallengeDataset",

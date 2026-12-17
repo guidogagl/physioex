@@ -111,6 +111,9 @@ _PARKINSONS_CHANNEL_MAP = {
 
 # ── Dataset configs ──────────────────────────────────────────────────
 
+#: CHAT EEG pairs, plus the pre-referenced labels of one recording (baseline-300927).
+_CHAT_CHANNEL_MAP = {"C3__M2": "C3", "C4__M1": "C4", "C3-A2": "C3", "C4-A1": "C4"}
+
 DATASET_CONFIGS: Dict[str, DatasetConfig] = {
     # ── Core datasets ───────────────────────────────────────────────
     "hmc": DatasetConfig(
@@ -319,6 +322,46 @@ DATASET_CONFIGS: Dict[str, DatasetConfig] = {
         module_path="physioex.data.datasets.mnc",
         class_name="MNCDataset",
         extra_kwargs={"cohort": "dhc"},
+    ),
+    "chat_baseline": DatasetConfig(
+        channels=["EEG", "EEG"],
+        default_root="chat",
+        module_path="physioex.data.datasets.chat",
+        class_name="CHATDataset",
+        extra_kwargs={"visit": "baseline"},
+        channel_map=_CHAT_CHANNEL_MAP,
+    ),
+    "chat_followup": DatasetConfig(
+        channels=["EEG", "EEG"],
+        default_root="chat",
+        module_path="physioex.data.datasets.chat",
+        class_name="CHATDataset",
+        extra_kwargs={"visit": "followup"},
+        channel_map=_CHAT_CHANNEL_MAP,
+    ),
+    "chat_nonrandomized": DatasetConfig(
+        channels=["EEG", "EEG"],
+        default_root="chat",
+        module_path="physioex.data.datasets.chat",
+        class_name="CHATDataset",
+        extra_kwargs={"visit": "nonrandomized"},
+        channel_map=_CHAT_CHANNEL_MAP,
+    ),
+    "pats_baseline": DatasetConfig(
+        channels=["EEG", "EEG"],
+        default_root="pats",
+        module_path="physioex.data.datasets.pats",
+        class_name="PATSDataset",
+        extra_kwargs={"visit": "baseline"},
+        channel_map={"C3_M2": "C3", "C4_M1": "C4"},
+    ),
+    "pats_followup": DatasetConfig(
+        channels=["EEG", "EEG"],
+        default_root="pats",
+        module_path="physioex.data.datasets.pats",
+        class_name="PATSDataset",
+        extra_kwargs={"visit": "followup"},
+        channel_map={"C3_M2": "C3", "C4_M1": "C4"},
     ),
     "abc_baseline": DatasetConfig(
         channels=["EEG", "EEG"],
