@@ -180,10 +180,12 @@ class CHATDataset(_NSRRBaseDataset):
         "ECG": [
             # ECG1 alone first: with it the pretrained wav2sleep matches or exceeds
             # its paper kappa on the CHAT test split; with the ECG1-ECG2 pair
-            # first it scores 0.06-0.07 lower (ECG, ECG+THX). wav2sleep's own
-            # order is ECG, EKG, ECG1, and 1271 of 1639 nights have no ECG
-            # channel. The pair stays available by name. A channel named ECG is
-            # dead in 314 of the 360 nights that have one.
+            # first it scores 0.06-0.07 lower (ECG, ECG+THX). The previous physioex
+            # order was ECG, EKG, ECG1, and 1271 of 1639 nights have no ECG
+            # channel. The pair stays available by name and is the cleaner heart
+            # signal on some nights: in 8 of 120 sampled nights ECG1 alone gives a
+            # heart rate 1.3-1.6x the pulse rate, the pair within 3 bpm in 7 of them.
+            # A channel named ECG is dead in 314 of the 360 nights that have one.
             "ECG1",
             ("ECG1", "ECG2"),
             "ECG2",

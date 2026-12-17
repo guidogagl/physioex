@@ -242,3 +242,25 @@ def test_dead_range_channel_repaired(tmp_path, monkeypatch):
             cache_dir=cache,
         )
         assert ds[0]["labels"].tolist() == CODES[:3]
+
+
+def test_dead_channel_not_resolved(tmp_path):
+    # A dead Rchin (physical min == max) is left out of the available channels:
+    # the chin EMG falls back to Lchin-Cchin, and a request by name finds nothing.
+    stem = "chat-baseline-300001"
+    _subject(tmp_path, stem, ch=CH + ("Cchin",))
+    edf = tmp_path / "polysomnography" / "edfs" / "baseline" / f"{stem}.edf"
+    _kill_range(edf, "Rchin")
+    with tempfile.TemporaryDirectory() as cache:
+        ds = CHATDataset(
+            root=str(tmp_path),
+            visit="baseline",
+            channels=["EMG", "ECG"],
+            sequence_length=2,
+            cache_dir=cache,
+        )
+        header = ds._headers[stem]
+        assert header.dead_channels == ["Rchin"]
+        assert "Rchin" not in header.available_channels
+        assert [x.physical for x in ds._resolved[stem]] == [("Lchin", "Cchin"), "ECG1"]
+        assert "Rchin" not in ds.read_raw(stem, channels=["Rchin", "ECG1"])

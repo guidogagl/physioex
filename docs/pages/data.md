@@ -90,12 +90,14 @@ Available from the [National Sleep Research Resource](https://sleepdata.org) aft
   children, `chat_nonrandomized` 776 screened children who were not randomized). Labels from the NSRR XML
   (strict parser). EEG C3-M2 (then C4-M1, F, O; the few recordings stored as `C3-A2` are read too), EOG
   E1-M2, chin EMG Lchin-Rchin, ECG1 (with it the pretrained wav2sleep reproduces its paper kappa; the
-  ECG1-ECG2 pair on request), pleth, ABD and chest belts; 200-512 Hz depending on the site.
+  ECG1-ECG2 pair, requested by name, gives the cleaner heart rate on some nights), pleth, ABD and chest belts; 200-512 Hz depending on the site.
   Subject metadata: the harmonized CSV row of the visit (`vnum` 3 baseline, 10 follow-up) with arm, AHI and
   PSG quality grades from the visit's dataset CSV; non-randomized children have only age (`age_nr`) and AHI,
   no sex. About 340 EDFs mark dead channels (ECG, chin) with physical minimum equal to maximum, which
-  pyedflib refuses; they are read through a repaired copy (`edf_open_path`). No pleth channel is found
-  in 216 of the 1635 nights (PPG requests read zeros there, with a warning). In 32 recordings every channel is 8-15 times too large or too small (a
+  pyedflib refuses; the file is opened through a repaired copy (`edf_open_path`), and the dead channels
+  are left out of the available channels (the next preference is used, e.g. Lchin-Cchin). No pleth channel is found
+  in 216 of the 1635 nights (a PPG request is zero-filled there and logged at
+  INFO level, not warned). In 32 recordings every channel is 8-15 times too large or too small (a
   calibration fault in the source files, kept as is). Four recordings are excluded by default: two scored
   wake/N2 only and two flat for most of the night (`exclude_subjects=[]` keeps them).
 - **HomePAP** (`hpap`). A positive-airway-pressure study with three subsets, `lab-full`, `lab-split` and

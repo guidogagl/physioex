@@ -17,7 +17,9 @@ that publish to PyPI.
   (two scored wake/N2 only, two flat for most of the night). Foundation-model configs `chat_<visit>`.
 - `physioex.data.readers.edf.edf_open_path`: also repairs signals whose physical minimum equals the
   maximum (dead channels in about 340 CHAT EDFs, which pyedflib refuses): the copy sets them to -1/1, the
-  other signals are untouched.
+  other signals are untouched. `probe_edf_header` lists them in the new `EDFHeader.dead_channels` and
+  leaves them out of `available_channels`, so channel resolution skips them; cached headers without the
+  field are probed again.
 - `PATSDataset` (`pats`): NSRR Pediatric Adenotonsillectomy Trial for Snoring, one unit per visit
   (`visit="baseline" | "followup"` -> `pats_baseline`, `pats_followup`); metadata from the harmonized CSV
   row of the visit's PSG timepoint plus site and randomized arm; foundation-model configs `pats_<visit>`.
