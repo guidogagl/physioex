@@ -173,6 +173,18 @@ def test_channel_pairs(tmp_path):
     ]
 
 
+def test_ecg_pair_by_name(tmp_path):
+    _subject(tmp_path, "chat-baseline-300001")
+    ds = CHATDataset(
+        root=str(tmp_path),
+        visit="baseline",
+        channels=[{"name": ("ECG1", "ECG2")}],
+        sequence_length=2,
+    )
+    (r,) = ds._resolved["chat-baseline-300001"]
+    assert r.physical == ("ECG1", "ECG2") and r.is_differential
+
+
 def test_end_to_end_labels(tmp_path):
     _subject(tmp_path, "chat-baseline-300001")
     with tempfile.TemporaryDirectory() as cache:

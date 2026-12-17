@@ -89,8 +89,8 @@ Available from the [National Sleep Research Resource](https://sleepdata.org) aft
   `visit` (`chat_baseline` 453 randomized baseline, `chat_followup` 406 month-7 recordings of the same
   children, `chat_nonrandomized` 776 screened children who were not randomized). Labels from the NSRR XML
   (strict parser). EEG C3-M2 (then C4-M1, F, O; the few recordings stored as `C3-A2` are read too), EOG
-  E1-M2, chin EMG Lchin-Rchin, ECG1 (the lead wav2sleep was trained on; the ECG1-ECG2 pair on request),
-  pleth, ABD and chest belts; 200-512 Hz depending on the site.
+  E1-M2, chin EMG Lchin-Rchin, ECG1 (with it the pretrained wav2sleep reproduces its paper kappa; the
+  ECG1-ECG2 pair on request), pleth, ABD and chest belts; 200-512 Hz depending on the site.
   Subject metadata: the harmonized CSV row of the visit (`vnum` 3 baseline, 10 follow-up) with arm, AHI and
   PSG quality grades from the visit's dataset CSV; non-randomized children have only age (`age_nr`) and AHI,
   no sex. About 340 EDFs mark dead channels (ECG, chin) with physical minimum equal to maximum, which
