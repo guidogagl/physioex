@@ -126,7 +126,7 @@ class NanToZero(PreprocessingStep):
     def spec(self) -> str:
         return self._build_spec()
 
-    def compile(self, fs_in: float) -> CompiledStep:
+    def compile(self, fs_in: float, header: Optional[dict] = None) -> CompiledStep:
         return CompiledStep(
             apply=lambda x: np.nan_to_num(np.asarray(x, dtype=np.float64)), fs_out=fs_in
         )
@@ -152,7 +152,7 @@ class RobustScale(PreprocessingStep):
     def spec(self) -> str:
         return self._build_spec(clip=self.clip, eps=self.eps, k=self.IQR_TO_SD)
 
-    def compile(self, fs_in: float) -> CompiledStep:
+    def compile(self, fs_in: float, header: Optional[dict] = None) -> CompiledStep:
         clip, eps, k = self.clip, self.eps, self.IQR_TO_SD
 
         def apply(x):
