@@ -52,6 +52,7 @@ from physioex.data.datasets._nsrr import (
     _read_csv_rows,
     parse_nsrr_stages_strict,
 )
+from physioex.data.cleaning.montage import CleanMontage
 
 logger = logging.getLogger("physioex.data")
 
@@ -135,6 +136,24 @@ class CHATDataset(_NSRRBaseDataset):
             "chat-followup-300853",  # flat signals, 72-83 % of epochs
             "chat-baseline-nonrandomized-300952",  # flat signals, 72 % of epochs
         }
+    )
+
+    #: Clean-channel recipe (physioex.data.cleaning). NSRR, 60 Hz; one night has pre-referenced labels.
+    CLEAN_MONTAGE = CleanMontage(
+        eeg=[("C4", "M1"), ("C3", "M2"), "C4-A1", "C3-A2"],
+        eog=[("E1", "E2")],
+        chin=[("Lchin", "Rchin"), ("LChin", "RChin"), ("Lchin", "Cchin"), ("LChin", "CChin")],
+        ecg=["ECG1", "ECG", "EKG"],
+        extra={
+            "C3": [("C3", "M2"), "C3-A2"],
+            "F3": [("F3", "M2"), "F3-A2"],
+            "F4": [("F4", "M1"), "F4-A1"],
+            "O1": [("O1", "M2"), "O1-A2"],
+            "O2": [("O2", "M1"), "O2-A1"],
+        },
+        extra_eeg=["C3", "F3", "F4", "O1", "O2"],
+        level="rich",
+        mains=60.0,
     )
 
     CHANNEL_PREFERENCES: Dict[str, List] = {

@@ -23,6 +23,7 @@ from physioex.data.datasets.pats import PATSDataset
 from physioex.data.datasets.chat import CHATDataset
 from physioex.data.datasets.hsp_challenge import HSPChallengeDataset
 from physioex.data.datasets.hsp_pediatric import HSPPediatricDataset
+from physioex.data.datasets.dreams import DREAMSDataset
 
 REGISTRY = {
     "hmc": HMCDataset,
@@ -45,6 +46,7 @@ REGISTRY = {
     "chat": CHATDataset,
     "hsp_challenge": HSPChallengeDataset,
     "hsp_i0003": HSPPediatricDataset,
+    "dreams": DREAMSDataset,
 }
 
 
@@ -79,6 +81,7 @@ __all__ = [
     "CHATDataset",
     "HSPChallengeDataset",
     "HSPPediatricDataset",
+    "DREAMSDataset",
     "REGISTRY",
     "get_dataset",
     "available_datasets",

@@ -30,6 +30,7 @@ import numpy as np
 import pyedflib
 
 from physioex.data.base import BasePhysioDataset, SubjectSpec, get_data_root
+from physioex.data.cleaning.montage import CleanMontage, Fallback
 
 logger = logging.getLogger("physioex.data")
 
@@ -54,6 +55,17 @@ class SleepEDFDataset(BasePhysioDataset):
     LABELS_REVISION = 2
     DATASET_SUBDIR = "physionet-sleep-data"
     DEFAULT_EPOCH_LENGTH_SEC = 30.0
+
+    #: Clean-channel recipe (physioex.data.cleaning). No mastoid: Fpz-Cz is the exception to C4-M1.
+    #: The chin channel is a 1 Hz envelope and cannot be cleaned.
+    CLEAN_MONTAGE = CleanMontage(
+        eeg=["EEG Fpz-Cz"],
+        eog=["EOG horizontal"],
+        chin=[Fallback("EMG submental", "envelope", "1 Hz envelope")],
+        extra={"PzOz": ["EEG Pz-Oz"]},
+        extra_eeg=["PzOz"],
+        level="poor",
+    )
 
     CHANNEL_PREFERENCES: Dict[str, List] = {
         "EEG": ["EEG Fpz-Cz", "EEG Pz-Oz", "EEG"],
@@ -181,6 +193,43 @@ class SleepEDFDataset(BasePhysioDataset):
         test = [sid for g in test_groups for sid in groups[g]]
 
         return train, valid, test
+
+    def _lights_off_on(self, spec: SubjectSpec):
+        """Lights-off from PhysioNet's SC-subjects / ST-subjects tables (csv next to the
+        EDFs, else the copy shipped in ``_tables``); lights-on is not recorded."""
+        import csv
+        from datetime import datetime, timedelta
+
+        sid = spec.subject_id
+        m = re.match(r"(SC|ST)\d(\d\d)(\d)", sid)
+        if not m:
+            return None, None
+        kind, subj, night = m.group(1), int(m.group(2)), int(m.group(3))
+        table = Path(self.root) / f"{kind}-subjects.csv"
+        if not table.exists():
+            table = Path(__file__).parent / "_tables" / f"{kind}-subjects.csv"
+        if not table.exists():
+            return None, None
+        clock = None
+        with open(table) as f:
+            rows = list(csv.reader(f))
+        if kind == "SC":  # subject, night, age, sex, LightsOff
+            for r in rows[1:]:
+                if r[0].isdigit() and int(r[0]) == subj and int(r[1]) == night:
+                    clock = r[4]
+        else:  # Nr, age, sex, placebo night, lights off, temazepam night, lights off
+            for r in rows[2:]:
+                if r[0].isdigit() and int(r[0]) == subj:
+                    clock = r[4] if int(r[3]) == night else r[6] if int(r[5]) == night else None
+        if not clock:
+            return None, None
+        with pyedflib.EdfReader(str(spec.edf_path)) as f:
+            start = f.getStartdatetime()
+        h, mi, se = (int(float(x)) for x in clock.split(":"))
+        off = start.replace(hour=h, minute=mi, second=se)
+        if off < start - timedelta(hours=1):  # after midnight
+            off += timedelta(days=1)
+        return max(0.0, (off - start).total_seconds()), None
 
     def _read_subject_labels(self, spec: SubjectSpec) -> np.ndarray:
         """Parse hypnogram EDF annotations into a per-epoch label array."""

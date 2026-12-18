@@ -38,6 +38,11 @@ their own modules and referenced by dotted `module:Class` spec in the CLIs:
 | SleepPPG-Net | `physioex.models.sleepppgnet:SleepPPGNet` |
 | Jones et al. 2024 | `physioex.models.jones_ecg:JonesECGNet` |
 
+`MSVQ` (`physioex.models.msvq:MSVQ`) is a self-supervised multi-scale residual VQ
+encoder trained with its own script; see {doc}`networks/msvq`. `MSAE`
+(`physioex.models.msae:MSAE`) is its continuous hierarchical autoencoder
+counterpart (N + E + P); see {doc}`networks/msae`.
+
 `ProtoSleepNet` additionally provides prototype quantization and factory
 constructors from a `SleepTransformer`/`SeqSleepNet` epoch encoder. Two pretrained
 multi-dataset checkpoints (`protosleepnet-gagliardi`, `protosleeptransformer-gagliardi`) are
@@ -102,4 +107,6 @@ networks/protosleepnet
 networks/wav2sleep
 networks/jones_ecg
 networks/sleepppgnet
+networks/msvq
+networks/msae
 ```

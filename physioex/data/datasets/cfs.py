@@ -61,6 +61,7 @@ from physioex.data.datasets._nsrr import (
     _NSRRBaseDataset,
     parse_nsrr_stages_strict,
 )
+from physioex.data.cleaning.montage import CleanMontage
 
 logger = logging.getLogger("physioex.data")
 
@@ -89,6 +90,18 @@ class CFSDataset(_NSRRBaseDataset):
     #: Alternate channel names as distributed by NSRR (wav2sleep order):
     #: ECG, PPG (Masimo plethysmograph) and the ABD/THX respiratory-effort
     #: belts. ``ABD`` and ``THX`` are usable as channel requests.
+    #: Clean-channel recipe (physioex.data.cleaning), as CCSHS: NSRR, 60 Hz.
+    CLEAN_MONTAGE = CleanMontage(
+        eeg=[("C4", "M1"), ("C3", "M2")],
+        eog=[("LOC", "ROC")],
+        chin=[("EMG1", "EMG2"), ("EMG1", "EMG3"), ("EMG2", "EMG3")],
+        ecg=["ECG1", "ECG", "EKG"],
+        extra={"C3": [("C3", "M2")]},
+        extra_eeg=["C3"],
+        level="poor",
+        mains=60.0,
+    )
+
     CHANNEL_PREFERENCES: Dict[str, List] = {
         "EEG": [
             ("C3", "M2"),

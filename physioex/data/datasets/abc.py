@@ -56,6 +56,7 @@ from physioex.data.datasets._nsrr import (
     _NSRRBaseDataset,
     parse_nsrr_stages_strict,
 )
+from physioex.data.cleaning.montage import CleanMontage
 
 logger = logging.getLogger("physioex.data")
 
@@ -106,6 +107,18 @@ class ABCDataset(_NSRRBaseDataset):
     #: XML than in the NSRR dataset CSV, but a MASS-trained SeqSleepNet scores it at kappa
     #: 0.77, so the XML is kept.
     EXCLUDED_SUBJECTS: frozenset = frozenset()
+
+    #: Clean-channel recipe (physioex.data.cleaning). NSRR, 60 Hz; frontal electrodes for the night-level cleaning.
+    CLEAN_MONTAGE = CleanMontage(
+        eeg=[("C4", "M1"), ("C3", "M2")],
+        eog=[("E1", "E2")],
+        chin=[("Chin1", "Chin2"), ("Chin1", "Chin3"), ("Chin2", "Chin3")],
+        ecg=["ECG", "EKG", "ECG1"],
+        extra={"C3": [("C3", "M2")], "F3": [("F3", "M2")], "F4": [("F4", "M1")]},
+        extra_eeg=["C3", "F3", "F4"],
+        level="rich",
+        mains=60.0,
+    )
 
     CHANNEL_PREFERENCES: Dict[str, List] = {
         "EEG": [

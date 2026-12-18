@@ -69,6 +69,7 @@ import numpy as np
 from physioex.data.base import SubjectSpec, get_data_root
 from physioex.data.datasets._nsrr import _NSRRBaseDataset, _int_key, _read_csv_rows
 from physioex.data.readers.annotations import parse_luna_annot
+from physioex.data.cleaning.montage import CleanMontage
 
 logger = logging.getLogger("physioex.data")
 
@@ -131,6 +132,18 @@ class PATSDataset(_NSRRBaseDataset):
 
     #: Recordings left out by default (subject ids are EDF stems).
     EXCLUDED_SUBJECTS: frozenset = frozenset()
+
+    #: Clean-channel recipe (physioex.data.cleaning). NSRR, 60 Hz; EEG stored pre-referenced.
+    CLEAN_MONTAGE = CleanMontage(
+        eeg=["C4_M1", "C3_M2"],
+        eog=[("LOC", "ROC")],
+        chin=["EMG"],
+        ecg=["ECG"],
+        extra={"C3": ["C3_M2"], "F3": ["F3_M2"], "F4": ["F4_M1"], "O1": ["O1_M2"], "O2": ["O2_M1"]},
+        extra_eeg=["C3", "F3", "F4", "O1", "O2"],
+        level="rich",
+        mains=60.0,
+    )
 
     CHANNEL_PREFERENCES: Dict[str, List] = {
         "EEG": ["C3_M2", "C4_M1", "F3_M2", "F4_M1", "O1_M2", "O2_M1"],

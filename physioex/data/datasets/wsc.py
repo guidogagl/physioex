@@ -26,6 +26,7 @@ import numpy as np
 
 from physioex.data.base import BasePhysioDataset, SubjectSpec, get_data_root
 from physioex.data.datasets._nsrr import _NSRRBaseDataset
+from physioex.data.cleaning.montage import CleanMontage
 
 logger = logging.getLogger("physioex.data")
 
@@ -76,6 +77,28 @@ class WSCDataset(_NSRRBaseDataset):
     # Channel preferences: WSC uses non-standard channel names.
     # ECG/PPG/ABD/THX use the wav2sleep alternate names (the same
     # preference lists are shared by all NSRR datasets).
+    #: Clean-channel recipe (physioex.data.cleaning). EEG already referenced to M2; reference of
+    #: E1/E2 not verified (the difference is exact only if it is common). ECG in part of the nights.
+    CLEAN_MONTAGE = CleanMontage(
+        eeg=["C3_M2", "C4_M1"],
+        eog=[("E1", "E2")],
+        chin=["chin", "cchin_l"],
+        leg_l=["lleg_r"],
+        ecg=["ECG"],
+        extra={
+            "F3": ["F3_M2"],
+            "O1": ["O1_M2"],
+            "C4": ["C4_M1"],
+            "Cz": ["Cz_M2"],
+            "Fz": ["Fz_M2"],
+            "Pz": ["Pz_M2"],
+        },
+        extra_eeg=["F3", "O1", "C4", "Cz", "Fz", "Pz"],
+        level="rich",
+        mains=60.0,
+        notes="E1/E2 reference to verify",
+    )
+
     CHANNEL_PREFERENCES = {
         "EEG": [
             "C3_M2",

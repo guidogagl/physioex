@@ -56,6 +56,7 @@ from physioex.data.datasets._hsp import (
     runs_to_events,
 )
 from physioex.data.events import SleepEvent
+from physioex.data.cleaning.montage import CleanMontage, Fallback
 
 logger = logging.getLogger("physioex.data")
 
@@ -171,6 +172,24 @@ class HSPChallengeDataset(BasePhysioDataset):
     CACHE_NAME = "hsp_challenge"
     DATASET_SUBDIR = "hsp-challenge2026-large"
     DEFAULT_EPOCH_LENGTH_SEC = 30.0
+    #: Clean-channel recipe (physioex.data.cleaning). US sites, 60 Hz; most EDFs store referenced labels.
+    CLEAN_MONTAGE = CleanMontage(
+        eeg=["C4-M1", "C3-M2", ("C4", "M1"), ("C3", "M2")],
+        eog=[("E1-M2", "E2-M2"), ("E1", "E2"), Fallback(("E1-M2", "E2-M1"), note="mixed mastoid reference")],
+        chin=["CHIN1-CHIN2", "CHIN1-CHIN3", ("ChinL", "ChinR"), ("CHIN1", "CHIN2"), "CHIN", "EMG"],
+        ecg=["EKG", "ECG", ("ECG-LA", "ECG-RA")],
+        extra={
+            "C3": ["C3-M2", ("C3", "M2")],
+            "F3": ["F3-M2", ("F3", "M2")],
+            "F4": ["F4-M1", ("F4", "M1")],
+            "O1": ["O1-M2", ("O1", "M2")],
+            "O2": ["O2-M1", ("O2", "M1")],
+        },
+        extra_eeg=["C3", "F3", "F4", "O1", "O2"],
+        level="rich",
+        mains=60.0,
+    )
+
     CHANNEL_PREFERENCES = HSP_EDF_CHANNEL_PREFERENCES
 
     def __init__(
