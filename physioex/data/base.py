@@ -169,6 +169,24 @@ class BasePhysioDataset(Dataset):
         """Directory name of the label and event cache."""
         return self.LABELS_CACHE_NAME or self.cache_name
 
+    @property
+    def clean_night_cache_name(self) -> str:
+        """Directory name of the cleaned night (``NIGHT_<tag>`` and its outputs).
+
+        Keyed on the class attributes, not on the overridable properties: variants that set ``CACHE_NAME``
+        (site, group or cohort filters of one release) share the night of that cache; aliases that only
+        override the ``cache_name`` property (e.g. the ``*_wear`` / ``*_wearwin`` readers of downstream
+        repos) keep ``DATASET_NAME`` and so read the night of the dataset they extend. A plain dataset uses
+        ``DATASET_NAME``, as before.
+
+        Known issue: the night window comes from the labels, so a variant on other annotations
+        (``LABELS_CACHE_NAME``, e.g. ``hsp_challenge`` caisr) should have its own night. It does not, on
+        purpose: the processed clean channels are still keyed by ``cache_name``, so splitting only the night
+        would re-clean every night into a new folder while still reading the old channels. Split both
+        together, or neither.
+        """
+        return self.CACHE_NAME or self.DATASET_NAME
+
     def __init__(
         self,
         root: Optional[str] = None,
@@ -733,7 +751,8 @@ class BasePhysioDataset(Dataset):
                 except Exception:
                     pass
         events = self._read_subject_events(spec)
-        if self.cache_enabled and events:
+        # An empty list is cached too: "no events" is an answer, not a miss to re-read from raw.
+        if self.cache_enabled:
             try:
                 self.cache.save_json(
                     self.cache.events_path(self.labels_cache_name, spec.subject_id),
@@ -932,7 +951,7 @@ class BasePhysioDataset(Dataset):
         night = None
         if self.cache_enabled:
             mpath = self.cache.signal_meta_path(
-                self.DATASET_NAME, sid, f"NIGHT_{tag}", "night"
+                self.clean_night_cache_name, sid, f"NIGHT_{tag}", "night"
             )
             meta = self.cache.load_json(mpath) if mpath.exists() else None
             if meta is not None and meta.get("outputs"):
@@ -941,7 +960,7 @@ class BasePhysioDataset(Dataset):
                     for name, fs in meta["outputs"].items():
                         arr, _ = self.cache.load_memmap(
                             self.cache.signal_path(
-                                self.DATASET_NAME, sid, f"{name}_{tag}", "night"
+                                self.clean_night_cache_name, sid, f"{name}_{tag}", "night"
                             )
                         )
                         outs[name] = (np.asarray(arr, dtype=np.float64), float(fs))
@@ -962,7 +981,7 @@ class BasePhysioDataset(Dataset):
                     for name, (x, fs) in (night.outputs.items() if self.CACHE_CLEAN_NIGHT else ()):
                         self.cache.atomic_save_array(
                             self.cache.signal_path(
-                                self.DATASET_NAME, sid, f"{name}_{tag}", "night"
+                                self.clean_night_cache_name, sid, f"{name}_{tag}", "night"
                             ),
                             np.asarray(x, dtype=np.float32),
                             {"fs": fs, "cleaner": cleaner.spec()},
