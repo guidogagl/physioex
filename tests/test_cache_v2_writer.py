@@ -102,6 +102,9 @@ class FakeSource(SubjectSource):
     def events(self, sid):
         return self.ev.get(sid, [])
 
+    def events_source(self, sid):
+        return sid in self.ev
+
     def subject_info(self, sid):
         return {"clean_level": "rich"}
 
@@ -219,8 +222,15 @@ def test_parallel_write_matches_serial(tmp_path):
     b = write_dataset(
         _fake_plan(NIGHTS), tmp_path / "b", FakeSource(NIGHTS), n_workers=3
     )
+    c = write_dataset(
+        _fake_plan(NIGHTS),
+        tmp_path / "c",
+        FakeSource(NIGHTS),
+        n_workers=2,
+        start_method="fork",
+    )
     for f in ("EEG@100.f16.npy", "EMG@200.f16.npy", "EMG@100.f16.npy", "labels.i8.npy"):
-        assert (a / f).read_bytes() == (b / f).read_bytes()
+        assert (a / f).read_bytes() == (b / f).read_bytes() == (c / f).read_bytes()
 
 
 def test_failed_and_flat_subjects(tmp_path):
@@ -299,6 +309,39 @@ def test_v2_dataset_key():
         DATASET_NAME = "hmc"
 
     assert v2_dataset_key(A) == "hsp_challenge" and v2_dataset_key(B) == "hmc"
+
+
+def test_worker_refuses_other_night_window(tmp_path):
+    from physioex.data.cache_v2.writer import _W, _write_subject
+
+    plan = _fake_plan(NIGHTS)
+
+    class Mismatch(FakeSource):
+        def subject_info(self, sid):
+            return {"clean_level": "rich", "night_window_s": [1.0, 2.0]}
+
+    _W.update(subjects=plan.subjects, source=Mismatch(NIGHTS), epoch_sec=EP)
+    try:
+        r = _write_subject((0, {}))
+    finally:
+        _W.clear()
+    assert r["failed"].startswith("failed:ValueError: clean night zeroed with window")
+
+
+def test_readonly_context_restores(tmp_path):
+    from physioex.data.cache import ChannelCache
+
+    c = ChannelCache(str(tmp_path))
+    with readonly_v1_cache():
+        c.save_json(tmp_path / "a.json", {"x": 1})
+        c.atomic_save_array(tmp_path / "a.npy", np.zeros(3), {})
+    assert not any(tmp_path.iterdir())
+    with pytest.raises(RuntimeError):
+        with readonly_v1_cache():
+            raise RuntimeError("boom")
+    c.save_json(tmp_path / "b.json", {"x": 1})
+    c.atomic_save_array(tmp_path / "b.npy", np.zeros(3), {})
+    assert (tmp_path / "b.json").exists() and (tmp_path / "b.npy").exists()
 
 
 def test_limits_refuse_before_writing(tmp_path):
@@ -473,3 +516,35 @@ def test_end_to_end_dataset_source(tmp_path):
             np.testing.assert_array_equal(
                 got.view(np.uint16), want.view(np.uint16), err_msg=f"{sid}/{ch}"
             )
+
+
+def test_stored_night_window_is_used(tmp_path):
+    """A v1 NIGHT cache fixes the window: the plan slices with its diagnostics.window_s and flags drift."""
+    ds = _syn(
+        tmp_path, cache_enabled=True
+    )  # writes v1 headers/labels/NIGHT into tmp v1
+    for sid in ("a", "b"):
+        ds._clean_night(ds._spec_for(sid))
+    key = ds.DATASET_NAME
+    tag = ds.night_cleaner.spec().split(":")[1]
+    mpath = ds.cache.signal_meta_path(key, "a", f"NIGHT_{tag}", "night")
+    meta = ds.cache.load_json(mpath)
+    assert tuple(meta["diagnostics"]["window_s"]) == ds._night_window(ds._spec_for("a"))
+    # pretend the labels moved after the night was cleaned: shift the stored window by 5 epochs
+    meta["diagnostics"]["window_s"] = [
+        meta["diagnostics"]["window_s"][0] + 150,
+        meta["diagnostics"]["window_s"][1],
+    ]
+    ds.cache.save_json(mpath, meta)
+    with readonly_v1_cache():
+        ds2 = _syn(tmp_path, cache_enabled=True)
+        plan = plan_dataset(ds2)
+    by = {s.id: s for s in plan.subjects}
+    assert by["a"].window_s[0] == meta["diagnostics"]["window_s"][0]
+    assert by["a"].rec_first_epoch == 15 and by["a"].extra.get("window_stale") is True
+    assert "window_stale" not in by["b"].extra
+    with readonly_v1_cache():
+        root = write_dataset(plan, tmp_path / "v2", n_workers=1)
+    e = {s["id"]: s for s in load_index(root)["subjects"]}
+    assert e["a"]["window_stale"] is True and e["a"]["events_source"] is None
+    assert e["a"]["window"]["rec_first_epoch"] == 15

@@ -115,7 +115,15 @@ class SubjectSource:
         return []
 
     def events_source(self, subject_id: str) -> Optional[bool]:
-        """Whether the event annotation source existed (None: unknown, the writer uses ``bool(events)``)."""
+        """``True``: the event source existed; ``False``: the dataset has an event reader but the source
+        was missing; ``None``: the dataset has no event reader. Stored as is in the index."""
+        return None
+
+    def window_s(self, subject_id: str) -> Optional[Tuple[float, float]]:
+        """Window the signals were cleaned with, when it is fixed by stored data (v1 NIGHT cache).
+
+        None: the signals are cleaned now, with the dataset's current ``_night_window``.
+        """
         return None
 
     def subject_info(self, subject_id: str) -> Dict[str, Any]:
@@ -211,20 +219,11 @@ class DatasetSource(SubjectSource):
         reqs = [(r, rc) for r, rc in reqs if rc is not None]
         if reqs:
             night = ds._clean_night(spec)
-            self._info[subject_id] = {"clean_level": night.level}
-            # §5.6: a stored night was zeroed with the window of its build; flag it when the labels moved it
-            stored = (night.diagnostics or {}).get("window_s")
-            now = ds._night_window(spec)
-            ep = float(ds.epoch_length_sec)
-            if (
-                stored is not None
-                and now is not None
-                and (
-                    abs(float(stored[0]) - now[0]) > ep
-                    or abs(float(stored[1]) - now[1]) > ep
-                )
-            ):
-                self._info[subject_id]["window_stale"] = True
+            # night_window_s: checked by the writer against the planned window, never stored
+            self._info[subject_id] = {
+                "clean_level": night.level,
+                "night_window_s": (night.diagnostics or {}).get("window_s"),
+            }
             for r, rc in reqs:
                 if r not in night.outputs:
                     continue
@@ -250,9 +249,26 @@ class DatasetSource(SubjectSource):
         from physioex.data.base import BasePhysioDataset
 
         if type(self.ds)._read_subject_events is BasePhysioDataset._read_subject_events:
-            return False  # the dataset has no event reader
+            return None  # the dataset class has no event reader
+        # Heuristic: the events are read from the annotation file = label_path. Wrong where the events
+        # live in another file (WSC ``.sco``, MASS extra event files): a per-dataset hook is needed there.
         lp = self._specs[subject_id].label_path
         return bool(lp is not None and Path(lp).exists())
+
+    def window_s(self, subject_id: str) -> Optional[Tuple[float, float]]:
+        """``diagnostics.window_s`` of the v1 NIGHT cache the clean night will be read from, if any."""
+        ds = self.ds
+        cleaner = ds.night_cleaner
+        if not ds.cache_enabled or cleaner is None or not self._night_requests():
+            return None
+        tag = cleaner.spec().split(":")[1]
+        key = getattr(ds, "clean_night_cache_name", None) or ds.DATASET_NAME
+        mpath = ds.cache.signal_meta_path(key, subject_id, f"NIGHT_{tag}", "night")
+        meta = ds.cache.load_json(mpath) if mpath.exists() else None
+        if not meta or not meta.get("outputs"):
+            return None
+        w = (meta.get("diagnostics") or {}).get("window_s")
+        return None if w is None else (float(w[0]), float(w[1]))
 
     def subject_info(self, subject_id: str) -> Dict[str, Any]:
         return dict(self._info.pop(subject_id, {}))
@@ -268,21 +284,34 @@ def readonly_v1_cache():
     from physioex.data.cache import ChannelCache
 
     saved = (ChannelCache.atomic_save_array, ChannelCache.save_json)
+    _apply_readonly()
+    try:
+        yield
+    finally:
+        ChannelCache.atomic_save_array, ChannelCache.save_json = saved
 
-    def _no_save_array(self, path, data, meta):  # noqa: ARG001
-        logger.debug("v1 write suppressed: %s", path)
 
-    def _no_save_json(self, path, obj):  # noqa: ARG001
-        logger.debug("v1 write suppressed: %s", path)
+def _no_save_array(self, path, data, meta):  # noqa: ARG001
+    logger.debug("v1 write suppressed: %s", path)
+
+
+def _no_save_json(self, path, obj):  # noqa: ARG001
+    logger.debug("v1 write suppressed: %s", path)
+
+
+def _apply_readonly() -> None:
+    from physioex.data.cache import ChannelCache
 
     ChannelCache.atomic_save_array, ChannelCache.save_json = (
         _no_save_array,
         _no_save_json,
     )
-    try:
-        yield
-    finally:
-        ChannelCache.atomic_save_array, ChannelCache.save_json = saved
+
+
+def _readonly_active() -> bool:
+    from physioex.data.cache import ChannelCache
+
+    return ChannelCache.save_json is _no_save_json
 
 
 # ----------------------------------------------------------------------------------------------
@@ -478,7 +507,8 @@ def plan_dataset(
             logger.warning("[%s] %s: labels unreadable (%s)", ds.DATASET_NAME, sid, exc)
             continue
         try:
-            window = ds._night_window(spec)
+            window_now = ds._night_window(spec)
+            stored = source.window_s(sid)
             ch_fs = source.channel_fs(sid)
         except Exception as exc:  # noqa: BLE001
             subjects.append(
@@ -490,9 +520,17 @@ def plan_dataset(
             )
             continue
         n_sig = int(header.duration_sec // ep) if header is not None else len(labels)
-        subjects.append(
-            make_subject_plan(sid, labels, window, n_sig, ch_fs, ep, **common)
-        )
+        # §5.6: signals read from a stored v1 night were zeroed with its window: slice with that one;
+        # flag it when the current labels would move a bound by more than one epoch.
+        window = stored if stored is not None else window_now
+        sp = make_subject_plan(sid, labels, window, n_sig, ch_fs, ep, **common)
+        if stored is not None and (
+            window_now is None
+            or abs(stored[0] - window_now[0]) > ep
+            or abs(stored[1] - window_now[1]) > ep
+        ):
+            sp.extra["window_stale"] = True
+        subjects.append(sp)
 
     if n_folds is None:
         n_folds = int(getattr(ds, "N_FOLDS", 5))
@@ -583,6 +621,16 @@ def flat_check(
 _W: Dict[str, Any] = {}
 
 
+def _init_worker(subjects, source, epoch_sec, readonly) -> None:
+    """Pool initializer for ``forkserver``/``spawn`` workers (state does not come through fork)."""
+    if readonly:
+        _apply_readonly()
+    for var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+        os.environ.setdefault(var, "1")
+    _W.clear()
+    _W.update(subjects=subjects, source=source, epoch_sec=epoch_sec)
+
+
 def _as_signal(s: SignalLike) -> ChannelSignal:
     if isinstance(s, ChannelSignal):
         return s
@@ -599,10 +647,22 @@ def _write_subject(task) -> Dict[str, Any]:
     res: Dict[str, Any] = {"i": i, "written": [], "absent": {}}
     try:
         sig = source.signals(sp.id)
-        res["info"] = source.subject_info(sp.id)
+        res["info"] = dict(source.subject_info(sp.id))
+        nw = res["info"].pop("night_window_s", None)
+        if (
+            nw is not None
+            and sp.window_s is not None
+            and (
+                abs(float(nw[0]) - sp.window_s[0]) > 1e-6
+                or abs(float(nw[1]) - sp.window_s[1]) > 1e-6
+            )
+        ):
+            raise ValueError(
+                f"clean night zeroed with window {list(nw)}, planned {list(sp.window_s)}"
+            )
         res["events"] = _jsonable(list(source.events(sp.id)))
         es = source.events_source(sp.id)
-        res["events_source"] = bool(res["events"]) if es is None else bool(es)
+        res["events_source"] = None if es is None else bool(es)
         for ch, (path, off) in assign.items():
             fs = sp.channels[ch]
             if ch not in sig:
@@ -719,6 +779,7 @@ def write_dataset(
     n_workers: int = 1,
     limits: Optional[Limits] = None,
     append: bool = False,
+    start_method: str = "forkserver",
 ) -> Path:
     """Write (or append to) ``<out_root>/<dataset>/<profile>/``; returns that folder.
 
@@ -838,7 +899,9 @@ def write_dataset(
         {ch: (str(partial[name]), off) for ch, (name, off) in a.items()} for a in assign
     ]
 
-    # Workers: one task per kept subject; fork inherits _W (and any class-level patches).
+    # Workers: one task per kept subject. ``forkserver`` (default) gets the state through the pool
+    # initializer (source pickled once per worker); ``fork`` inherits _W and the class-level patches.
+    # Either way each worker reopens the shards by path: no file handle crosses a process boundary.
     _W.clear()
     _W.update(subjects=todo, source=source, epoch_sec=ep)
     tasks = [(i, task_assign[i]) for i, s in enumerate(todo) if s.excluded is None]
@@ -849,8 +912,15 @@ def write_dataset(
                 r = _write_subject(t)
                 results[r["i"]] = r
         else:
-            ctx = mp.get_context("fork")
-            with ctx.Pool(processes=int(n_workers), maxtasksperchild=50) as pool:
+            ctx = mp.get_context(start_method)
+            kw: Dict[str, Any] = {}
+            if start_method != "fork":
+                # the readonly patch is class state: re-applied in each fresh worker
+                kw = dict(
+                    initializer=_init_worker,
+                    initargs=(todo, source, ep, _readonly_active()),
+                )
+            with ctx.Pool(processes=int(n_workers), maxtasksperchild=50, **kw) as pool:
                 for k, r in enumerate(
                     pool.imap_unordered(_write_subject, tasks, chunksize=1)
                 ):
@@ -925,7 +995,7 @@ def write_dataset(
                 if k != "clean_level":
                     e[k] = _jsonable(v)
             e["events_line"] = len(ev_lines)
-            e["events_source"] = bool(r.get("events_source", False))
+            e["events_source"] = r.get("events_source")
             ev_lines.append(
                 json.dumps(
                     {"id": s.id, "events": r.get("events", [])}, default=_json_default
