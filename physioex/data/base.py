@@ -67,8 +67,16 @@ def get_data_root() -> Path:
     Raises:
         ValueError: If PHYSIOEX_DATA is not set.
     """
+    from physioex.data.cache_v2.cache_only import NO_RAW_ROOT as _NRR, no_raw_active
+
+    if no_raw_active():  # a dataset is being built in cache-only mode: no raw root at all
+        return Path(_NRR)
     env_root = os.environ.get("PHYSIOEX_DATA")
     if env_root is None:
+        from physioex.data.cache_v2.cache_only import NO_RAW_ROOT, env_cache_only
+
+        if env_cache_only():  # cache-only mode never reads the raw tree
+            return Path(NO_RAW_ROOT)
         raise ValueError(
             "PHYSIOEX_DATA environment variable is not set. "
             "Set it to the root directory containing all datasets, "
@@ -159,6 +167,19 @@ class BasePhysioDataset(Dataset):
     #: variant reads different annotations of the same signals.
     LABELS_CACHE_NAME: Optional[str] = None
 
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        # cache-only mode (physioex.data.cache_v2.cache_only): raw hooks of every subclass raise,
+        # an overridden get_splits is served from the v2 index
+        from physioex.data.cache_v2.cache_only import install_guards
+
+        install_guards(cls)
+
+    @property
+    def cache_only(self) -> bool:
+        """True when the dataset reads only the v2 cache (no raw access)."""
+        return bool(self.__dict__.get("_cache_only", False))
+
     @property
     def cache_name(self) -> str:
         """Directory name of the header and signal cache."""
@@ -206,8 +227,14 @@ class BasePhysioDataset(Dataset):
         trim_excess_wake: bool = True,
         trim_mode: str = "excess_wake",
         memmap_cache_size: int = 1000,
+        cache_only: bool = False,
     ):
         super().__init__()
+        from physioex.data.cache_v2 import cache_only as _v2co
+
+        cache_only = bool(cache_only) or _v2co.env_cache_only()
+        if root is None and cache_only:
+            root = _v2co.NO_RAW_ROOT
         if root is None:
             raise TypeError(
                 f"{self.__class__.__name__}.__init__() missing required argument: 'root'. "
@@ -272,11 +299,22 @@ class BasePhysioDataset(Dataset):
         # modality names or physical channel strings; resolution is attempted
         # first by modality/request, then by physical name after channel
         # resolution.
-        self._pipelines_spec = self._normalize_pipelines(pipelines)
+        self._pipelines_spec = self._normalize_pipelines(
+            _v2co.resolve_pipelines(pipelines, cache_only)
+        )
+
+        # Cache-only mode: everything from the v2 cache, nothing from the raw or the v1 cache
+        self._cache_only = cache_only
+        if cache_only:
+            self.cache_enabled = False
+            self._v2 = _v2co.open_for(self)
 
         # Discover subjects
-        self._subjects: List[SubjectSpec] = self._list_subjects()
-        if subset is not None:
+        if cache_only:
+            self._subjects: List[SubjectSpec] = _v2co.list_subjects(self)
+        else:
+            self._subjects: List[SubjectSpec] = self._list_subjects()
+        if subset is not None and not cache_only:
             self._subjects = self._filter_subset(self._subjects, subset)
 
         if not self._subjects:
@@ -735,6 +773,10 @@ class BasePhysioDataset(Dataset):
 
     def _load_or_compute_events(self, spec: SubjectSpec) -> List[SleepEvent]:
         """Load events from cache or parse from source."""
+        if self.cache_only:
+            from physioex.data.cache_v2 import cache_only as _v2co
+
+            return _v2co.events(self, spec)
         if spec.subject_id in self._events_cache:
             return self._events_cache[spec.subject_id]
         if self.cache_enabled:
@@ -786,6 +828,8 @@ class BasePhysioDataset(Dataset):
         meta.update(spec.external_meta)
         if spec.subject_id in self._clean:
             meta["clean_level"] = self._clean[spec.subject_id].level
+        elif self.cache_only:
+            meta["clean_level"] = self._v2.clean_level(spec.subject_id)
         return meta
 
     def get_all_subject_metadata(self) -> Dict[str, Dict[str, Any]]:
@@ -919,6 +963,7 @@ class BasePhysioDataset(Dataset):
 
     def _read_clean_inputs(self, spec: SubjectSpec, rm: ResolvedMontage):
         """Read every derivation of the recipe through the dataset reader (µV, native rate)."""
+        self._raise_if_cache_only(spec, "raw access (clean inputs)")
 
         def read(d):
             xs = []
@@ -942,6 +987,7 @@ class BasePhysioDataset(Dataset):
 
     def _clean_night(self, spec: SubjectSpec) -> CleanNight:
         """Clean a night once: all outputs together, in memory and (if enabled) in the disk cache."""
+        self._raise_if_cache_only(spec, "raw access (clean night)")
         sid = spec.subject_id
         if sid in self._clean_memo:
             self._clean_memo.move_to_end(sid)
@@ -1021,6 +1067,10 @@ class BasePhysioDataset(Dataset):
         Only the bounds come from the stages: the cleaning inside the window is
         the same for every night. None if no bound is available.
         """
+        if self.cache_only:
+            from physioex.data.cache_v2 import cache_only as _v2co
+
+            return _v2co.night_window(self, spec)
         off, on = self._lights_off_on(spec)
         try:
             labels = np.asarray(self._load_or_compute_labels(spec))
@@ -1042,6 +1092,10 @@ class BasePhysioDataset(Dataset):
 
     def get_clean_diagnostics(self, subject_id: str) -> Dict[str, Any]:
         """Level and diagnostics of the clean channels of a subject (cleans the night if needed)."""
+        if self.cache_only:
+            from physioex.data.cache_v2 import cache_only as _v2co
+
+            return _v2co.clean_diagnostics(self, subject_id)
         spec = next(s for s in self._subjects if s.subject_id == subject_id)
         if subject_id not in self._clean:
             raise KeyError(f"{subject_id!r}: no clean channel was requested")
@@ -1056,6 +1110,10 @@ class BasePhysioDataset(Dataset):
         """Return the EDF header for a subject, using on-disk cache when
         valid.  When ``self.cache_enabled`` is False, the header is always
         probed from the source file and no disk I/O is performed."""
+        if self.cache_only:
+            from physioex.data.readers.edf import EDFHeader as _H
+
+            return _H.from_dict(self._v2.header(spec.subject_id))
         stale_header = None
         if self.cache_enabled:
             hpath = self.cache.header_path(self.cache_name, spec.subject_id)
@@ -1117,6 +1175,10 @@ class BasePhysioDataset(Dataset):
         zeros). Only genuinely corrupt EDFs (header unreadable) are skipped
         when ``skip_corrupt=True``.
         """
+        if self.cache_only:
+            from physioex.data.cache_v2 import cache_only as _v2co
+
+            return _v2co.init_headers_and_resolution(self)
         # Phase 1: probe all headers
         kept = []
         for spec in self._subjects:
@@ -1203,6 +1265,10 @@ class BasePhysioDataset(Dataset):
         When ``self.cache_enabled`` is False, always computes labels from the
         source and returns them in-memory without any disk read or write.
         """
+        if self.cache_only:
+            from physioex.data.cache_v2 import cache_only as _v2co
+
+            return _v2co.labels(self, spec)
         if self.cache_enabled:
             lp = self.cache.labels_path(self.labels_cache_name, spec.subject_id)
             lmeta = self.cache.labels_meta_path(self.labels_cache_name, spec.subject_id)
@@ -1305,6 +1371,10 @@ class BasePhysioDataset(Dataset):
         When ``self.cache_enabled`` is False, always computes the signal from
         the source and returns it in-memory (float32) without any disk I/O.
         """
+        if self.cache_only:
+            from physioex.data.cache_v2 import cache_only as _v2co
+
+            return _v2co.channel(self, spec, resolved)
         pipeline = self._pipeline_for_channel(resolved)
         pipeline_hash = pipeline.hash()
 
@@ -1393,6 +1463,17 @@ class BasePhysioDataset(Dataset):
         else:
             # Return in-memory array directly (float32, not cast to cache dtype)
             return processed.astype(np.float32)
+
+    def _raise_if_cache_only(self, spec: Optional[SubjectSpec], item: str) -> None:
+        if self.cache_only:
+            from physioex.data.cache_v2.reader import CacheOnlyError
+
+            raise CacheOnlyError(
+                self.DATASET_NAME,
+                getattr(spec, "subject_id", None),
+                item,
+                "the dataset is in cache-only mode",
+            )
 
     def close(self) -> None:
         """Explicitly close all open memmap file handles.
@@ -1516,6 +1597,8 @@ class BasePhysioDataset(Dataset):
             try:
                 labels = self._get_labels(spec)
             except Exception as exc:
+                if self.cache_only:
+                    raise  # never drop a subject silently in cache-only mode
                 if self.skip_corrupt:
                     warnings.warn(
                         f"[{self.DATASET_NAME}] Cannot read labels for "
@@ -1527,7 +1610,7 @@ class BasePhysioDataset(Dataset):
             header = self._headers.get(spec.subject_id)
             n_from_header = (
                 int(header.duration_sec // self.epoch_length_sec)
-                if header is not None
+                if header is not None and not self.cache_only  # cache-only: window = labels
                 else 0
             )
             n_from_labels = int(labels.shape[0])
@@ -1734,6 +1817,8 @@ class BasePhysioDataset(Dataset):
                     if meta:
                         fs_out = meta.get("fs_out")
 
+            if fs_out is None and self.cache_only:
+                fs_out = rc.fs_in  # the stored (post-pipeline) rate of the v2 shard
             # Only compile if not found in cache metadata
             if fs_out is None:
                 compile_key = (pipeline.hash(), rc.fs_in, spec.subject_id)
@@ -1866,3 +1951,12 @@ class BasePhysioDataset(Dataset):
             "recording_length": max_len,
             "events": events_slice,
         }
+
+
+def _install_base_guards() -> None:
+    from physioex.data.cache_v2.cache_only import install_guards
+
+    install_guards(BasePhysioDataset)
+
+
+_install_base_guards()

@@ -76,9 +76,21 @@ def v2_dataset_key(dataset) -> str:
 
     One folder per label source; variants sharing labels and signals (HSP site/cohort) share it and are
     told apart by ``index.json["variants"]``.
+
+    Read from the class attributes, never from an overridden ``cache_name`` / ``labels_cache_name``
+    property: alias datasets of downstream projects that only override the property (cardioresp
+    ``*_wear``) map to the base folder and its default variant. Objects that are not physioex datasets
+    (no ``CACHE_NAME`` attribute) fall back to their ``labels_cache_name``.
     """
-    key = getattr(dataset, "labels_cache_name", None)
-    return str(key or dataset.DATASET_NAME)
+    key = getattr(dataset, "LABELS_CACHE_NAME", None) or getattr(dataset, "CACHE_NAME", None)
+    if key:
+        return str(key)
+    cls = dataset if isinstance(dataset, type) else type(dataset)
+    if not hasattr(cls, "CACHE_NAME"):
+        lcn = getattr(dataset, "labels_cache_name", None)
+        if isinstance(lcn, str) and lcn:
+            return lcn
+    return str(dataset.DATASET_NAME)
 
 
 def default_root() -> Path:

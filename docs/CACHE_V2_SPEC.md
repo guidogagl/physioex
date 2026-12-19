@@ -240,7 +240,7 @@ resample_night(x, fs_in, fs_out)        # whole-night or overlapping windows; wr
   shards; any access to the raw raises `CacheOnlyError` naming the dataset, subject and missing item
   (header, labels at the current revision, channel, profile).
 - Handles: one memmap per shard file per process, opened lazily, reopened after fork (no LRU needed).
-- v1 stays readable; when both exist the dataset uses v2 if the requested profile is present.
+- v1 stays readable; when both exist, v1 stays the default unless cache_only is set.
 
 ## 8. Fixes outside `cache_v2/`
 
