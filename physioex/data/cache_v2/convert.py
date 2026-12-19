@@ -83,7 +83,9 @@ class V1Subject:
     window_s: Optional[Tuple[float, float]] = None
     level: Optional[str] = None
     cleaner: Optional[str] = None
-    channels: Dict[str, Tuple[str, float, int]] = field(default_factory=dict)  # ch -> (npy, fs, n_epochs)
+    channels: Dict[str, Tuple[str, float, int]] = field(
+        default_factory=dict
+    )  # ch -> (npy, fs, n_epochs)
     dtypes: Dict[str, str] = field(default_factory=dict)  # ch -> dtype of the meta
     pipe_spec: Optional[List[str]] = None
     rebuild: Optional[str] = None  # reason the subject cannot be byte-copied
@@ -116,17 +118,28 @@ def night_cache_name(ds) -> str:
 def detect_tag(ds, sids: Sequence[str]) -> str:
     """NightCleaner tag of the v1 tree: the dataset's current one if present, else the first ``NIGHT_*`` found."""
     cur = ds.night_cleaner.spec().split(":")[1]
-    roots = {ds.cache.dataset_root(night_cache_name(ds)), ds.cache.dataset_root(ds.DATASET_NAME)}
+    roots = {
+        ds.cache.dataset_root(night_cache_name(ds)),
+        ds.cache.dataset_root(ds.DATASET_NAME),
+    }
     for sid in list(sids)[:20]:
         for r in roots:
             d = r / "signals" / sid
             if (d / f"NIGHT_{cur}").exists():
                 return cur
             if d.is_dir():
-                found = sorted(p.name[len("NIGHT_"):] for p in d.iterdir() if p.name.startswith("NIGHT_"))
+                found = sorted(
+                    p.name[len("NIGHT_") :]
+                    for p in d.iterdir()
+                    if p.name.startswith("NIGHT_")
+                )
                 if found:
                     if found[0] != cur:
-                        logger.warning("v1 NIGHT tag %s differs from the current cleaner tag %s", found[0], cur)
+                        logger.warning(
+                            "v1 NIGHT tag %s differs from the current cleaner tag %s",
+                            found[0],
+                            cur,
+                        )
                     return found[0]
     return cur
 
@@ -160,7 +173,9 @@ def read_v1_subject(ds, sid: str, tag: str, epoch_sec: float) -> V1Subject:
         npy = cache.signal_path(ds.cache_name, sid, phys, V1_PIPE_HASH)
         cm = _load_json(mp) if mp.exists() else None
         if cm is None:
-            if req in produced:  # the cleaner produced it but the scaled channel is missing
+            if (
+                req in produced
+            ):  # the cleaner produced it but the scaled channel is missing
                 v.rebuild = v.rebuild or f"missing:{ch}"
             continue
         dtype = str(cm.get("dtype", "float32"))
@@ -179,7 +194,11 @@ def read_v1_subject(ds, sid: str, tag: str, epoch_sec: float) -> V1Subject:
         if dt != np.float16:
             v.rebuild = v.rebuild or f"npy_dtype={dt}:{ch}"
             continue
-        if fs is None or len(shape) != 2 or shape[1] != samples_per_epoch(float(fs), epoch_sec):
+        if (
+            fs is None
+            or len(shape) != 2
+            or shape[1] != samples_per_epoch(float(fs), epoch_sec)
+        ):
             v.rebuild = v.rebuild or f"shape={list(shape)}@fs={fs}:{ch}"
             continue
         v.channels[ch] = (str(npy), float(fs), int(shape[0]))
@@ -188,7 +207,9 @@ def read_v1_subject(ds, sid: str, tag: str, epoch_sec: float) -> V1Subject:
     return v
 
 
-def dtype_census(v1_dataset_dir: Path, manifest: Optional[Path] = None) -> Dict[str, Dict[str, int]]:
+def dtype_census(
+    v1_dataset_dir: Path, manifest: Optional[Path] = None
+) -> Dict[str, Dict[str, int]]:
     """``{channel: {dtype: n}}`` over the ``702cb909`` metas of one v1 dataset folder.
 
     ``manifest``: P0 inventory TSV (``f<TAB>relative path<TAB>size<TAB>mtime``) listing the files, so
@@ -205,8 +226,12 @@ def dtype_census(v1_dataset_dir: Path, manifest: Optional[Path] = None) -> Dict[
                     rels.append(parts[1])
         paths = [v1_dataset_dir / r for r in rels]
     else:
-        paths = list(v1_dataset_dir.glob(f"signals/*/*/{V1_PIPE_HASH}/signal.meta.json"))
-    out: Dict[str, Dict[str, int]] = collections.defaultdict(lambda: collections.Counter())
+        paths = list(
+            v1_dataset_dir.glob(f"signals/*/*/{V1_PIPE_HASH}/signal.meta.json")
+        )
+    out: Dict[str, Dict[str, int]] = collections.defaultdict(
+        lambda: collections.Counter()
+    )
     for p in paths:
         m = _load_json(p)
         ch = p.parent.parent.name.split("_clean_")[0]
@@ -260,7 +285,9 @@ def default_cardio_fs(ds, spec) -> Dict[str, float]:
     return {ch: float(rc.fs_in) for ch, rc in zip(names, resolved) if rc is not None}
 
 
-def call_cardio_hook(hook: CardioHook, ds, spec, window) -> Tuple[Dict[str, Any], Dict[str, str]]:
+def call_cardio_hook(
+    hook: CardioHook, ds, spec, window
+) -> Tuple[Dict[str, Any], Dict[str, str]]:
     """Run the hook with ``window`` as the night window; returns (outputs, absent reasons)."""
     absent: Dict[str, str] = {}
     params = inspect.signature(hook).parameters
@@ -290,7 +317,9 @@ class V1CacheSource(DatasetSource):
         cardio_hook: Optional[CardioHook] = None,
         cardio_fs: Optional[CardioFs] = None,
     ):
-        super().__init__(dataset, [CHANNEL_TO_REQUEST[c] for c in NIGHT_CLEANER_CHANNELS])
+        super().__init__(
+            dataset, [CHANNEL_TO_REQUEST[c] for c in NIGHT_CLEANER_CHANNELS]
+        )
         self.v1 = v1
         self.cardio = bool(cardio)
         self.cardio_hook = cardio_hook
@@ -302,7 +331,9 @@ class V1CacheSource(DatasetSource):
     def _cfs(self, sid: str) -> Dict[str, float]:
         if sid not in self._cardio_fs_memo:
             fs = self.cardio_fs(self.ds, self._specs[sid])
-            self._cardio_fs_memo[sid] = {c: float(f) for c, f in fs.items() if c in CARDIORESP_CHANNELS}
+            self._cardio_fs_memo[sid] = {
+                c: float(f) for c, f in fs.items() if c in CARDIORESP_CHANNELS
+            }
         return self._cardio_fs_memo[sid]
 
     def channel_fs(self, subject_id: str) -> Dict[str, float]:
@@ -317,17 +348,27 @@ class V1CacheSource(DatasetSource):
         for ch, (path, fs, n) in v.channels.items():
             mm = np.load(path, mmap_mode="r")
             if mm.dtype != np.float16 or mm.ndim != 2 or mm.shape[0] != n:
-                raise ValueError(f"{ch}: v1 array {mm.dtype}{mm.shape} differs from its header/meta")
+                raise ValueError(
+                    f"{ch}: v1 array {mm.dtype}{mm.shape} differs from its header/meta"
+                )
             out[ch] = ChannelSignal(mm, fs)
         if self.cardio:
-            res, absent = call_cardio_hook(self.cardio_hook, self.ds, self._specs[subject_id], v.window_s)
+            res, absent = call_cardio_hook(
+                self.cardio_hook, self.ds, self._specs[subject_id], v.window_s
+            )
             planned = self._cfs(subject_id)
             for ch, fs in planned.items():
                 if ch in res:
                     s = res[ch]
-                    out[ch] = s if isinstance(s, ChannelSignal) else ChannelSignal(np.asarray(s[0]), float(s[1]))
+                    out[ch] = (
+                        s
+                        if isinstance(s, ChannelSignal)
+                        else ChannelSignal(np.asarray(s[0]), float(s[1]))
+                    )
                 else:
-                    out[ch] = ChannelSignal(None, fs, absent=absent.get(ch, "not_produced"))
+                    out[ch] = ChannelSignal(
+                        None, fs, absent=absent.get(ch, "not_produced")
+                    )
         return out
 
     def window_s(self, subject_id: str) -> Optional[Tuple[float, float]]:
@@ -375,17 +416,23 @@ def plan_conversion(
 
     ds = dataset
     ep = float(ds.epoch_length_sec)
-    if str(ds.DATASET_NAME).endswith("_wearwin") or str(getattr(ds, "cache_name", "")).endswith("_wearwin"):
+    if str(ds.DATASET_NAME).endswith("_wearwin") or str(
+        getattr(ds, "cache_name", "")
+    ).endswith("_wearwin"):
         raise ValueError(f"{ds.DATASET_NAME}: *_wearwin is not a v2 alias (§5.6)")
     sids = [s.subject_id for s in ds._subjects]
     tag = tag or detect_tag(ds, sids)
     v1: Dict[str, V1Subject] = {}
     rebuild: Dict[str, str] = {}
     stale: List[str] = []
-    dtype_counts: Dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
+    dtype_counts: Dict[str, collections.Counter] = collections.defaultdict(
+        collections.Counter
+    )
     cleaners: collections.Counter = collections.Counter()
     pipe_specs: collections.Counter = collections.Counter()
-    source = V1CacheSource(ds, v1, cardio=cardio, cardio_hook=cardio_hook, cardio_fs=cardio_fs)
+    source = V1CacheSource(
+        ds, v1, cardio=cardio, cardio_hook=cardio_hook, cardio_fs=cardio_fs
+    )
 
     subjects: List[SubjectPlan] = []
     for k, spec in enumerate(ds._subjects):
@@ -416,7 +463,11 @@ def plan_conversion(
             ch_fs = source.channel_fs(sid)
         except Exception as exc:  # noqa: BLE001
             subjects.append(
-                SubjectPlan(id=sid, excluded=f"failed:{type(exc).__name__}: {exc}"[:300], **common)
+                SubjectPlan(
+                    id=sid,
+                    excluded=f"failed:{type(exc).__name__}: {exc}"[:300],
+                    **common,
+                )
             )
             continue
         n_sig = min(n for (_, _, n) in v.channels.values())
@@ -438,15 +489,27 @@ def plan_conversion(
         except Exception as exc:  # noqa: BLE001
             if f == 0:
                 raise
-            logger.info("[%s] get_splits(%d) failed (%s): %d folds stored", ds.DATASET_NAME, f, exc, f)
+            logger.info(
+                "[%s] get_splits(%d) failed (%s): %d folds stored",
+                ds.DATASET_NAME,
+                f,
+                exc,
+                f,
+            )
             break
         splits[str(f)] = {"train": list(tr), "valid": list(va), "test": list(te)}
 
     ref = clean_pipelines()["EEG_clean"]
     if ref.hash() != V1_PIPE_HASH:
-        logger.warning("clean_pipelines() hash %s != converted v1 pipe %s", ref.hash(), V1_PIPE_HASH)
+        logger.warning(
+            "clean_pipelines() hash %s != converted v1 pipe %s",
+            ref.hash(),
+            V1_PIPE_HASH,
+        )
     if len(cleaners) > 1 or len(pipe_specs) > 1:
-        raise ValueError(f"mixed v1 provenance: cleaners {dict(cleaners)}, pipe specs {dict(pipe_specs)}")
+        raise ValueError(
+            f"mixed v1 provenance: cleaners {dict(cleaners)}, pipe specs {dict(pipe_specs)}"
+        )
     cleaner_spec = next(iter(cleaners), None) or f"NightCleaner:{tag}"
     pipe_spec = json.loads(next(iter(pipe_specs))) if pipe_specs else list(ref.spec())
     provenance = {
@@ -487,7 +550,9 @@ def plan_conversion(
 
 
 def report_path(out_root, dataset_key: str, profile: str = DEFAULT_PROFILE) -> Path:
-    return profile_dir(out_root, dataset_key, profile).parent / f"{profile}{REPORT_SUFFIX}"
+    return (
+        profile_dir(out_root, dataset_key, profile).parent / f"{profile}{REPORT_SUFFIX}"
+    )
 
 
 def convert_dataset(
@@ -507,7 +572,9 @@ def convert_dataset(
     from physioex.data.cache_v2.writer import write_dataset
 
     t0 = time.time()
-    cp = plan_conversion(dataset, tag=tag, cardio=cardio, cardio_hook=cardio_hook, cardio_fs=cardio_fs)
+    cp = plan_conversion(
+        dataset, tag=tag, cardio=cardio, cardio_hook=cardio_hook, cardio_fs=cardio_fs
+    )
     t1 = time.time()
     root = write_dataset(cp.plan, out_root, n_workers=n_workers, limits=limits)
     t2 = time.time()
@@ -531,6 +598,15 @@ def convert_dataset(
             groups[f"{ch}@{fs_token(e['fs'])}"] += 1
         for ch in s.get("absent", {}):
             absent[ch] += 1
+    # NIGHT metas with empty ``outputs`` (most of WSC) cannot tell a missing scaled channel from one the
+    # cleaner never produced: list kept subjects with fewer channels than the commonest set for review.
+    sets = collections.Counter(frozenset(s["channels"]) for s in kept)
+    common = max(sets, key=sets.get) if sets else frozenset()
+    fewer = {
+        s["id"]: sorted(common - set(s["channels"]))
+        for s in kept
+        if not common <= set(s["channels"])
+    }
     files = {p.name: p.stat().st_size for p in sorted(root.iterdir()) if p.is_file()}
     rebuild_by: Dict[str, List[str]] = collections.defaultdict(list)
     for sid, why in cp.rebuild.items():
@@ -557,6 +633,8 @@ def convert_dataset(
         "v1_meta_dtypes": cp.dtype_counts,
         "channel_groups": dict(sorted(groups.items())),
         "absent": dict(absent),
+        "common_channel_set": sorted(common),
+        "fewer_channels_than_common": fewer,
         "files": files,
         "n_files": len(files),
         "bytes": int(sum(files.values())),
@@ -565,30 +643,67 @@ def convert_dataset(
     }
     rp = report_path(out_root, cp.plan.dataset, cp.plan.profile)
     atomic_write_text(rp, json.dumps(_jsonable(report), indent=1) + "\n")
-    logger.info("[v2-convert] %s: %d converted, %d stale, %d rebuild, %d failed; report %s",
-                cp.plan.dataset, len(kept), len(cp.stale), len(cp.rebuild), len(failed), rp)
+    logger.info(
+        "[v2-convert] %s: %d converted, %d stale, %d rebuild, %d failed; report %s",
+        cp.plan.dataset,
+        len(kept),
+        len(cp.stale),
+        len(cp.rebuild),
+        len(failed),
+        rp,
+    )
     return root, report
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m physioex.data.cache_v2.convert", description=__doc__.split("\n\n")[0])
-    ap.add_argument("--dataset", required=True, help="registry name (physioex.data.datasets.REGISTRY)")
-    ap.add_argument("--out", default=None, help="v2 root (default $PHYSIOEX_CACHE_DIR/v2)")
+    ap = argparse.ArgumentParser(
+        prog="python -m physioex.data.cache_v2.convert",
+        description=__doc__.split("\n\n")[0],
+    )
+    ap.add_argument(
+        "--dataset",
+        required=True,
+        help="registry name (physioex.data.datasets.REGISTRY)",
+    )
+    ap.add_argument(
+        "--out", default=None, help="v2 root (default $PHYSIOEX_CACHE_DIR/v2)"
+    )
     ap.add_argument("--workers", type=int, default=1)
-    ap.add_argument("--with-cardioresp", action="store_true", help="add ECG/PPG/THX/ABD from raw (T3 hook)")
-    ap.add_argument("--root", default=None, help="raw dataset folder (default: the dataset's own)")
-    ap.add_argument("--cache-dir", default=None, help="v1 cache root (default $PHYSIOEX_CACHE_DIR)")
-    ap.add_argument("--tag", default=None, help="v1 NightCleaner tag (default: detected)")
-    ap.add_argument("--dataset-kwargs", default="{}", help="JSON kwargs for the dataset constructor")
-    ap.add_argument("--subjects-file", default=None, help="convert only these subject ids (one per line; tests)")
+    ap.add_argument(
+        "--with-cardioresp",
+        action="store_true",
+        help="add ECG/PPG/THX/ABD from raw (T3 hook)",
+    )
+    ap.add_argument(
+        "--root", default=None, help="raw dataset folder (default: the dataset's own)"
+    )
+    ap.add_argument(
+        "--cache-dir", default=None, help="v1 cache root (default $PHYSIOEX_CACHE_DIR)"
+    )
+    ap.add_argument(
+        "--tag", default=None, help="v1 NightCleaner tag (default: detected)"
+    )
+    ap.add_argument(
+        "--dataset-kwargs", default="{}", help="JSON kwargs for the dataset constructor"
+    )
+    ap.add_argument(
+        "--subjects-file",
+        default=None,
+        help="convert only these subject ids (one per line; tests)",
+    )
     ap.add_argument("--max-gb", type=float, default=None)
     ap.add_argument("--max-files", type=int, default=None)
     ap.add_argument("--min-free-gb", type=float, default=0.0)
-    ap.add_argument("--census-manifest", default=None,
-                    help="only print the v1 702cb909 meta dtype counts of the dataset, from this P0 manifest TSV")
+    ap.add_argument(
+        "--census-manifest",
+        default=None,
+        help="only print the v1 702cb909 meta dtype counts of the dataset, from this P0 manifest TSV",
+    )
     args = ap.parse_args(argv)
 
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+    )
     from physioex.data.datasets import get_dataset
 
     requests = [CHANNEL_TO_REQUEST[c] for c in NIGHT_CLEANER_CHANNELS]
@@ -598,7 +713,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.subjects_file:
         # class-level patch (restored at exit): the instance keeps an importable class, which
         # forkserver workers unpickle by reference; they never list subjects again
-        keep_set = {ln.strip() for ln in Path(args.subjects_file).read_text().splitlines() if ln.strip()}
+        keep_set = {
+            ln.strip()
+            for ln in Path(args.subjects_file).read_text().splitlines()
+            if ln.strip()
+        }
         base_list = cls._list_subjects
 
         def _list(self):
@@ -630,7 +749,13 @@ def _run(args, cls, requests, t0) -> int:
             **json.loads(args.dataset_kwargs),
         )
         if args.census_manifest:
-            print(json.dumps(dtype_census(ds.cache.dataset_root(ds.cache_name), Path(args.census_manifest))))
+            print(
+                json.dumps(
+                    dtype_census(
+                        ds.cache.dataset_root(ds.cache_name), Path(args.census_manifest)
+                    )
+                )
+            )
             return 0
         t1 = time.time()
         limits = Limits(
@@ -647,9 +772,27 @@ def _run(args, cls, requests, t0) -> int:
             cardio=args.with_cardioresp,
             extra_report={"t_dataset_s": round(t1 - t0, 1)},
         )
-    print(json.dumps({k: report[k] for k in (
-        "out", "n_listed", "n_converted", "n_window_stale", "n_rebuild_needed", "n_excluded", "n_failed",
-        "channel_groups", "n_files", "bytes", "time_s", "v1_meta_dtypes")}))
+    print(
+        json.dumps(
+            {
+                k: report[k]
+                for k in (
+                    "out",
+                    "n_listed",
+                    "n_converted",
+                    "n_window_stale",
+                    "n_rebuild_needed",
+                    "n_excluded",
+                    "n_failed",
+                    "channel_groups",
+                    "n_files",
+                    "bytes",
+                    "time_s",
+                    "v1_meta_dtypes",
+                )
+            }
+        )
+    )
     return 0
 
 

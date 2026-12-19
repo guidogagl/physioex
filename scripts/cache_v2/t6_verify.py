@@ -28,7 +28,9 @@ CHS = ("EEG", "EOG", "EMG", "EMG_ENV", "LEG_L", "LEG_R")
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--v2", required=True)
-    ap.add_argument("--v1", required=True, help="v1 dataset folder (cache/v1/<cache_name>)")
+    ap.add_argument(
+        "--v1", required=True, help="v1 dataset folder (cache/v1/<cache_name>)"
+    )
     ap.add_argument("--dataset", required=True)
     ap.add_argument("--manifest", default=None)
     ap.add_argument("--tag", default=None)
@@ -68,14 +70,20 @@ def main() -> None:
                 return [s for s in orig(self) if s.subject_id in keep]
 
         _Sub.__name__ = cls.__name__
-        ds = _Sub(channels=["EEG_clean"], sequence_length=1, cache_enabled=True,
-                  cache_dir=str(v1.parent.parent))
+        ds = _Sub(
+            channels=["EEG_clean"],
+            sequence_length=1,
+            cache_enabled=True,
+            cache_dir=str(v1.parent.parent),
+        )
         specs = {s.subject_id: s for s in ds._subjects}
 
     for s in kept:
         sid = s["id"]
         sd = v1 / "signals" / sid
-        nm = json.loads((sd / f"NIGHT_{tag}" / "night" / "signal.meta.json").read_text())
+        nm = json.loads(
+            (sd / f"NIGHT_{tag}" / "night" / "signal.meta.json").read_text()
+        )
         w = nm["diagnostics"]["window_s"]
         win = s["window"]
         lo, n = int(win["rec_first_epoch"]), int(win["n_epochs"])
@@ -98,7 +106,9 @@ def main() -> None:
             if lo + n != want_end:
                 fail("rec_end", sid, f"{lo + n} vs {want_end}")
             lo_l = int(s["labels"]["offset"])
-            if not np.array_equal(np.asarray(lab_v2[lo_l : lo_l + n]), full[lo : lo + n].astype(np.int8)):
+            if not np.array_equal(
+                np.asarray(lab_v2[lo_l : lo_l + n]), full[lo : lo + n].astype(np.int8)
+            ):
                 fail("labels", sid)
         for ch, ce in s["channels"].items():
             m = v1_chs.get(ch)
@@ -113,9 +123,16 @@ def main() -> None:
             got = shards[ce["file"]][int(ce["offset"]) : int(ce["offset"]) + n]
             ref = np.load(sd / f"{ch}_clean_{tag}" / PIPE / "signal.npy", mmap_mode="r")
             if ref.dtype != np.float16 or got.shape != ref[lo : lo + n].shape:
-                fail("shape_dtype", sid, f"{ch} {ref.dtype} {got.shape} {ref[lo:lo+n].shape}")
+                fail(
+                    "shape_dtype",
+                    sid,
+                    f"{ch} {ref.dtype} {got.shape} {ref[lo:lo+n].shape}",
+                )
                 continue
-            if not np.array_equal(np.asarray(got).view(np.uint16), np.asarray(ref[lo : lo + n]).view(np.uint16)):
+            if not np.array_equal(
+                np.asarray(got).view(np.uint16),
+                np.asarray(ref[lo : lo + n]).view(np.uint16),
+            ):
                 fail("bytes", sid, ch)
             n_chan_nights += 1
 
@@ -145,11 +162,21 @@ def main() -> None:
                 parts = p[1].split("/")
                 if parts[0] == "signals" and len(parts) > 2 and parts[1] in ids:
                     size = int(p[2])
-                    key = "pipe_702cb" if f"/{PIPE}/" in p[1] else (
-                        "clean_night" if (f"_{tag}/night/" in p[1] or f"NIGHT_{tag}" in p[1]) else "other_signals")
+                    key = (
+                        "pipe_702cb"
+                        if f"/{PIPE}/" in p[1]
+                        else (
+                            "clean_night"
+                            if (f"_{tag}/night/" in p[1] or f"NIGHT_{tag}" in p[1])
+                            else "other_signals"
+                        )
+                    )
                     c[key + "_files"] += 1
                     c[key + "_bytes"] += size
-                elif parts[0] in ("labels", "headers", "events", "subjects") and len(parts) == 2:
+                elif (
+                    parts[0] in ("labels", "headers", "events", "subjects")
+                    and len(parts) == 2
+                ):
                     if parts[1].split(".")[0] in ids:
                         c["meta_files"] += 1
                         c["meta_bytes"] += int(p[2])

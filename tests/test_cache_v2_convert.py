@@ -56,13 +56,24 @@ def _fake_v1(ds, tmp_path):
     for sid, (_, n_sig, chin_fs, _) in SYN.items():
         if STORED[sid] is None:
             continue
-        outs = {"EEG_clean": 100.0, "EOG_clean": 100.0, "EMG_clean": chin_fs, "EMG_ENV_clean": 10.0}
+        outs = {
+            "EEG_clean": 100.0,
+            "EOG_clean": 100.0,
+            "EMG_clean": chin_fs,
+            "EMG_ENV_clean": 10.0,
+        }
         night = ds.cache.signal_meta_path(ds.DATASET_NAME, sid, f"NIGHT_{tag}", "night")
         night.parent.mkdir(parents=True)
-        night.write_text(json.dumps({
-            "outputs": outs, "level": "poor", "cleaner": f"NightCleaner:{tag}",
-            "diagnostics": {"window_s": STORED[sid]},
-        }))
+        night.write_text(
+            json.dumps(
+                {
+                    "outputs": outs,
+                    "level": "poor",
+                    "cleaner": f"NightCleaner:{tag}",
+                    "diagnostics": {"window_s": STORED[sid]},
+                }
+            )
+        )
         for req, fs in outs.items():
             dtype = "float32" if (sid == "d" and req == "EMG_clean") else "float16"
             x = _rand_f16(rng, (n_sig, int(fs * EP)))
@@ -71,17 +82,28 @@ def _fake_v1(ds, tmp_path):
             p = ds.cache.signal_path(ds.cache_name, sid, f"{req}_{tag}", V1_PIPE_HASH)
             p.parent.mkdir(parents=True)
             np.save(p, x)
-            (p.parent / "signal.meta.json").write_text(json.dumps({
-                "channel_physical": repr(f"{req}_{tag}"), "pipeline_hash": V1_PIPE_HASH,
-                "pipeline_spec": list(clean_pipelines()[req].spec()), "fs_in": fs, "fs_out": fs,
-                "shape": list(x.shape), "dtype": dtype, "schema_version": "v1",
-            }))
+            (p.parent / "signal.meta.json").write_text(
+                json.dumps(
+                    {
+                        "channel_physical": repr(f"{req}_{tag}"),
+                        "pipeline_hash": V1_PIPE_HASH,
+                        "pipeline_spec": list(clean_pipelines()[req].spec()),
+                        "fs_in": fs,
+                        "fs_out": fs,
+                        "shape": list(x.shape),
+                        "dtype": dtype,
+                        "schema_version": "v1",
+                    }
+                )
+            )
             arrays[(sid, req.replace("_clean", ""))] = x
     return arrays
 
 
 def _v1_files(tmp_path):
-    return {p: p.stat().st_mtime_ns for p in (tmp_path / "v1").rglob("*") if p.is_file()}
+    return {
+        p: p.stat().st_mtime_ns for p in (tmp_path / "v1").rglob("*") if p.is_file()
+    }
 
 
 @pytest.fixture
@@ -114,8 +136,14 @@ def test_convert_byte_copy_window_stale_rebuild(tmp_path, syn):
 
     # stored window, not the recomputed one; extra signal epoch of "a" clipped to the labels
     wa, wb = by["a"]["window"], by["b"]["window"]
-    assert wa["window_s"] == STORED["a"] and (wa["rec_first_epoch"], wa["n_epochs"]) == (10, 190)
-    assert wb["window_s"] == STORED["b"] and (wb["rec_first_epoch"], wb["n_epochs"]) == (33, 134)
+    assert wa["window_s"] == STORED["a"] and (
+        wa["rec_first_epoch"],
+        wa["n_epochs"],
+    ) == (10, 190)
+    assert wb["window_s"] == STORED["b"] and (
+        wb["rec_first_epoch"],
+        wb["n_epochs"],
+    ) == (33, 134)
     assert "window_stale" not in by["a"] and by["b"]["window_stale"] is True
     assert rep["window_stale"] == ["b"]
 
@@ -123,7 +151,11 @@ def test_convert_byte_copy_window_stale_rebuild(tmp_path, syn):
     assert by["a"]["channels"]["EMG"]["file"] == "EMG@200.f16.npy"
     assert by["b"]["channels"]["EMG"]["file"] == "EMG@100.f16.npy"
     assert rep["channel_groups"] == {
-        "EEG@100": 2, "EMG@100": 1, "EMG@200": 1, "EMG_ENV@10": 2, "EOG@100": 2,
+        "EEG@100": 2,
+        "EMG@100": 1,
+        "EMG@200": 1,
+        "EMG_ENV@10": 2,
+        "EOG@100": 2,
     }
 
     # bytes inside the window identical (uint16 views), every channel of every kept night
@@ -132,13 +164,17 @@ def test_convert_byte_copy_window_stale_rebuild(tmp_path, syn):
         e = by[sid]
         lo, n = e["window"]["rec_first_epoch"], e["window"]["n_epochs"]
         for ch, ce in e["channels"].items():
-            got = np.load(root / ce["file"], mmap_mode="r")[ce["offset"] : ce["offset"] + n]
+            got = np.load(root / ce["file"], mmap_mode="r")[
+                ce["offset"] : ce["offset"] + n
+            ]
             want = arrays[(sid, ch)][lo : lo + n]
             assert got.dtype == np.float16
             np.testing.assert_array_equal(got.view(np.uint16), want.view(np.uint16))
         # labels = current revision sliced to the stored window
         full = np.asarray(ds._load_or_compute_labels(ds._spec_for(sid)))
-        np.testing.assert_array_equal(lab[e["labels"]["offset"] : e["labels"]["offset"] + n], full[lo : lo + n])
+        np.testing.assert_array_equal(
+            lab[e["labels"]["offset"] : e["labels"]["offset"] + n], full[lo : lo + n]
+        )
     assert np.isnan(arrays[("a", "EEG")]).any()  # the fixture does carry NaN payloads
 
     # report next to the profile folder, not inside it
@@ -183,8 +219,11 @@ def test_composite_cardioresp_uses_stored_window(tmp_path, syn):
         # brain channels still byte copies in the same write
         ee = e["channels"]["EEG"]
         got = np.load(root / ee["file"], mmap_mode="r")[ee["offset"] : ee["offset"] + n]
-        np.testing.assert_array_equal(got.view(np.uint16), arrays[(sid, "EEG")][lo : lo + n].view(np.uint16))
+        np.testing.assert_array_equal(
+            got.view(np.uint16), arrays[(sid, "EEG")][lo : lo + n].view(np.uint16)
+        )
     assert rep["channel_groups"]["ECG@200"] == 2 and rep["absent"] == {"THX": 2}
+    assert rep["fewer_channels_than_common"] == {}
 
 
 def test_census_and_npy_header(tmp_path, syn):
