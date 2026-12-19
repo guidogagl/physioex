@@ -545,6 +545,6 @@ def test_call_cardio_hook_with_shipped_hook(tmp_path):
         assert np.unique(x[: int(1400 * s.fs)]).size == 1
         assert np.unique(x[int(4900 * s.fs) :]).size == 1
         assert np.std(x[int(2000 * s.fs) : int(4000 * s.fs)]) > 0
-    # plain SynDataset: only ECG is in the header
-    out2, _ = call_cardio_hook(cardioresp_clean_outputs, SynDataset(**kw), spec, window)
-    assert set(out2) == {"ECG"}
+    # plain SynDataset: no cardio preference resolves, so nothing comes back and nothing fails
+    out2, absent2 = call_cardio_hook(cardioresp_clean_outputs, SynDataset(**kw), spec, window)
+    assert out2 == {} and absent2 == {}
