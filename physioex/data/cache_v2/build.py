@@ -12,7 +12,6 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-import os
 import sys
 import time
 from typing import List, Optional
@@ -39,7 +38,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument(
-        "--root", default=None, help="raw data root (default $PHYSIOEX_DATA)"
+        "--root",
+        default=None,
+        help="raw dataset folder (default: the dataset's own, $PHYSIOEX_DATA/<DATASET_SUBDIR>)",
     )
     ap.add_argument(
         "--cache-dir",
@@ -87,7 +88,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     names = args.channels.split(",") if args.channels else list(NIGHT_CLEANER_CHANNELS)
     requests = [CHANNEL_TO_REQUEST[c] for c in names]
-    root = args.root or os.environ.get("PHYSIOEX_DATA")
+    root = args.root
     t0 = time.time()
     with readonly_v1_cache():
         cls = get_dataset(args.dataset)

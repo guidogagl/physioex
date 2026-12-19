@@ -30,7 +30,7 @@ import subprocess
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 import numpy as np
 
@@ -690,6 +690,10 @@ def write_dataset(
     ``splits`` are replaced by ``plan.splits`` (recomputed over the full new listing, §5.6).
     """
     source = source or plan.source
+    if not plan.subjects:
+        raise ValueError(
+            f"[{plan.dataset}] the plan has no subjects: nothing to write (wrong raw root?)"
+        )
     if source is None:
         raise ValueError("write_dataset needs a SubjectSource (plan.source is None)")
     limits = limits or Limits()
