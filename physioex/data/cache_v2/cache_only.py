@@ -69,6 +69,15 @@ def _identity_like(pipe) -> bool:
 # ----------------------------------------------------------------------------------------------
 
 
+def variant_is_strict(ds) -> bool:
+    """A dataset that declares ``CACHE_NAME`` / ``LABELS_CACHE_NAME`` shares a folder as a subject
+    subset (HSP site/cohort): its variant must be in the index, never replaced by the whole folder.
+    Only aliases that just override the ``cache_name`` property (cardioresp ``*_wear``) fall back to
+    the default variant."""
+    cls = ds if isinstance(ds, type) else type(ds)
+    return bool(getattr(cls, "CACHE_NAME", None) or getattr(cls, "LABELS_CACHE_NAME", None))
+
+
 def open_for(ds, profile: str = DEFAULT_PROFILE) -> CacheV2:
     """Open the v2 profile of a dataset instance (folder key, variant, labels revision)."""
     return CacheV2(
@@ -76,7 +85,7 @@ def open_for(ds, profile: str = DEFAULT_PROFILE) -> CacheV2:
         profile,
         v2_root_for(ds.cache.cache_root if ds.cache is not None else None),
         variant=str(ds.DATASET_NAME),
-        strict_variant=False,
+        strict_variant=variant_is_strict(ds),
         labels_revision=int(getattr(ds, "LABELS_REVISION", 1)),
     )
 

@@ -63,13 +63,22 @@ def open_cache(
     folder key that is not a registry name opens the folder with no revision check.
 
     ``variant``: explicit variant name (must be listed in the index); by default the dataset's own
-    ``DATASET_NAME`` when listed, else the folder's default variant.
+    ``DATASET_NAME``. A dataset that declares ``CACHE_NAME`` / ``LABELS_CACHE_NAME`` (a subject
+    subset sharing the folder) must find its variant listed; a property-only alias falls back to
+    the folder's default variant.
     """
+    from physioex.data.cache_v2.cache_only import variant_is_strict
+
     key, name, rev = _resolve_dataset(dataset)
     if variant is not None:
         return CacheV2(key, profile, root, variant=variant, labels_revision=rev)
+    if isinstance(dataset, str):
+        from physioex.data.datasets import REGISTRY
+
+        dataset = REGISTRY.get(dataset, dataset)
+    strict = not isinstance(dataset, str) and variant_is_strict(dataset)
     return CacheV2(
-        key, profile, root, variant=name, strict_variant=False, labels_revision=rev
+        key, profile, root, variant=name, strict_variant=strict, labels_revision=rev
     )
 
 

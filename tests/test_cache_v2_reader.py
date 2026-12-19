@@ -404,3 +404,74 @@ def test_env_flag_and_cli(built, monkeypatch):
     monkeypatch.setitem(reg.REGISTRY, "syn_v2ev", SynEv)
     ds, n = _common.build_dataset_from_args(args)
     assert ds.cache_only and n == 1 and len(ds) > 0
+
+
+class SynEvSubMissing(SynEv):
+    """Declares the shared folder but its variant was never written."""
+
+    DATASET_NAME = "syn_v2ev_never_built"
+    CACHE_NAME = "syn_v2ev"
+
+
+class SynEvAlias(SynEv):
+    """Property-only alias (cardioresp ``*_wear`` style): falls back to the default variant."""
+
+    DATASET_NAME = "syn_v2ev_wear"
+
+    @property
+    def cache_name(self):
+        return "syn_v2ev"
+
+
+def test_missing_subset_variant_raises_alias_falls_back(built):
+    tmp, _ = built
+    with pytest.raises(CacheOnlyError, match="variant 'syn_v2ev_never_built'"):
+        _co(tmp, SynEvSubMissing)
+    with pytest.raises(CacheOnlyError, match="variant"):
+        open_cache(SynEvSubMissing, root=tmp / "cache" / "v2")
+    al = _co(tmp, SynEvAlias)
+    assert al.get_subjects() == ["a", "b"] and al._v2.variant_fallback
+
+
+def test_multidataset_sampler_recording_mode(built):
+    from physioex.data.multi import MultiDataset
+    from physioex.data.sampling import make_site_sampler
+
+    tmp, _ = built
+    chans = ["EEG_clean", "EOG_clean"]
+    m = MultiDataset([_co(tmp, sequence_length=4, channels=chans),
+                      _co(tmp, SynEvSub, sequence_length=4, channels=chans)])
+    tr, va, te = m.split(1)  # fold 0 tests on "c", which is excluded
+    assert len(tr) > 0 and len(va) + len(te) > 0
+    it = m[int(tr[0])]
+    assert it["labels"].shape == (4,)
+    sampler, report = make_site_sampler(m, tr, ["s1", "s2"], num_samples=16)
+    sub = torch.utils.data.Subset(m, [int(i) for i in tr])
+    dl = torch.utils.data.DataLoader(sub, batch_size=8, sampler=sampler, collate_fn=dict_collate_fn)
+    assert sum(b["labels"].shape[0] for b in dl) == 16
+    rec = _co(tmp, sequence_length=-1, channels=chans)
+    assert len(rec) == 2
+    r = rec[0]
+    assert r["labels"].shape[0] == rec._v2.n_epochs("a") == r["recording_length"]
+
+
+def test_cli_identity_pipeline_flag(built, monkeypatch):
+    import argparse
+
+    import physioex.data.datasets as reg
+    from physioex.train.bin import _common
+
+    tmp, _ = built
+    monkeypatch.setitem(reg.REGISTRY, "syn_v2ev", SynEv)
+    ap = argparse.ArgumentParser()
+    _common.add_dataset_cli_args(ap)
+    args = ap.parse_args(
+        ["--dataset", "syn_v2ev", "--channels", "EEG_clean", "EOG_clean", "--pipelines", "identity",
+         "--sequence_length", "3", "--cache_dir", str(tmp / "cache"),
+         "--dataset_root", str(tmp / "nope"), "--cache_only"]
+    )
+    ds, n = _common.build_dataset_from_args(args)
+    assert ds.cache_only and n == 2
+    # identity is served as the stored (RobustScaled) profile and reported as such
+    key = ds[0]["channel_order"][0]
+    assert ds[0]["channel_info"][key]["pipeline_hash"] == clean_pipelines()["EEG_clean"].hash()
