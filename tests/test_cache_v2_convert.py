@@ -457,15 +457,15 @@ def test_window_rows_rule():
     assert window_rows((2040.0, 33900.0), 20.0, 30.0, 20.0) == (100, 1695)
 
 
-def test_events_shift_uses_row_origin():
-    """Cache-only event onsets are relative to the scored epoch of the first stored row."""
+def test_events_shift_ignores_row_origin():
+    """Cache-only event onsets follow v1: shifted by ``rec_first_epoch * epoch_sec`` only."""
     from physioex.data.cache_v2.reader import CacheV2
 
     c = CacheV2.__new__(CacheV2)
     c.provenance, c.epoch_sec = {"epoch_sec": 20.0, "row_origin_sec": 20.0}, 20.0
     c.entry = lambda s: {"window": {"rec_first_epoch": 18}}
     c.events_original = lambda s: [{"onset_sec": 400.0, "duration_sec": 1.0}]
-    assert c.events("x")[0]["onset_sec"] == 400.0 - (18 * 20 + 20)
+    assert c.events("x")[0]["onset_sec"] == 400.0 - 18 * 20
 
 
 def test_cardio_hook_real_t3_signature(tmp_path, syn):

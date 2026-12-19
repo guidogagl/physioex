@@ -344,7 +344,6 @@ def cmd_co(a) -> None:
 
     v2c = CacheV2(ref["key"], "clean", Path(a.cache_dir) / "v2")
     prof_chs = v2c.profile_channels()
-    origin = float(v2c.provenance.get("row_origin_sec") or 0.0)
     reqs = [CHANNEL_TO_REQUEST[c] for c in prof_chs]
     audit.on = True
     ds = make_dataset(ref["dataset"], ref["kw"], None, channels=reqs, pipelines="stored",
@@ -384,7 +383,7 @@ def cmd_co(a) -> None:
                              f"{int(want_rt[i])}->{int(rt[i])}" for i in idx_d)))
             rt_bad.append(d)
         got = [ev_tuple(e) for e in ds.get_subject_events(sid)]
-        shift = r["lo"] * ep + origin
+        shift = r["lo"] * ep  # v1 convention (row_origin_sec is metadata only)
         want = [(t, c, on - shift, du) for t, c, on, du in r["events"]]
         n_ev += len(want)
         if len(got) != len(want) or any(

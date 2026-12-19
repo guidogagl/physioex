@@ -143,8 +143,9 @@ Rules:
   (`excess_wake` / `main_period`) and `trim_excess_wake` stay runtime: the reader applies them after
   loading, exactly as `_get_labels` does today; they are not part of the profile hash.
 - Events keep their **original times** (seconds from recording start); the reader converts with
-  `rec_first_epoch * epoch_sec + row_origin_sec` (`rec_first_epoch * 30` for plain rows), so onsets are
-  relative to the scoring epoch of the first stored row. Events entirely outside the window are kept in `events.jsonl` (they are few and
+  `rec_first_epoch * epoch_sec` (`rec_first_epoch * 30` for plain rows), as v1 does. `row_origin_sec`
+  is not added: v1 maps events to rows from t=0 on the stride, so on padded-row datasets an event
+  lands one row before the row of its scoring epoch; v2 reproduces this v1 behaviour (open point). Events entirely outside the window are kept in `events.jsonl` (they are few and
   needed for whole-record statistics).
 
 ### 5.2 Scale: compute on the whole night, then slice

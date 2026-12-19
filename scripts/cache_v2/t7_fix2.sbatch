@@ -19,8 +19,23 @@ $V quota --label fix2_before --out $T7/parts/quota_fix2_before.json --require ||
 O=$T7/cache/v2
 B="$PY -m physioex.data.cache_v2.build"; C="$PY -m physioex.data.cache_v2.convert"
 
-echo "== MASS 20-s reconvert (row origin)"
+echo "== MASS 20-s label pre-check (measure20.json): do labels clip the v1 non-constant rows?"
+$PY - $T7/measure20.json <<'P2' | tee $T7/parts/mass20_labels_precheck.txt
+import json, sys, collections
+d = json.load(open(sys.argv[1])); bad = []; C = collections.Counter()
+for r in d:
+    if "err" in r: C["err"] += 1; continue
+    hi = max(c["r1"] for c in r["ch"].values()) + 1; lo = min(c["r0"] for c in r["ch"].values())
+    fs, ls = r["first_sleep"], r["last_sleep"]
+    C["sleep_inside_rows" if fs is not None and lo <= fs and ls < hi else "sleep_outside_rows"] += 1
+    if r["n_lab"] < hi: bad.append((r["coh"], r["sid"], lo, hi, r["n_lab"]))
+print("nights", len(d), dict(C), "labels_clip_rows", len(bad))
+for b in bad: print("CLIP", *b)
+P2
+if grep -q "labels_clip_rows 0" $T7/parts/mass20_labels_precheck.txt; then MASS_OK=1; else MASS_OK=0; fi
+echo "== MASS 20-s reconvert (row origin), MASS_OK=$MASS_OK"
 for n in 2 4 5; do
+  [ "$MASS_OK" = 1 ] || { echo "skip: labels clip rows (see precheck)"; break; }
   d=mass_ss0$n
   case "$O/$d" in $T7/cache/v2/*) rm -rf "$O/$d" "$O/$d.convert_report.json" ;; esac
   $C --dataset mass --dataset-kwargs "{\"cohort\": $n}" --out $O --workers 16 --max-gb 200 --max-files 200 | tail -1
@@ -44,7 +59,7 @@ done
 echo "== MESA 5 nights from raw with cardio"
 M=$T7/mesabuild/v2
 case "$M" in $T7/mesabuild/*) rm -rf "$M" ;; esac
-S5=$(head -5 $T7/mesa_ids.txt | paste -sd,)
+S5=$(grep -v '^mesa-sleep-2711$' $T7/mesa_ids.txt | head -5 | paste -sd,)  # 2711 = rebuild night
 $B --dataset mesa --no-v1-cache --with-cardioresp --subjects $S5 --out $M --workers 5 --max-gb 50 --max-files 100 | tail -1
 $PY - $M $O <<'P'
 import sys, numpy as np
