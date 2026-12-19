@@ -88,7 +88,7 @@ plus ≈650 LOC of tests to rewrite with stub models: `test_e2e_smoke.py`, `expl
   `physioex[zoo]` extra still breaks a plain `pip install "physioex<3"`. So either the zoo becomes a hard dependency
   of physioex 2.2.x, or the shims vendor the 8 classes. Remove the shims only when those repos pin `<2.2` or move
   to the zoo.
-- **D5 — the generic `Trainer` stays** (c). The zoo fork does not import it (its CLI has its own loop), but
+- **D5 — the generic `Trainer` stays** (c). The six `39-zoo` files do not import it (their CLI has its own loop), but
   protosleepnet, protosleepnet-train, sleep-monosemanticity and musica-hpc do.
 
 ## 4. Coupling facts that fix the order
@@ -234,12 +234,12 @@ tests` from `tests/` (AST + string refs); `ex/scripts` = number of `examples/`/`
 | `models.recon_eval` | 387 | **remove** | research -> sleep-lens (D2); 15 research importers | 15 | med | `models/test_msae.py` | 0 | P1 |
 | `models.recon_eval_modality` | 150 | **remove** | research -> sleep-lens (D2) | 1 | low | `models/test_msae_modality.py` | 0 | P1 |
 | `models.reve` | 176 | **move-to-zoo** | FM encoder (D1); only `transformers` user (`foundation` extra) | 0 | low | `models/test_reve_fixes.py` | 0 | P4 |
-| `models.seqsleepnet` | 207 | **move-to-zoo (D6)** | HF `seqsleepnet-phan`; zoo fork imports `AttentionLayer`; LRP adapters keyed on its qualnames | 2 | high: HF class string; weight-reading, sleep-lens import it; zoo `39-zoo` files import `AttentionLayer` | `explain/lrp/test_real_models.py (string)`, `test_e2e_smoke.py` | 2 | P2 |
+| `models.seqsleepnet` | 207 | **move-to-zoo (D6)** | HF `seqsleepnet-phan`; the six `39-zoo` files import `AttentionLayer`; LRP adapters keyed on its qualnames | 2 | high: HF class string; weight-reading, sleep-lens import it | `explain/lrp/test_real_models.py (string)`, `test_e2e_smoke.py` | 2 | P2 |
 | `models.sjepa` | 180 | **move-to-zoo** | FM encoder (D1); braindecode; no test | 0 | low | none | 0 | P4 |
 | `models.sleep_tokenizer` | 701 | **remove** | research prototype tokenizer, 0 importers -> sleep-lens (D2) | 0 | low | `models/test_sleep_tokenizer.py` | 0 | P1 |
 | `models.sleepfm` | 292 | **move-to-zoo** | FM encoder (D1); einops; no test | 0 | low | none | 0 | P4 |
 | `models.sleepppgnet` | 483 | **tutorial** | third-party SleepPPG-Net port | 1 | med: cardioresp-experts baseline | `models/test_sleepppgnet.py`, `train/test_replication.py` | 0 | P3 |
-| `models.sleeptransformer` | 298 | **move-to-zoo (D6)** | HF `sleeptransformer-phan`; zoo fork imports `PositionalEncoding` | 1 | high: HF class string; agentic-aasm-staging loads it | `explain/lrp/test_real_models.py (string)`, `models/test_architectures.py` | 1 | P2 |
+| `models.sleeptransformer` | 298 | **move-to-zoo (D6)** | HF `sleeptransformer-phan`; the six `39-zoo` files import `PositionalEncoding` | 1 | high: HF class string; agentic-aasm-staging loads it | `explain/lrp/test_real_models.py (string)`, `models/test_architectures.py` | 1 | P2 |
 | `models.stager_explain` | 166 | **remove** | research -> sleep-lens (D2) | 1 | low | `models/test_stager_explain.py` | 0 | P1 |
 | `models.tfc` | 168 | **move-to-zoo** | FM encoder (D1); no test | 0 | low | none | 0 | P4 |
 | `models.tinysleepnet` | 182 | **move-to-zoo (D6)** | HF `tinysleepnet-supratak` | 0 | high: spectralgradients imports it and pins `physioex>=2.0.1,<3` | `explain/lrp/test_real_models.py (string)`, `test_e2e_smoke.py` | 1 | P2 |
@@ -403,7 +403,7 @@ P0–P4 land on a 2.2 integration branch; nothing is released until the zoo is i
 | **P1** | cache v2 merged into `cache-v2` + v2 reader with cache-only mode accepted (spec §10.1–10.3); sleep-lens has vendored or pinned the research modules (D2) | legacy layer: `data/datareader.py`, `data/dataset.py`, trainer legacy branches, YAML loader, model `__main__` demos, `tests/test_dataset_config.py`; research code → sleep-lens: 12 model modules + 12 `train/bin` CLIs + 7 test files + `docs/pages/train/networks/{msae,msvq}.md` (strict Sphinx build); base.py cache-only simplifications (§6.1) | ≈9,600 |
 | **P2** | D6 decided; `xmai-lab/physioex-model-zoo` exists with its own tests green; zoo registers its LRP adapters via `register_lrp_adapter`; `_resolve_class` remap + D4 shims in place; HF loads of all 9 entries verified through the remap (option a) | the 8 staging modules (port or remove, D6) + `coresleep` preset + `data/splits.py` → zoo; `models.foundation_datasets` → `physioex.data`; `models.embed` decoupled from `ChannelCache`; CLI docstrings, `docs/pages/train/networks`, `docs/api` updated; LRP `_BUILTIN_BY_QUALNAME` emptied | ≈2,850 |
 | **P3** | spec §10.5 passes (runtime wav2sleep adapter within 0.01 κ); tutorial page written and its code tested; cardioresp-experts pins `<2.2` or uses the tutorial code | wav2sleep, SleepPPG-Net, Jones (models, presets, `JonesECGPreprocess`, `THIRD_PARTY_PRETRAINED`, model-specific parts of `train/replication.py`); drop `h5py` | ≈3,100 |
-| **P4** | D1 decided | foundation encoders + presets + `foundation_preproc`; FM registry of `foundation_checkpoints`; drop `braindecode`, `einops`, `safetensors`, `torchinfo` from core deps and the `foundation` extra | ≈2,850 |
+| **P4** | D1 decided | foundation encoders + presets + `foundation_preproc`; FM registry of `foundation_checkpoints`; drop `braindecode`, `einops`, `safetensors`, `torchinfo` from core deps and the `foundation` extra | ≈3,000 |
 | **P5** | full v2 rebuild done ("sbatching della ricostruzione completa") + one release with v2 as default + no v1 consumer left (MASS clean project, wav2sleep caches `6284c7ed`/`2b0cddc7`/`ef3d307e`) | v1 write path (`_load_or_compute_channel` per-channel saves, `recommended_dtype`, `ml_dtypes`), memmap LRU in `base.py`/`multi.py`, `train/bin/build_clean_cache.py` (replaced by the v2 builder CLI) | ≈400 |
 
 ## 8. Dead code, cycles, dependencies
