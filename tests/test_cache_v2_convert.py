@@ -1,6 +1,7 @@
 """v1 -> v2 converter (``physioex/data/cache_v2/convert.py``) on a synthetic v1 tree."""
 
 import json
+import math
 
 import numpy as np
 import pytest
@@ -365,10 +366,18 @@ def test_convert_20s_epochs_30s_rows(tmp_path, monkeypatch):
     """MASS SS2/SS4/SS5 layout: 20-s scoring epochs, 30-s rows (Phan padding) on a 20-s stride.
 
     The row width is ``OUTPUT_EPOCH_SEC`` (30 s), the window arithmetic uses the 20-s stride; before
-    the fix every such night was refused as ``rebuild:shape=[n, 3000]``.
+    the fix every such night was refused as ``rebuild:shape=[n, 3000]``. Row ``r`` holds scoring
+    epoch ``r+1`` padded by 5 s (``range(1, n-1)`` windows, ``labels[1:-1]``): row ``r`` spans
+    ``[20r+15, 20r+45]`` s, measured on all 85 v1 MASS 20-s nights. Rows that straddle the window
+    edge are kept (partly flat), as the zoo loader keeps them.
     """
     import tests.test_cache_v2_writer as W
-    from physioex.data.cache_v2.layout import dataset_row_sec, provenance_row_sec
+    from physioex.data.cache_v2.layout import (
+        dataset_row_origin,
+        dataset_row_sec,
+        provenance_row_origin,
+        provenance_row_sec,
+    )
 
     monkeypatch.setattr(W, "SYN", {"b": (190, 190, 100.0, True)})
 
@@ -386,8 +395,9 @@ def test_convert_20s_epochs_30s_rows(tmp_path, monkeypatch):
         epoch_length_sec=20.0,
     )
     assert float(ds.epoch_length_sec) == 20.0 and dataset_row_sec(ds) == 30.0
+    assert dataset_row_origin(ds) == 20.0
     tag = _tag(ds)
-    w = [400.0, 3000.0]  # 20-s grid: rows 20 .. 149
+    w = [400.0, 3000.0]  # rows 18 (spans 375-405 s) .. 149 (spans 2995-3025 s)
     night = ds.cache.signal_meta_path(ds.DATASET_NAME, "b", f"NIGHT_{tag}", "night")
     night.parent.mkdir(parents=True)
     outs = {"EEG_clean": 100.0, "EOG_clean": 100.0, "EMG_clean": 100.0, "EMG_ENV_clean": 10.0}
@@ -405,8 +415,12 @@ def test_convert_20s_epochs_30s_rows(tmp_path, monkeypatch):
     arrays = {}
     for req, fs in outs.items():
         x = _rand_f16(rng, (190, int(fs * 30)))  # 30-s rows
-        x[:20] = OUTSIDE
+        x[:18] = OUTSIDE
         x[150:] = OUTSIDE
+        k = int(fs)
+        x[18, : 25 * k] = OUTSIDE  # 375-400 s outside the window
+        x[19, : 5 * k] = OUTSIDE
+        x[149, 5 * k :] = OUTSIDE  # 3000-3025 s
         _write_channel(ds, "b", req, x)
         arrays[req.replace("_clean", "")] = x
     with readonly_v1_cache():
@@ -416,14 +430,42 @@ def test_convert_20s_epochs_30s_rows(tmp_path, monkeypatch):
     validate_index(idx, root)
     assert idx["provenance"]["epoch_sec"] == 20.0 and idx["provenance"]["row_sec"] == 30.0
     assert provenance_row_sec(idx["provenance"]) == 30.0
+    assert idx["provenance"]["row_origin_sec"] == 20.0
     e = idx["subjects"][0]
-    assert (e["window"]["rec_first_epoch"], e["window"]["n_epochs"]) == (20, 130)
+    assert (e["window"]["rec_first_epoch"], e["window"]["n_epochs"]) == (18, 132)
     for ch, ce in e["channels"].items():
-        got = np.load(root / ce["file"], mmap_mode="r")[ce["offset"] : ce["offset"] + 130]
+        got = np.load(root / ce["file"], mmap_mode="r")[ce["offset"] : ce["offset"] + 132]
         assert got.shape[1] == arrays[ch].shape[1]
-        np.testing.assert_array_equal(got.view(np.uint16), arrays[ch][20:150].view(np.uint16))
-    # a 30-s dataset keeps no row_sec key (existing indexes unchanged)
+        np.testing.assert_array_equal(got.view(np.uint16), arrays[ch][18:150].view(np.uint16))
+    # a 30-s dataset keeps no row_sec / row_origin_sec key (existing indexes unchanged)
     assert provenance_row_sec({"epoch_sec": 30.0}) == 30.0
+    assert provenance_row_origin({"epoch_sec": 30.0}) == 0.0
+
+
+def test_window_rows_rule():
+    """§5.1 row range: plain rows reduce to floor/ceil; padded 20-s rows match the v1 MASS layout."""
+    from physioex.data.cache_v2.layout import window_rows
+
+    rng = np.random.default_rng(0)
+    for w0, w1 in rng.uniform(0, 40000, (500, 2)):
+        w0, w1 = sorted((round(w0, 1), round(w1, 1)))
+        assert window_rows((w0, w1), 30.0) == (math.floor(w0 / 30), math.ceil(w1 / 30))
+        # padded rule written out with origin 0 / no pad agrees with floor/ceil off the grid too
+        lo, hi = window_rows((w0, w1), 20.0, 30.0, 20.0)
+        assert 20 * lo + 45 > w0 >= 20 * (lo - 1) + 45 and 20 * (hi - 1) + 15 < w1 <= 20 * hi + 15
+    # v1 MASS SS4 01-04-0001: window [2040, 33900] -> first/last non-constant rows 100 / 1694
+    assert window_rows((2040.0, 33900.0), 20.0, 30.0, 20.0) == (100, 1695)
+
+
+def test_events_shift_uses_row_origin():
+    """Cache-only event onsets are relative to the scored epoch of the first stored row."""
+    from physioex.data.cache_v2.reader import CacheV2
+
+    c = CacheV2.__new__(CacheV2)
+    c.provenance, c.epoch_sec = {"epoch_sec": 20.0, "row_origin_sec": 20.0}, 20.0
+    c.entry = lambda s: {"window": {"rec_first_epoch": 18}}
+    c.events_original = lambda s: [{"onset_sec": 400.0, "duration_sec": 1.0}]
+    assert c.events("x")[0]["onset_sec"] == 400.0 - (18 * 20 + 20)
 
 
 def test_cardio_hook_real_t3_signature(tmp_path, syn):
@@ -471,3 +513,38 @@ def test_envelope_chin_needs_no_emg(tmp_path, syn):
     p.write_text(json.dumps(meta))
     v = read_v1_subject(ds, "b", tag, EP)
     assert v.rebuild is None and "EMG" not in v.channels and "EMG_ENV" in v.channels
+
+
+def test_call_cardio_hook_with_shipped_hook(tmp_path):
+    """``call_cardio_hook`` with the real ``cardioresp_clean_outputs`` (no fake): it runs with the
+    stored window, returns the four channels as ``ChannelSignal``, and a missing raw channel is
+    left out rather than failing the call."""
+    from physioex.data.cache_v2.convert import call_cardio_hook
+    from physioex.data.cache_v2.writer import ChannelSignal
+    from physioex.data.cleaning.cardioresp import cardioresp_clean_outputs
+    from tests.test_cache_v2_writer import SynCardioDataset, SynDataset
+
+    (tmp_path / "raw").mkdir()
+    kw = dict(
+        root=str(tmp_path / "raw"),
+        channels=list(CLEAN_CHANNELS),
+        pipelines=clean_pipelines(),
+        sequence_length=1,
+        cache_dir=str(tmp_path / "v1"),
+        cache_enabled=False,
+    )
+    ds = SynCardioDataset(**kw)
+    spec = ds._subjects[0]
+    window = (1500.0, 4800.0)
+    out, absent = call_cardio_hook(cardioresp_clean_outputs, ds, spec, window)
+    assert set(out) == {"ECG", "PPG", "THX", "ABD"} and absent == {}
+    for ch, s in out.items():
+        assert isinstance(s, ChannelSignal) and s.data is not None and s.fs == 100.0
+        x = np.asarray(s.data)
+        # zero (one constant after RobustScale) outside the stored window, signal inside
+        assert np.unique(x[: int(1400 * s.fs)]).size == 1
+        assert np.unique(x[int(4900 * s.fs) :]).size == 1
+        assert np.std(x[int(2000 * s.fs) : int(4000 * s.fs)]) > 0
+    # plain SynDataset: only ECG is in the header
+    out2, _ = call_cardio_hook(cardioresp_clean_outputs, SynDataset(**kw), spec, window)
+    assert set(out2) == {"ECG"}

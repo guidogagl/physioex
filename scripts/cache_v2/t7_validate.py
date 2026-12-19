@@ -189,6 +189,10 @@ def cmd_ref(a) -> None:
                 "labels_cur": sha(full_cur[lo:lo + n]),
                 "labels_v1file": None if full_v1 is None else sha(full_v1[lo:lo + n]),
                 "labels_runtime": sha(rt[lo:lo + n].astype(np.int64)) if len(rt) >= lo + n else None,
+                "labels_runtime_arr": rt[lo:lo + n].astype(np.int8).tolist(),
+                "full_cur_len": int(len(full_cur)),
+                "full_first_last_nonwake": (lambda nz: [int(nz[0]), int(nz[-1])] if len(nz) else None)(
+                    np.flatnonzero((full_cur != 0) & (full_cur >= 0))),
                 "events": evs,
                 "external_meta": norm_meta(spec.external_meta),
             }
@@ -338,7 +342,9 @@ def cmd_co(a) -> None:
     from physioex.data.cache_v2.layout import CHANNEL_TO_REQUEST
     from physioex.data.cache_v2.reader import CacheV2
 
-    prof_chs = CacheV2(ref["key"], "clean", Path(a.cache_dir) / "v2").profile_channels()
+    v2c = CacheV2(ref["key"], "clean", Path(a.cache_dir) / "v2")
+    prof_chs = v2c.profile_channels()
+    origin = float(v2c.provenance.get("row_origin_sec") or 0.0)
     reqs = [CHANNEL_TO_REQUEST[c] for c in prof_chs]
     audit.on = True
     ds = make_dataset(ref["dataset"], ref["kw"], None, channels=reqs, pipelines="stored",
@@ -364,12 +370,21 @@ def cmd_co(a) -> None:
         y = np.asarray(ds._load_or_compute_labels(spec)).astype(np.int8)
         if len(y) != r["n"] or sha(y) != r["labels_cur"] or (r["labels_v1file"] and sha(y) != r["labels_v1file"]):
             lab_bad.append(sid)
-        if r["labels_runtime"] is not None:
-            rt = np.asarray(ds._get_labels(spec)).astype(np.int64)
-            if sha(rt) != r["labels_runtime"]:
-                rt_bad.append(sid)
+        rt = np.asarray(ds._get_labels(spec)).astype(np.int64)
+        if r["labels_runtime"] is None or sha(rt) != r["labels_runtime"]:
+            want_rt = np.asarray(r.get("labels_runtime_arr") or [], dtype=np.int64)
+            d = {"sid": sid, "len_v2": int(len(rt)), "len_v1_slice": int(len(want_rt)),
+                 "lo": r["lo"], "full_len": r.get("full_cur_len"),
+                 "full_first_last_nonwake": r.get("full_first_last_nonwake")}
+            if len(want_rt) == len(rt):
+                idx_d = np.flatnonzero(rt != want_rt)
+                d.update(n_diff=int(len(idx_d)), first=int(idx_d[0]), last=int(idx_d[-1]),
+                         edge=bool(idx_d[0] == 0 or idx_d[-1] == len(rt) - 1),
+                         pairs_v1_v2=dict(collections.Counter(
+                             f"{int(want_rt[i])}->{int(rt[i])}" for i in idx_d)))
+            rt_bad.append(d)
         got = [ev_tuple(e) for e in ds.get_subject_events(sid)]
-        shift = r["lo"] * ep
+        shift = r["lo"] * ep + origin
         want = [(t, c, on - shift, du) for t, c, on, du in r["events"]]
         n_ev += len(want)
         if len(got) != len(want) or any(
@@ -402,14 +417,14 @@ def cmd_co(a) -> None:
     except Exception as exc:  # noqa: BLE001
         probe_ok = f"{type(exc).__name__}: {exc}"
     audit.on = False
-    ok = (subs_v2 == subs_v1 and not split_bad and not lab_bad and not ev_bad and not meta_bad
+    ok = (subs_v2 == subs_v1 and not split_bad and not lab_bad and not rt_bad and not ev_bad and not meta_bad
           and not samp_bad and sum(audit.real.values()) == 0 and item_ok is True and probe_ok is True)
     checks = {f"1_cache_only[{ref['key']}]": {
         "pass": ok, "coverage": ref.get("coverage"),
         "n_subjects_v2": len(subs_v2), "n_subjects_v1_minus_excluded": len(subs_v1),
         "subjects_and_order_equal": subs_v2 == subs_v1, "folds_checked": sorted(ref["splits_v1"]),
         "folds_mismatch": split_bad, "labels_mismatch": lab_bad[:10], "n_labels_mismatch": len(lab_bad),
-        "runtime_labels_mismatch(info)": len(rt_bad), "events_checked": n_ev, "events_mismatch": ev_bad[:10],
+        "n_runtime_labels_mismatch": len(rt_bad), "runtime_labels_mismatch": rt_bad[:12], "events_checked": n_ev, "events_mismatch": ev_bad[:10],
         "n_events_mismatch": len(ev_bad), "external_meta_mismatch": meta_bad[:10],
         "samples_checked": len(ref["samples"]), "samples_mismatch": samp_bad[:10],
         "raw_touches_real": dict(audit.real), "raw_examples": audit.examples,

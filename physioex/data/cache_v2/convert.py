@@ -51,8 +51,10 @@ from physioex.data.cache_v2.layout import (
     fs_token,
     profile_dir,
     samples_per_epoch,
+    dataset_row_origin,
     dataset_row_sec,
     v2_dataset_key,
+    window_rows,
 )
 from physioex.data.cache_v2.writer import (
     ChannelSignal,
@@ -241,18 +243,19 @@ def window_check(
     rec_end: int,
     epoch_sec: float,
     clip: Optional[float] = None,
+    row_sec: Optional[float] = None,
+    row_origin: float = 0.0,
 ) -> Optional[str]:
     """Is the array consistent with the stored window? None if yes, else the reason.
 
     The cleaner writes 0 outside the window it was run with and RobustScale maps those zeros to one
-    constant, so the rows entirely outside the stored window (``floor(w0/ep)-1`` and ``ceil(w1/ep)``,
-    when inside the array) must each hold a single value, the same on both sides; the first and last
+    constant, so the rows entirely outside the stored window (``lo-1`` and ``hi`` of ``window_rows``:
+    ``floor(w0/ep)-1`` and ``ceil(w1/ep)`` for plain rows, when inside the array) must each hold a single value, the same on both sides; the first and last
     kept rows must not be single-valued, unless that value is ``±clip`` (RobustScale saturation, seen
     on 10 Hz EMG envelopes) and not the outside constant. Compared as uint16 bits.
     """
     n = mm.shape[0]
-    lo_full = int(math.floor(float(window_s[0]) / epoch_sec))
-    hi_full = int(math.ceil(float(window_s[1]) / epoch_sec))
+    lo_full, hi_full = window_rows(window_s, epoch_sec, row_sec, row_origin)
     consts = set()
     for r in (lo_full - 1, hi_full):
         if 0 <= r < n:
@@ -571,7 +574,10 @@ def plan_conversion(
             )
             continue
         n_sig = min(n for (_, _, n) in v.channels.values())
-        sp = make_subject_plan(sid, labels, v.window_s, n_sig, ch_fs, ep, **common)
+        sp = make_subject_plan(
+            sid, labels, v.window_s, n_sig, ch_fs, ep, dataset_row_sec(ds), dataset_row_origin(ds),
+            **common,
+        )
         if sp.excluded is None:
             for ch, (path, _, _) in v.channels.items():
                 why = window_check(
@@ -581,6 +587,8 @@ def plan_conversion(
                     sp.rec_end_epoch,
                     ep,
                     clip=pipe_clip(v.pipe_spec),
+                    row_sec=dataset_row_sec(ds),
+                    row_origin=dataset_row_origin(ds),
                 )
                 if why:
                     rebuild[sid] = f"window:{ch}:{why}"
@@ -638,6 +646,7 @@ def plan_conversion(
         "labels_revision": int(getattr(ds, "LABELS_REVISION", 1)),
         "epoch_sec": ep,
         **({"row_sec": dataset_row_sec(ds)} if dataset_row_sec(ds) != ep else {}),
+        **({"row_origin_sec": dataset_row_origin(ds)} if dataset_row_origin(ds) else {}),
         "night_margin_sec": float(ds.NIGHT_MARGIN_SEC),
         "cardioresp_spec": (
             None

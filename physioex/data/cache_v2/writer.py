@@ -61,9 +61,11 @@ from physioex.data.cache_v2.layout import (
     profile_hash,
     v2_dataset_key,
     samples_per_epoch,
+    dataset_row_origin,
     dataset_row_sec,
     provenance_row_sec,
     shard_name,
+    window_rows,
 )
 
 logger = logging.getLogger(__name__)
@@ -379,6 +381,8 @@ def make_subject_plan(
     n_signal_epochs: int,
     channels: Dict[str, float],
     epoch_sec: float = EPOCH_SEC,
+    row_sec: Optional[float] = None,
+    row_origin: float = 0.0,
     **fields,
 ) -> SubjectPlan:
     """§5.1 for one subject: epoch range of ``window_s``, clipped to signal and labels; exclusions."""
@@ -390,9 +394,10 @@ def make_subject_plan(
     if window_s is None or not np.any(labels > 0):
         sp.excluded = "no_sleep"
         return sp
-    lo = max(0, int(math.floor(float(window_s[0]) / epoch_sec)))
+    lo_w, hi_w = window_rows(window_s, epoch_sec, row_sec, row_origin)
+    lo = max(0, lo_w)
     hi = min(
-        int(math.ceil(float(window_s[1]) / epoch_sec)),
+        hi_w,
         int(n_signal_epochs),
         int(len(labels)),
     )
@@ -471,6 +476,7 @@ def plan_dataset(
 
     ds = dataset
     ep = float(ds.epoch_length_sec)
+    row_origin = dataset_row_origin(ds)
     if str(ds.DATASET_NAME).endswith("_wearwin") or str(
         getattr(ds, "cache_name", "")
     ).endswith("_wearwin"):
@@ -527,10 +533,14 @@ def plan_dataset(
             )
             continue
         n_sig = int(header.duration_sec // ep) if header is not None else len(labels)
+        if header is not None and row_origin:  # padded rows: range(1, n-1) windows
+            n_sig = max(0, n_sig - 2)
         # §5.6: signals read from a stored v1 night were zeroed with its window: slice with that one;
         # flag it when the current labels would move a bound by more than one epoch.
         window = stored if stored is not None else window_now
-        sp = make_subject_plan(sid, labels, window, n_sig, ch_fs, ep, **common)
+        sp = make_subject_plan(
+            sid, labels, window, n_sig, ch_fs, ep, dataset_row_sec(ds), row_origin, **common
+        )
         if stored is not None and (
             window_now is None
             or abs(stored[0] - window_now[0]) > ep
@@ -578,6 +588,8 @@ def plan_dataset(
     }
     if dataset_row_sec(ds) != ep:
         provenance["row_sec"] = dataset_row_sec(ds)
+    if row_origin:
+        provenance["row_origin_sec"] = row_origin
     return DatasetPlan(
         dataset=v2_dataset_key(ds),
         profile=profile,
@@ -845,6 +857,7 @@ def write_dataset(
             "labels_revision",
             "epoch_sec",
             "row_sec",
+            "row_origin_sec",
             "night_margin_sec",
             "dtype",
             "cardioresp_spec",

@@ -32,6 +32,7 @@ from physioex.data.cache_v2.layout import (
     LABELS_FILE,
     REQUEST_TO_CHANNEL,
     profile_dir,
+    provenance_row_origin,
 )
 
 
@@ -348,12 +349,14 @@ class CacheV2:
         return [dict(d) for d in lines[i]]
 
     def events(self, subject: str) -> List[Dict[str, Any]]:
-        """Event dicts with ``onset_sec`` relative to the window start (``rec_first_epoch * 30``).
+        """Event dicts with ``onset_sec`` relative to the scored epoch of the first stored row
+        (``rec_first_epoch * epoch_sec + row_origin_sec``; ``rec_first_epoch * 30`` for plain rows).
 
         Events entirely outside the window are kept (negative onsets, or onsets past the window
         end), as in ``events.jsonl``; ``map_events_to_epochs`` drops them per epoch.
         """
         shift = int(self.entry(subject)["window"]["rec_first_epoch"]) * self.epoch_sec
+        shift += provenance_row_origin(self.provenance)
         out = []
         for d in self.events_original(subject):
             d["onset_sec"] = float(d["onset_sec"]) - shift

@@ -593,3 +593,65 @@ def test_cardioresp_hook_through_writer(tmp_path):
     expect = scaled[: n * sps].reshape(n, sps)[first : first + c["n"]].astype(np.float16)
     assert np.array_equal(arr.view(np.uint16), expect.view(np.uint16))
     assert np.abs(arr.astype(np.float32)).max() > 20
+
+
+CARDIO_LABS = LABS + ["PPG", "THX", "ABD"]
+
+
+class SynCardioDataset(SynDataset):
+    """``SynDataset`` with the four cardiorespiratory raw channels (ECG already in ``LABS``)."""
+
+    DATASET_NAME = "syn_v2_cardio"
+    CHANNEL_PREFERENCES = dict(
+        SynDataset.CHANNEL_PREFERENCES, ECG=["ECG"], PPG=["PPG"], THX=["THX"], ABD=["ABD"]
+    )
+
+    def _read_edf_header(self, spec):
+        h = super()._read_edf_header(spec)
+        return EDFHeader(
+            available_channels=list(CARDIO_LABS),
+            channel_fs={c: self._fs(spec.subject_id, c) for c in CARDIO_LABS},
+            channel_units={c: "uV" for c in CARDIO_LABS},
+            patient_meta=h.patient_meta,
+            duration_sec=h.duration_sec,
+            source_mtime=0.0,
+        )
+
+
+def test_build_with_cardioresp_dataset_source(tmp_path):
+    """Built from raw with ECG / PPG / THX / ABD requests (``build --with-cardioresp``): the cardio
+    rows are the T3 hook's full-night output, cast to float16 and sliced to the planned window."""
+    from physioex.data.cache_v2.writer import cardioresp_clean_outputs
+
+    (tmp_path / "raw").mkdir()
+    brain = list(CLEAN_CHANNELS)
+    with readonly_v1_cache():
+        ds = SynCardioDataset(
+            root=str(tmp_path / "raw"),
+            channels=brain,
+            pipelines=clean_pipelines(),
+            sequence_length=1,
+            cache_dir=str(tmp_path / "v1"),
+            cache_enabled=False,
+        )
+        reqs = brain + ["ECG_clean", "PPG_clean", "THX_clean", "ABD_clean"]
+        plan = plan_dataset(ds, channels=reqs)
+        root = write_dataset(plan, tmp_path / "v2", n_workers=1)
+    idx = load_index(root)
+    validate_index(idx, root)
+    assert idx["provenance"]["cardioresp_spec"] is not None
+    specs = {s.subject_id: s for s in ds._subjects}
+    for sub in idx["subjects"]:
+        if sub["excluded"]:
+            continue
+        assert {"ECG", "PPG", "THX", "ABD"} <= set(sub["channels"]), sub.get("absent")
+        full = cardioresp_clean_outputs(ds, specs[sub["id"]], ["ECG", "PPG", "THX", "ABD"])
+        first = sub["window"]["rec_first_epoch"]
+        for ch in ("ECG", "PPG", "THX", "ABD"):
+            c = sub["channels"][ch]
+            assert c["fs"] == 100.0
+            arr = np.load(root / c["file"], mmap_mode="r")[c["offset"] : c["offset"] + c["n"]]
+            sps = int(EP * c["fs"])
+            x = np.asarray(full[ch].data)
+            expect = x[: (len(x) // sps) * sps].reshape(-1, sps)[first : first + c["n"]]
+            assert np.array_equal(arr.view(np.uint16), expect.astype(np.float16).view(np.uint16))
