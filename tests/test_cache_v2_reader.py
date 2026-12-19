@@ -414,13 +414,12 @@ class SynEvSubMissing(SynEv):
 
 
 class SynEvAlias(SynEv):
-    """Property-only alias (cardioresp ``*_wear`` style): falls back to the default variant."""
-
-    DATASET_NAME = "syn_v2ev_wear"
+    """Property-only alias (cardioresp ``*_wear``, cardioresp-experts 9a6f59d): only ``cache_name`` is
+    overridden, ``DATASET_NAME`` is inherited."""
 
     @property
     def cache_name(self):
-        return "syn_v2ev"
+        return f"{self.DATASET_NAME}_wear"
 
 
 def test_missing_subset_variant_raises_alias_falls_back(built):
@@ -430,7 +429,103 @@ def test_missing_subset_variant_raises_alias_falls_back(built):
     with pytest.raises(CacheOnlyError, match="variant"):
         open_cache(SynEvSubMissing, root=tmp / "cache" / "v2")
     al = _co(tmp, SynEvAlias)
-    assert al.get_subjects() == ["a", "b"] and al._v2.variant_fallback
+    assert al.cache_name == "syn_v2ev_wear"
+    assert al._v2.dataset == "syn_v2ev" and al._v2.variant == "syn_v2ev"  # base folder, default variant
+    assert al.get_subjects() == ["a", "b"]
+
+
+class SynEvWearwin(SynEv):
+    @property
+    def cache_name(self):
+        return f"{self.DATASET_NAME}_wearwin"
+
+
+def test_alias_keys_and_wearwin(built):
+    from physioex.data.cache_v2 import v2_dataset_key
+
+    tmp, _ = built
+    assert v2_dataset_key(SynEvAlias) == "syn_v2ev"
+    assert v2_dataset_key(SynEvSub) == "syn_v2ev"
+
+    class Duck:  # not a physioex dataset: its labels_cache_name is used
+        DATASET_NAME = "hsp_site_x"
+        labels_cache_name = "hsp_challenge"
+
+    assert v2_dataset_key(Duck) == "hsp_challenge"
+    with pytest.raises(CacheOnlyError, match="_wearwin"):
+        _co(tmp, SynEvWearwin)
+
+
+def test_identity_and_stored_pipelines(built):
+    tmp, _ = built
+    with pytest.raises(CacheOnlyError, match="unscaled") as ei:
+        _co(tmp, pipelines="identity")
+    assert "stored" in str(ei.value)
+    co = _co(tmp, pipelines="stored")
+    ref = _co(tmp)
+    a, b = co[2], ref[2]
+    for k in a["channel_order"]:
+        assert torch.equal(a["signals"][k], b["signals"][k])
+    with pytest.raises(ValueError, match="stored"):
+        _raw(tmp, pipelines="stored")
+
+
+class SynMeta(SynEv):
+    """Reads a metadata CSV from its raw root before super().__init__ (as the NSRR readers do)."""
+
+    def __init__(self, root=None, **kwargs):
+        from physioex.data.base import get_data_root
+
+        if root is None:
+            root = str(get_data_root() / "syn")
+        meta = Path(root) / "meta.csv"
+        self._meta = meta.read_text() if meta.exists() else None
+        super().__init__(root=root, **kwargs)
+
+
+def test_zero_raw_access_with_existing_raw_root(built, monkeypatch):
+    import builtins
+    import io
+    import os
+
+    tmp, _ = built
+    raw = tmp / "rawtree"
+    (raw / "syn").mkdir(parents=True, exist_ok=True)
+    (raw / "syn" / "meta.csv").write_text("id,age\na,50\n")
+    monkeypatch.setenv("PHYSIOEX_DATA", str(raw))
+    prefix = str(raw)
+    touched = []
+
+    def guard(fn):
+        def inner(p, *a, **k):
+            s = os.fspath(p) if isinstance(p, (str, bytes, os.PathLike)) else ""
+            if isinstance(s, bytes):
+                s = s.decode()
+            if s.startswith(prefix):
+                touched.append((fn.__name__, s))
+                raise PermissionError(f"raw access to {s}")
+            return fn(p, *a, **k)
+        return inner
+
+    for mod, name in ((builtins, "open"), (io, "open"), (os, "stat"), (os, "lstat"),
+                      (os, "listdir"), (os, "scandir")):
+        monkeypatch.setattr(mod, name, guard(getattr(mod, name)))
+    co = SynMeta(channels=list(NIGHT_REQS), pipelines="stored", sequence_length=3,
+                 cache_dir=str(tmp / "cache"), cache_only=True)
+    co2 = SynMeta(root=str(raw / "syn"), channels=["EEG_clean"], pipelines="stored",
+                  sequence_length=3, cache_dir=str(tmp / "cache"), cache_only=True)
+    for i in range(len(co)):
+        co[i]
+    co2[0]
+    assert co._meta is None and co2._meta is None
+    assert co.get_subject_metadata("a")["age"] == "50"  # from the index header
+    assert touched == []
+    monkeypatch.undo()
+    # the raw path does read it
+    (tmp / "raw").mkdir(exist_ok=True)
+    r = SynMeta(root=str(raw / "syn"), channels=["EEG_clean"], pipelines=clean_pipelines(),
+                sequence_length=1, cache_enabled=False)
+    assert r._meta is not None
 
 
 def test_multidataset_sampler_recording_mode(built):
@@ -455,7 +550,7 @@ def test_multidataset_sampler_recording_mode(built):
     assert r["labels"].shape[0] == rec._v2.n_epochs("a") == r["recording_length"]
 
 
-def test_cli_identity_pipeline_flag(built, monkeypatch):
+def test_cli_stored_pipeline_flag(built, monkeypatch):
     import argparse
 
     import physioex.data.datasets as reg
@@ -466,12 +561,12 @@ def test_cli_identity_pipeline_flag(built, monkeypatch):
     ap = argparse.ArgumentParser()
     _common.add_dataset_cli_args(ap)
     args = ap.parse_args(
-        ["--dataset", "syn_v2ev", "--channels", "EEG_clean", "EOG_clean", "--pipelines", "identity",
+        ["--dataset", "syn_v2ev", "--channels", "EEG_clean", "EOG_clean", "--pipelines", "stored",
          "--sequence_length", "3", "--cache_dir", str(tmp / "cache"),
          "--dataset_root", str(tmp / "nope"), "--cache_only"]
     )
     ds, n = _common.build_dataset_from_args(args)
     assert ds.cache_only and n == 2
-    # identity is served as the stored (RobustScaled) profile and reported as such
+    # "stored" = the profile's pipelines, reported as such
     key = ds[0]["channel_order"][0]
     assert ds[0]["channel_info"][key]["pipeline_hash"] == clean_pipelines()["EEG_clean"].hash()

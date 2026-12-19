@@ -67,6 +67,10 @@ def get_data_root() -> Path:
     Raises:
         ValueError: If PHYSIOEX_DATA is not set.
     """
+    from physioex.data.cache_v2.cache_only import NO_RAW_ROOT as _NRR, no_raw_active
+
+    if no_raw_active():  # a dataset is being built in cache-only mode: no raw root at all
+        return Path(_NRR)
     env_root = os.environ.get("PHYSIOEX_DATA")
     if env_root is None:
         from physioex.data.cache_v2.cache_only import NO_RAW_ROOT, env_cache_only
@@ -295,7 +299,9 @@ class BasePhysioDataset(Dataset):
         # modality names or physical channel strings; resolution is attempted
         # first by modality/request, then by physical name after channel
         # resolution.
-        self._pipelines_spec = self._normalize_pipelines(pipelines)
+        self._pipelines_spec = self._normalize_pipelines(
+            _v2co.resolve_pipelines(pipelines, cache_only)
+        )
 
         # Cache-only mode: everything from the v2 cache, nothing from the raw or the v1 cache
         self._cache_only = cache_only

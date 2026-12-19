@@ -59,6 +59,79 @@ def v2_root_for(cache_dir: Optional[str]) -> Path:
     return Path(base) / CACHE_VERSION_DIR
 
 
+#: ``pipelines`` value that means "the pipelines the v2 profile was built with" (cache-only only).
+STORED = "stored"
+
+
+def resolve_pipelines(pipelines, cache_only: bool):
+    """``"stored"`` -> the clean-profile pipelines; anything else unchanged."""
+    if isinstance(pipelines, str) and pipelines == STORED:
+        if not cache_only:
+            raise ValueError("pipelines='stored' is only valid in cache-only mode")
+        from physioex.data.steps.normalize import clean_pipelines
+
+        return clean_pipelines()
+    return pipelines
+
+
+# ----------------------------------------------------------------------------------------------
+# no raw root while a dataset is built in cache-only mode
+# ----------------------------------------------------------------------------------------------
+
+import contextvars
+
+_NO_RAW: contextvars.ContextVar = contextvars.ContextVar("physioex_cache_only_no_raw", default=False)
+
+
+def no_raw_active() -> bool:
+    """True while a dataset is being built in cache-only mode (``get_data_root`` returns no root)."""
+    return bool(_NO_RAW.get())
+
+
+class _NotFoundFilter(logging.Filter):
+    """Drop the "metadata ... not found" warnings constructors log when they find no raw root."""
+
+    def filter(self, record):  # noqa: A003
+        return not (
+            record.name.startswith("physioex.data.datasets")
+            and "not found" in record.getMessage()
+        )
+
+
+def wrap_init(init):
+    """Wrap a dataset subclass ``__init__``: in cache-only mode its raw root becomes a path that does
+    not exist, so the metadata CSVs some constructors read before ``super().__init__`` are never
+    opened (external_meta comes from the index)."""
+    if getattr(init, "__cache_only_guard__", False):
+        return init
+
+    @functools.wraps(init)
+    def __init__(self, *args, **kwargs):
+        if _NO_RAW.get() or not (kwargs.get("cache_only") or env_cache_only()):
+            return init(self, *args, **kwargs)
+        if args:
+            args = (NO_RAW_ROOT,) + tuple(args[1:])
+        else:
+            kwargs["root"] = NO_RAW_ROOT
+        tok = _NO_RAW.set(True)
+        flt = _NotFoundFilter()
+        lg = logging.getLogger("physioex.data.datasets")
+        handlers = [h for h in logging.getLogger().handlers] + list(lg.handlers)
+        for h in handlers:
+            h.addFilter(flt)
+        lg.addFilter(flt)
+        try:
+            return init(self, *args, **kwargs)
+        finally:
+            lg.removeFilter(flt)
+            for h in handlers:
+                h.removeFilter(flt)
+            _NO_RAW.reset(tok)
+
+    __init__.__cache_only_guard__ = True
+    return __init__
+
+
 def _identity_like(pipe) -> bool:
     spec = list(pipe.spec())
     return len(spec) == 0 or all(s.startswith("Identity") for s in spec)
@@ -80,6 +153,15 @@ def variant_is_strict(ds) -> bool:
 
 def open_for(ds, profile: str = DEFAULT_PROFILE) -> CacheV2:
     """Open the v2 profile of a dataset instance (folder key, variant, labels revision)."""
+    for n in (str(ds.DATASET_NAME), str(getattr(ds, "cache_name", "") or "")):
+        if n.endswith("_wearwin"):
+            raise CacheOnlyError(
+                ds.DATASET_NAME,
+                None,
+                f"profile for {n!r}",
+                "*_wearwin shifts the time origin of signals and labels: it is not an alias of "
+                "the base dataset in v2 (spec §5.6)",
+            )
     return CacheV2(
         v2_dataset_key(ds),
         profile,
@@ -164,16 +246,21 @@ def init_headers_and_resolution(ds) -> None:
         want = channel_pipes.get(ch) or (profile_hash if ch not in CARDIORESP_CHANNELS else None)
         if want is not None and pipe.hash() == want:
             continue
-        if _identity_like(pipe):
-            if want is not None and req in cp and cp[req].hash() == want:
-                ds._pipelines_spec[req] = cp[req]  # report the stored scaling in channel_info
+        if want is None and _identity_like(pipe):
+            # no pipeline recorded for this channel (new cardio-respiratory channels): served as stored
             continue
+        hint = (
+            "'identity' would mean the unscaled clean signal, as on the v1 path, but the profile "
+            "stores it scaled; "
+            if _identity_like(pipe)
+            else ""
+        )
         raise CacheOnlyError(
             name,
             None,
             f"profile for channel {req} with pipeline {pipe.hash()}",
-            f"profile {c.profile!r} stores pipeline {want}; pass "
-            "pipelines=physioex.data.steps.normalize.clean_pipelines() (or 'identity')",
+            f"{hint}profile {c.profile!r} stores pipeline {want}; pass pipelines='stored' or "
+            "pipelines=physioex.data.steps.normalize.clean_pipelines()",
         )
 
     for spec in ds._subjects:
@@ -315,6 +402,9 @@ def guard(name: str, fn):
 
 
 def install_guards(cls) -> None:
+    init = cls.__dict__.get("__init__")
+    if init is not None and cls.__name__ != "BasePhysioDataset":
+        setattr(cls, "__init__", wrap_init(init))
     for name in RAW_HOOKS + tuple(SERVED_HOOKS):
         fn = cls.__dict__.get(name)
         if fn is None or isinstance(fn, (staticmethod, classmethod, property)):
