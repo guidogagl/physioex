@@ -476,6 +476,12 @@ def _stale(stored, now, ep: float) -> bool:
     return abs(float(stored[0]) - now[0]) > ep or abs(float(stored[1]) - now[1]) > ep
 
 
+def _cardioresp_recipe():
+    from physioex.data.cleaning.cardioresp import recipe_spec
+
+    return recipe_spec()
+
+
 def plan_conversion(
     dataset,
     tag: Optional[str] = None,
@@ -616,6 +622,11 @@ def plan_conversion(
         "labels_revision": int(getattr(ds, "LABELS_REVISION", 1)),
         "epoch_sec": ep,
         "night_margin_sec": float(ds.NIGHT_MARGIN_SEC),
+        "cardioresp_spec": (
+            None
+            if not cardio
+            else ("custom-hook" if cardio_hook is not None else _cardioresp_recipe())
+        ),
         "source": "converted-v1",
     }
     plan = DatasetPlan(

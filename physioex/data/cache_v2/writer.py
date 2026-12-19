@@ -138,16 +138,19 @@ def cardioresp_clean_outputs(
 ) -> Dict[str, ChannelSignal]:
     """Hook for ``ECG_clean``/``PPG_clean``/``THX_clean``/``ABD_clean`` (§5.4).
 
-    TODO(T3): wire ``physioex.data.cleaning.cardioresp`` here: clean the whole night, zero outside
-    ``window_s``, scale, and return ``{"ECG": ChannelSignal(scaled, fs, unscaled=pre_scale), ...}``.
-    Until then the cardiorespiratory channels are skipped.
+    See :func:`physioex.data.cleaning.cardioresp.cardioresp_clean_outputs` (imported lazily: that
+    module imports :class:`ChannelSignal` from here).
     """
-    return {}
+    from physioex.data.cleaning import cardioresp
+
+    return cardioresp.cardioresp_clean_outputs(dataset, spec, requests)
 
 
 def cardioresp_channel_fs(dataset, spec, requests: Sequence[str]) -> Dict[str, float]:
-    """Plan-pass companion of :func:`cardioresp_clean_outputs` (TODO(T3)): stored fs per channel."""
-    return {}
+    """Plan-pass companion of :func:`cardioresp_clean_outputs`: stored (native) fs, header only."""
+    from physioex.data.cleaning import cardioresp
+
+    return cardioresp.cardioresp_channel_fs(dataset, spec, requests)
 
 
 class DatasetSource(SubjectSource):
@@ -568,6 +571,7 @@ def plan_dataset(
         "labels_revision": int(getattr(ds, "LABELS_REVISION", 1)),
         "epoch_sec": ep,
         "night_margin_sec": float(ds.NIGHT_MARGIN_SEC),
+        "cardioresp_spec": _cardioresp_spec(requests),
         "source": "built",
     }
     return DatasetPlan(
@@ -596,6 +600,15 @@ class Limits:
     min_free_bytes: int = (
         0  # free space that must remain on the filesystem after the write
     )
+
+
+def _cardioresp_spec(requests: Sequence[str]) -> Optional[Dict[str, Any]]:
+    """Provenance of the cardiorespiratory recipe when any such channel is requested, else None."""
+    if not any(REQUEST_TO_CHANNEL[r] in CARDIORESP_CHANNELS for r in requests):
+        return None
+    from physioex.data.cleaning.cardioresp import recipe_spec
+
+    return recipe_spec()
 
 
 def flat_check(
@@ -825,6 +838,7 @@ def write_dataset(
             "epoch_sec",
             "night_margin_sec",
             "dtype",
+            "cardioresp_spec",
         ):
             a, b = old_idx["provenance"].get(k), plan.provenance.get(k)
             if a != b:

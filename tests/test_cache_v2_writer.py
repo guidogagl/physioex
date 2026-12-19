@@ -548,3 +548,48 @@ def test_stored_night_window_is_used(tmp_path):
     e = {s["id"]: s for s in load_index(root)["subjects"]}
     assert e["a"]["window_stale"] is True and e["a"]["events_source"] is None
     assert e["a"]["window"]["rec_first_epoch"] == 15
+
+
+def test_cardioresp_hook_through_writer(tmp_path):
+    """Cardio channels from the real cleaning go to disk as the hook scaled them (no clip-20 re-scale),
+    the flat rule ignores the zeroed stretch outside the window, and the recipe is in the provenance."""
+    from physioex.data.cache_v2.writer import _cardioresp_spec
+    from physioex.data.cleaning.cardioresp import CARDIORESP_CLIP, clean_cardioresp
+
+    fs, n = 128.0, 400
+    labels = np.array([0] * 150 + [2] * 100 + [0] * 150)
+    w = (150 * EP - 1800, 250 * EP + 1800)  # 45 % of the recording outside the window
+    t = np.arange(int(n * EP * fs)) / fs
+    raw = 0.05 * np.sin(2 * np.pi * 0.3 * t)
+    raw[:: int(fs)] += 5.0  # R-peak-like spikes, far above clip 20 after RobustScale
+    scaled = clean_cardioresp(raw, fs, "ECG", w, mains=60.0)
+    unscaled = clean_cardioresp(raw, fs, "ECG", w, mains=60.0, scale=False)
+    assert np.abs(scaled).max() > 20 and np.abs(scaled).max() <= CARDIORESP_CLIP["ECG"]
+
+    class CardioSource(FakeSource):
+        def signals(self, sid):
+            return {"ECG": ChannelSignal(scaled, fs, unscaled=unscaled)}
+
+    sp = make_subject_plan("c1", labels, w, n, {"ECG": fs}, header={"duration_sec": n * EP})
+    prov = {
+        "epoch_sec": EP,
+        "dtype": "float16",
+        "labels_revision": 1,
+        "source": "built",
+        "cardioresp_spec": _cardioresp_spec(["ECG_clean"]),
+    }
+    splits = {str(f): {"train": [], "valid": [], "test": ["c1"]} for f in range(5)}
+    plan = DatasetPlan("cardio", "clean", [sp], splits, 5, prov)
+    root = write_dataset(plan, tmp_path, CardioSource({"c1": (n, {"ECG": fs})}))
+    idx = load_index(root)
+    sub = idx["subjects"][0]
+    assert "ECG" in sub["channels"], sub.get("absent")
+    assert idx["provenance"]["cardioresp_spec"]["clip"]["ECG"] == CARDIORESP_CLIP["ECG"]
+    assert _cardioresp_spec(["EEG_clean"]) is None
+    c = sub["channels"]["ECG"]
+    arr = np.load(root / c["file"], mmap_mode="r")[c["offset"] : c["offset"] + c["n"]]
+    sps = int(EP * fs)
+    first = sub["window"]["rec_first_epoch"]
+    expect = scaled[: n * sps].reshape(n, sps)[first : first + c["n"]].astype(np.float16)
+    assert np.array_equal(arr.view(np.uint16), expect.view(np.uint16))
+    assert np.abs(arr.astype(np.float32)).max() > 20

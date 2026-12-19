@@ -6,6 +6,7 @@ the writer; the reader / public API (``open_cache``, ``load_night``, ``resample_
 ``cache_only.py``.
 """
 
+from physioex.data.cache_v2.adapters import wav2sleep_input
 from physioex.data.cache_v2.api import load_night, open_cache, resample_night
 from physioex.data.cache_v2.index import (
     SCHEMA,
@@ -46,7 +47,6 @@ __all__ = [
     "CacheV2",
     "load_night",
     "open_cache",
-    "resample_night",
     "CHANNELS",
     "DEFAULT_PROFILE",
     "REQUEST_TO_CHANNEL",
@@ -67,10 +67,12 @@ __all__ = [
     "plan_dataset",
     "profile_dir",
     "readonly_v1_cache",
+    "resample_night",
     "save_index",
     "shard_name",
     "v2_dataset_key",
     "validate_index",
     "verify_manifest",
+    "wav2sleep_input",
     "write_dataset",
 ]
