@@ -94,6 +94,13 @@ def add_dataset_cli_args(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="Override default cache directory.",
     )
+    parser.add_argument(
+        "--cache_only",
+        action="store_true",
+        default=False,
+        help="Read only the v2 cache (<cache_dir>/v2/<dataset>/clean): no raw data, clean "
+        "channels only (EEG_clean, ...). Same as PHYSIOEX_CACHE_ONLY=1.",
+    )
 
 
 def apply_config_overlay(args: argparse.Namespace) -> None:
@@ -125,6 +132,8 @@ def build_dataset_from_args(args: argparse.Namespace):
         sequence_length=args.sequence_length,
         cache_dir=args.cache_dir,
     )
+    if getattr(args, "cache_only", False):
+        ds_kwargs["cache_only"] = True
     if getattr(args, "dataset_root", None) is not None:
         ds_kwargs["root"] = args.dataset_root
 
