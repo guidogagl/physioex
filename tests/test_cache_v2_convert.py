@@ -405,8 +405,12 @@ def test_convert_20s_epochs_30s_rows(tmp_path, monkeypatch):
     arrays = {}
     for req, fs in outs.items():
         x = _rand_f16(rng, (190, int(fs * 30)))  # 30-s rows
-        x[:20] = OUTSIDE
-        x[150:] = OUTSIDE
+        # Phan padding: row r spans [20 r - 5, 20 r + 25] s, so rows 19 and 150 still reach 5 s into
+        # the window [400, 3000]; only rows <= 18 and >= 151 are entirely outside it
+        x[:19] = OUTSIDE
+        x[19, : int(fs * 25)] = OUTSIDE
+        x[151:] = OUTSIDE
+        x[150, int(fs * 5):] = OUTSIDE
         _write_channel(ds, "b", req, x)
         arrays[req.replace("_clean", "")] = x
     with readonly_v1_cache():
