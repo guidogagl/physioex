@@ -68,11 +68,9 @@ def _cache_arm(sid, sig, L):
     # v1 arrays may be bfloat16 (.npy with a void dtype): use the cache's own read-only opener
     reader = types.SimpleNamespace(load_json=lambda p: json.load(open(p)))
     a, _ = ChannelCache.load_memmap(reader, Path(v1_path(sid, sig)))
-    a = np.asarray(a).astype(np.float32)
-    out = np.zeros((L, a.shape[1]), np.float16)
-    k = min(L, a.shape[0])
-    out[:k] = a[:k]
-    return out
+    # as stored: the 1200-epoch grid, no zero extension (cardioresp-experts trained and scored
+    # at most 1200 epochs per night: reference MESA n_epochs 202871)
+    return np.asarray(a).astype(np.float32)[:GRID].astype(np.float16)
 
 
 def night(args):
@@ -132,11 +130,20 @@ def night(args):
         filt = clean[s].unscaled  # cleaned, window-zeroed, physical scale (RobustScale is scale-free)
         nofilt = zero_outside(raw, fs, window)
         A = {
-            "preset": sig[s].astype(np.float16),
+            "preset": sig[s][:GRID].astype(np.float16),
             "win_raw": ad(raw),
             "win_filt": ad(filt),
         }
         A["win_hook"] = ad(clean[s].data.astype(np.float16))  # real v2 path, default clip
+
+        def rec_grid(x):  # diagnostic: window at its recording offset (zeros before), grid from sample 0
+            v = np.array(np.asarray(x, dtype=np.float32)[:b], copy=True)
+            v[:a] = 0.0
+            return wav2sleep_input(v, fs, s).astype(np.float16)
+
+        A["rec_raw"] = rec_grid(raw)
+        hook = clean[s].data.astype(np.float16).astype(np.float32)
+        A["rec_hook"] = rec_grid(hook)
         for c in CLIPS:
             A[f"win_nofilt_c{int(c)}"] = ad(robust_scale(nofilt, c).astype(np.float16))
             A[f"win_full_c{int(c)}"] = ad(robust_scale(filt, c).astype(np.float16))
@@ -227,10 +234,10 @@ def main(argv=None) -> int:
         if args.repro:
             ids = [i for i in elig[s] if s in recs[i]["arms"]]
             p = predict(model, [recs[i]["arms"][s]["cache"] for i in ids], device, bn)
-            res["repro"][s] = kappa([recs[i]["y"].astype(np.int64) for i in ids], p)
+            res["repro"][s] = kappa([recs[i]["y"][:GRID].astype(np.int64) for i in ids], p)
             print(f"REPRO {s} cache all-epochs batch {bn}: {res['repro'][s]}", flush=True)
             p1 = predict(model, [recs[i]["arms"][s]["cache"] for i in ids], device, 1)
-            res["repro"][s + "_batch1"] = kappa([recs[i]["y"].astype(np.int64) for i in ids], p1)
+            res["repro"][s + "_batch1"] = kappa([recs[i]["y"][:GRID].astype(np.int64) for i in ids], p1)
             print(f"REPRO {s} cache all-epochs batch 1: {res['repro'][s + '_batch1']}", flush=True)
         ids = [i for i in gate if "win_raw" in recs[i]["arms"].get(s, {})]
         res["absent"][s] = {i: recs[i]["absent"][s] for i in gate if s in recs[i].get("absent", {})}
@@ -245,7 +252,8 @@ def main(argv=None) -> int:
             common = (e >= first) & (e < end) & (e < GRID) & (e - first < GRID)
             y_all[i] = y
             y_common[i] = np.where(common, y, -1)
-        out = {"cache_all_epochs": kappa([y_all[i] for i in ids], preds["cache"])}
+        out = {"cache_all_epochs": kappa([y_all[i][:GRID] for i in ids], preds["cache"])}
+        dump = {}
         for arm in arms:
             mapped = []
             for i, p in zip(ids, preds[arm]):
@@ -256,14 +264,23 @@ def main(argv=None) -> int:
                     n = min(end - first, GRID, L - first)
                     q[first : first + n] = p[:n]
                 else:
-                    q = p[:L]
+                    q = np.full(L, -1, np.int64)
+                    q[: min(L, len(p))] = p[:L]
                 mapped.append(q)
+            dump[arm] = np.concatenate(mapped).astype(np.int8)
             out[arm] = kappa([y_common[i] for i in ids], mapped)
         base = out["cache"]["median_record_kappa"]
         for arm in arms:
             out[arm]["delta_median_vs_cache"] = out[arm]["median_record_kappa"] - base
             out[arm]["delta_pooled_vs_cache"] = out[arm]["pooled_kappa"] - out["cache"]["pooled_kappa"]
         res["gate"][s] = out
+        np.savez_compressed(
+            args.out.replace(".json", f"_{s}_preds.npz"),
+            y_common=np.concatenate([y_common[i] for i in ids]).astype(np.int8),
+            night=np.concatenate([np.full(len(y_common[i]), k, np.int32) for k, i in enumerate(ids)]),
+            ids=np.array(ids),
+            **dump,
+        )
         for arm, v in out.items():
             print(f"GATE {s} {arm:16s} median {v['median_record_kappa']:.4f} pooled {v['pooled_kappa']:.4f} "
                   f"n={v['n_records']} ep={v['n_epochs']} "
