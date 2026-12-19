@@ -171,6 +171,10 @@ def validate_index(idx: Dict[str, Any], root: Optional[Path] = None) -> None:
         for part in ("train", "valid", "test"):
             if part not in sp:
                 _fail(f"split {f} without {part!r}")
+    for name, v in idx.get("variants", {}).items():
+        missing = [x for x in v.get("subjects", []) if x not in seen]
+        if missing or "splits" not in v:
+            _fail(f"variant {name!r}: unknown subjects {missing[:3]} or no splits")
     if root is not None:
         import numpy as np
 

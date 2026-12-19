@@ -203,6 +203,8 @@ def test_write_layout_offsets_index(tmp_path):
     assert by["s1"]["events_line"] == 0 and '"onset_sec": 1.0' in lines[0]
     assert '"events": []' in lines[by["s2"]["events_line"]]
     assert by["s1"]["clean_level"] == "rich"
+    assert by["s1"]["events_source"] is True and by["s2"]["events_source"] is False
+    assert "variants" not in idx
     assert verify_manifest(root) == []
     modes = {(p.stat().st_mode & 0o777) for p in root.iterdir()}
     assert len(modes) == 1  # index/events/MANIFEST not left at mkstemp's 0600
@@ -268,6 +270,35 @@ def test_append_adds_shards_keeps_offsets(tmp_path):
     bad.provenance["labels_revision"] = 2
     with pytest.raises(ValueError, match="labels_revision"):
         write_dataset(bad, tmp_path, FakeSource(NIGHTS), append=True)
+
+
+def test_variant_shares_folder(tmp_path):
+    first = {k: NIGHTS[k] for k in ("s1", "s2")}
+    root = write_dataset(_fake_plan(first), tmp_path, FakeSource(first))
+    base_splits = load_index(root)["splits"]
+    sub = {k: NIGHTS[k] for k in ("s2", "s3")}
+    vp = _fake_plan(sub)
+    vp.variant = "fake_site_b"
+    write_dataset(vp, tmp_path, FakeSource(sub), append=True)
+    idx = load_index(root)
+    assert [s["id"] for s in idx["subjects"]] == ["s1", "s2", "s3"]
+    assert idx["splits"] == base_splits  # default variant untouched
+    assert idx["variants"]["fake_site_b"]["subjects"] == ["s2", "s3"]
+    assert idx["variants"]["fake_site_b"]["splits"]["0"]["test"] == ["s3"]
+    validate_index(idx, root)
+
+
+def test_v2_dataset_key():
+    from physioex.data.cache_v2 import v2_dataset_key
+
+    class A:
+        DATASET_NAME = "hsp_site_x"
+        labels_cache_name = "hsp_challenge"
+
+    class B:
+        DATASET_NAME = "hmc"
+
+    assert v2_dataset_key(A) == "hsp_challenge" and v2_dataset_key(B) == "hmc"
 
 
 def test_limits_refuse_before_writing(tmp_path):

@@ -59,6 +59,7 @@ from physioex.data.cache_v2.layout import (
     partial_name,
     profile_dir,
     profile_hash,
+    v2_dataset_key,
     samples_per_epoch,
     shard_name,
 )
@@ -112,6 +113,10 @@ class SubjectSource:
     def events(self, subject_id: str) -> List[Dict[str, Any]]:
         """Events as dicts (``physioex.data.events.event_to_dict``), original times."""
         return []
+
+    def events_source(self, subject_id: str) -> Optional[bool]:
+        """Whether the event annotation source existed (None: unknown, the writer uses ``bool(events)``)."""
+        return None
 
     def subject_info(self, subject_id: str) -> Dict[str, Any]:
         """Extra per-subject fields known after :meth:`signals` (e.g. ``clean_level``)."""
@@ -241,6 +246,14 @@ class DatasetSource(SubjectSource):
 
         return events_to_dicts(self.ds._load_or_compute_events(self._specs[subject_id]))
 
+    def events_source(self, subject_id: str) -> Optional[bool]:
+        from physioex.data.base import BasePhysioDataset
+
+        if type(self.ds)._read_subject_events is BasePhysioDataset._read_subject_events:
+            return False  # the dataset has no event reader
+        lp = self._specs[subject_id].label_path
+        return bool(lp is not None and Path(lp).exists())
+
     def subject_info(self, subject_id: str) -> Dict[str, Any]:
         return dict(self._info.pop(subject_id, {}))
 
@@ -305,6 +318,8 @@ class DatasetPlan:
     n_folds: int
     provenance: Dict[str, Any]
     source: Optional[SubjectSource] = None
+    #: instance ``DATASET_NAME``; differs from ``dataset`` (the folder key) for HSP site/cohort variants
+    variant: Optional[str] = None
 
     @property
     def kept(self) -> List[SubjectPlan]:
@@ -420,6 +435,12 @@ def plan_dataset(
 
     ds = dataset
     ep = float(ds.epoch_length_sec)
+    if str(ds.DATASET_NAME).endswith("_wearwin") or str(
+        getattr(ds, "cache_name", "")
+    ).endswith("_wearwin"):
+        raise ValueError(
+            f"{ds.DATASET_NAME}: *_wearwin shifts the time origin and is not a v2 alias (§5.6)"
+        )
     if channels is None:
         requests = [CHANNEL_TO_REQUEST[c] for c in NIGHT_CLEANER_CHANNELS]
     else:
@@ -510,13 +531,14 @@ def plan_dataset(
         "source": "built",
     }
     return DatasetPlan(
-        dataset=ds.DATASET_NAME,
+        dataset=v2_dataset_key(ds),
         profile=profile,
         subjects=subjects,
         splits=splits,
         n_folds=len(splits),
         provenance=provenance,
         source=source,
+        variant=str(ds.DATASET_NAME),
     )
 
 
@@ -579,6 +601,8 @@ def _write_subject(task) -> Dict[str, Any]:
         sig = source.signals(sp.id)
         res["info"] = source.subject_info(sp.id)
         res["events"] = _jsonable(list(source.events(sp.id)))
+        es = source.events_source(sp.id)
+        res["events_source"] = bool(res["events"]) if es is None else bool(es)
         for ch, (path, off) in assign.items():
             fs = sp.channels[ch]
             if ch not in sig:
@@ -743,6 +767,7 @@ def write_dataset(
                 raise ValueError(
                     f"{root}: cannot append, provenance {k!r} differs ({a!r} in the index, {b!r} in the plan)"
                 )
+    is_default = plan.variant is None or plan.variant == plan.dataset
     old_ids = {s["id"] for s in old_idx["subjects"]} if old_idx else set()
     todo = [s for s in plan.subjects if s.id not in old_ids]
     shard = _next_shard(root) if old_idx else 0
@@ -900,6 +925,7 @@ def write_dataset(
                 if k != "clean_level":
                     e[k] = _jsonable(v)
             e["events_line"] = len(ev_lines)
+            e["events_source"] = bool(r.get("events_source", False))
             ev_lines.append(
                 json.dumps(
                     {"id": s.id, "events": r.get("events", [])}, default=_json_default
@@ -928,9 +954,17 @@ def write_dataset(
         },
         "raw_fingerprint": fp,
         "subjects": entries,
-        "splits": plan.splits,
+        "splits": plan.splits if is_default or not old_idx else old_idx["splits"],
         "n_folds": int(plan.n_folds),
     }
+    variants = dict(old_idx.get("variants", {})) if old_idx else {}
+    if not is_default:
+        variants[plan.variant] = {
+            "subjects": [s.id for s in plan.subjects],
+            "splits": plan.splits,
+        }
+    if variants:
+        idx["variants"] = variants
     if old_idx:
         idx["updated_utc"] = datetime.now(timezone.utc).isoformat()
     validate_index(idx, root)

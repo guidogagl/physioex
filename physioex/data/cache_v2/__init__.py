@@ -21,6 +21,7 @@ from physioex.data.cache_v2.layout import (
     fs_token,
     profile_dir,
     shard_name,
+    v2_dataset_key,
 )
 from physioex.data.cache_v2.writer import (
     ChannelSignal,
@@ -60,6 +61,7 @@ __all__ = [
     "readonly_v1_cache",
     "save_index",
     "shard_name",
+    "v2_dataset_key",
     "validate_index",
     "verify_manifest",
     "write_dataset",

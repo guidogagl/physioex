@@ -71,6 +71,16 @@ _SHARD_RE = re.compile(
 )
 
 
+def v2_dataset_key(dataset) -> str:
+    """Folder key of a dataset (§5.6): ``labels_cache_name`` (``LABELS_CACHE_NAME or CACHE_NAME or DATASET_NAME``).
+
+    One folder per label source; variants sharing labels and signals (HSP site/cohort) share it and are
+    told apart by ``index.json["variants"]``.
+    """
+    key = getattr(dataset, "labels_cache_name", None)
+    return str(key or dataset.DATASET_NAME)
+
+
 def default_root() -> Path:
     """``$PHYSIOEX_CACHE_DIR/v2`` (``~/.cache/physioex/v2`` when the variable is unset)."""
     base = os.environ.get("PHYSIOEX_CACHE_DIR", os.path.expanduser("~/.cache/physioex"))
