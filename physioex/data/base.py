@@ -169,6 +169,20 @@ class BasePhysioDataset(Dataset):
         """Directory name of the label and event cache."""
         return self.LABELS_CACHE_NAME or self.cache_name
 
+    @property
+    def clean_night_cache_name(self) -> str:
+        """Directory name of the cleaned night (``NIGHT_<tag>`` and its outputs).
+
+        A cleaned night depends on the recording and on the night window, which comes from the labels. It is
+        keyed on the class attributes, not on the overridable properties: variants that set ``CACHE_NAME``
+        (site, group or cohort filters of one release) share the night of that cache; variants that read
+        other annotations (``LABELS_CACHE_NAME``) get their own; aliases that only override the
+        ``cache_name`` property (e.g. the ``*_wear`` / ``*_wearwin`` readers of downstream repos) keep
+        ``DATASET_NAME`` and so read the night of the dataset they extend. A plain dataset uses
+        ``DATASET_NAME``, as before.
+        """
+        return self.LABELS_CACHE_NAME or self.CACHE_NAME or self.DATASET_NAME
+
     def __init__(
         self,
         root: Optional[str] = None,
@@ -932,7 +946,7 @@ class BasePhysioDataset(Dataset):
         night = None
         if self.cache_enabled:
             mpath = self.cache.signal_meta_path(
-                self.DATASET_NAME, sid, f"NIGHT_{tag}", "night"
+                self.clean_night_cache_name, sid, f"NIGHT_{tag}", "night"
             )
             meta = self.cache.load_json(mpath) if mpath.exists() else None
             if meta is not None and meta.get("outputs"):
@@ -941,7 +955,7 @@ class BasePhysioDataset(Dataset):
                     for name, fs in meta["outputs"].items():
                         arr, _ = self.cache.load_memmap(
                             self.cache.signal_path(
-                                self.DATASET_NAME, sid, f"{name}_{tag}", "night"
+                                self.clean_night_cache_name, sid, f"{name}_{tag}", "night"
                             )
                         )
                         outs[name] = (np.asarray(arr, dtype=np.float64), float(fs))
@@ -962,7 +976,7 @@ class BasePhysioDataset(Dataset):
                     for name, (x, fs) in (night.outputs.items() if self.CACHE_CLEAN_NIGHT else ()):
                         self.cache.atomic_save_array(
                             self.cache.signal_path(
-                                self.DATASET_NAME, sid, f"{name}_{tag}", "night"
+                                self.clean_night_cache_name, sid, f"{name}_{tag}", "night"
                             ),
                             np.asarray(x, dtype=np.float32),
                             {"fs": fs, "cleaner": cleaner.spec()},
