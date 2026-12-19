@@ -241,7 +241,6 @@ def window_check(
     rec_end: int,
     epoch_sec: float,
     clip: Optional[float] = None,
-    row_sec: Optional[float] = None,
 ) -> Optional[str]:
     """Is the array consistent with the stored window? None if yes, else the reason.
 
@@ -254,13 +253,8 @@ def window_check(
     n = mm.shape[0]
     lo_full = int(math.floor(float(window_s[0]) / epoch_sec))
     hi_full = int(math.ceil(float(window_s[1]) / epoch_sec))
-    # rows wider than the stride (MASS 20-s epochs, 30-s rows) reach (row - epoch) / 2 seconds into
-    # the neighbouring epochs: the first rows entirely outside the window lie that much further out
-    pad = 0
-    if row_sec is not None and float(row_sec) > float(epoch_sec):
-        pad = int(math.ceil((float(row_sec) - float(epoch_sec)) / 2.0 / float(epoch_sec)))
     consts = set()
-    for r in (lo_full - 1 - pad, hi_full + pad):
+    for r in (lo_full - 1, hi_full):
         if 0 <= r < n:
             row = np.asarray(mm[r]).view(np.uint16)
             if (row != row[0]).any():
@@ -587,7 +581,6 @@ def plan_conversion(
                     sp.rec_end_epoch,
                     ep,
                     clip=pipe_clip(v.pipe_spec),
-                    row_sec=dataset_row_sec(ds),
                 )
                 if why:
                     rebuild[sid] = f"window:{ch}:{why}"

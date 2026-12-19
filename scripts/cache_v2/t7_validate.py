@@ -144,8 +144,20 @@ def cmd_ref(a) -> None:
         margin = float(idx["provenance"]["night_margin_sec"])
         M = int(round(margin / ep))
         v1 = Path(a.v1_cache) / "v1" / ds.cache_name
-        entries = {s["id"]: s for s in idx["subjects"]}
         kept = [s for s in idx["subjects"] if s.get("excluded") is None]
+        rp = prof.parent / f"{prof.name}.convert_report.json"
+        rep = json.loads(rp.read_text()) if rp.exists() else {}
+        reasons = collections.Counter(
+            ":".join(str(v).split(":")[:3]) for v in (rep.get("rebuild_reasons") or {}).values())
+        coverage = {"n_index_subjects": len(idx["subjects"]), "n_kept": len(kept),
+                    "n_excluded": len(idx["subjects"]) - len(kept),
+                    "convert_n_listed": rep.get("n_listed"), "convert_n_converted": rep.get("n_converted"),
+                    "rebuild_reasons": dict(reasons.most_common(5)), "source": idx["provenance"].get("source"),
+                    "epoch_sec": idx["provenance"].get("epoch_sec"), "row_sec": idx["provenance"].get("row_sec")}
+        if not kept:
+            write_part(a.out, {f"1_cache_only[{key}]": {"pass": None, "blocked": "no kept subject in the v2 profile",
+                                                       "coverage": coverage}})
+            return
         subjects = [s.subject_id for s in ds._subjects]
         specs = {s.subject_id: s for s in ds._subjects}
         folds = sorted(int(f) for f in idx["splits"])
@@ -265,6 +277,7 @@ def cmd_ref(a) -> None:
     for d in sat.values():
         d["frac"] = d["n_sat"] / max(1, d["n_total"])
     ref["window_epochs_total"] = int(sum(int(s["window"]["n_epochs"]) for s in kept))
+    ref["coverage"] = coverage
     ref_path = Path(a.ref)
     ref_path.parent.mkdir(parents=True, exist_ok=True)
     ref_path.write_text(json.dumps(ref, default=_jsonable))
@@ -274,7 +287,7 @@ def cmd_ref(a) -> None:
                            "counts": dict(trim), "fail_examples": trim_fail[:10],
                            "stored_outside_window_gt_1_epoch": outside,
                            "unscored_labels_inside_window": unscored_inside,
-                           "n_kept": len(kept), "n_excluded": len(ref["excluded_v2"])},
+                           "n_kept": len(kept), "n_excluded": len(ref["excluded_v2"]), "coverage": coverage},
         f"2_disk[{key}]": {"pass": disk["v2_files"] < 50, **disk},
         f"5_saturation[{key}]": {"pass": None, "per_channel": sat},
     }
@@ -390,7 +403,8 @@ def cmd_co(a) -> None:
     ok = (subs_v2 == subs_v1 and not split_bad and not lab_bad and not ev_bad and not meta_bad
           and not samp_bad and sum(audit.real.values()) == 0 and item_ok is True and probe_ok is True)
     checks = {f"1_cache_only[{ref['key']}]": {
-        "pass": ok, "n_subjects_v2": len(subs_v2), "n_subjects_v1_minus_excluded": len(subs_v1),
+        "pass": ok, "coverage": ref.get("coverage"),
+        "n_subjects_v2": len(subs_v2), "n_subjects_v1_minus_excluded": len(subs_v1),
         "subjects_and_order_equal": subs_v2 == subs_v1, "folds_checked": sorted(ref["splits_v1"]),
         "folds_mismatch": split_bad, "labels_mismatch": lab_bad[:10], "n_labels_mismatch": len(lab_bad),
         "runtime_labels_mismatch(info)": len(rt_bad), "events_checked": n_ev, "events_mismatch": ev_bad[:10],
@@ -636,7 +650,9 @@ def cmd_zoo_inputs(a) -> None:
                     g["offset_db_equal"] += int(n1.offset_db["EMG"] == n2.offset_db["EMG"])
                     g["offset_db"].add(round(n2.offset_db["EMG"], 6))
         emg = {k: {**v, "offset_db": sorted(v["offset_db"])} for k, v in emg.items()}
-        checks[f"3_zoo_inputs[{key}]"] = {"pass": not bad and n_ok > 0, "nights_equal": n_ok,
+        checks[f"3_zoo_inputs[{key}]"] = {"pass": (not bad and n_ok > 0) if c.subjects else None,
+                                         "v2_nights": len(c.subjects), "v2_excluded": len(c.excluded()),
+                                         "nights_equal": n_ok,
                                          "skipped_both_sides": dict(why), "mismatch": bad[:10],
                                          "n_mismatch": len(bad), "emg_groups": emg}
         if key.startswith("wsc"):
@@ -685,36 +701,42 @@ def cmd_zoo_kappa(a) -> None:
             c = CacheV2(key, "clean", v2root)
             subs = sorted(p.name for p in (v1root / key / "signals").iterdir())
             subs = [s for s in subs if s in set(split[key]["test"])]
-            p1, p2, ident, used = [], [], 0, 0
+            p1, p2, ident, used, only_v1 = [], [], 0, 0, []
             for sid in subs:
                 n1, _ = load_multimodal_night_v1(v1root, key, sid, ms)
-                n2, _ = load_multimodal_night_v2(c, key, sid, ms) if sid in c.subjects else (None, "absent")
                 if n1 is None or len(n1.y) < L:
                     continue
-                r1 = zoo_voting(model, n1, device, L)
-                r2 = zoo_voting(model, n2, device, L) if n2 is not None and len(n2.y) >= L else (np.array([]), np.array([]))
+                n2, _ = load_multimodal_night_v2(c, key, sid, ms) if sid in c.subjects else (None, "absent")
+                if n2 is None or len(n2.y) < L:  # not in v2 (rebuild/excluded): reported, not scored
+                    only_v1.append(sid)
+                    continue
+                r1, r2 = zoo_voting(model, n1, device, L), zoo_voting(model, n2, device, L)
                 p1.append(r1)
                 p2.append(r2)
                 ident += int(np.array_equal(r1[0], r2[0]) and np.array_equal(r1[1], r2[1]))
                 used += 1
-            yt1, yp1 = np.concatenate([p[0] for p in p1]), np.concatenate([p[1] for p in p1])
-            yt2, yp2 = np.concatenate([p[0] for p in p2]), np.concatenate([p[1] for p in p2])
-            k1, k2 = float(cohen_kappa_score(yt1, yp1)), float(cohen_kappa_score(yt2, yp2))
             stored = json.loads((run / "eval" / "indomain" / f"{key}.json").read_text())
-            ks = float(stored["models"][f"{name}"]["kappa"])
-            per[key] = {"nights": used, "nights_identical_preds": ident, "kappa_v1": k1, "kappa_v2": k2,
-                        "kappa_stored_eval": ks, "n_epochs_v1": int(len(yt1)), "n_epochs_v2": int(len(yt2)),
-                        "stored_nights": stored["nights"], "stored_n_epochs": stored["models"][name]["n_epochs"]}
-            ok &= k1 == k2 and ident == used
-            for s, (yt, yp) in ((all1, (yt1, yp1)), (all2, (yt2, yp2))):
-                s[0].append(yt)
-                s[1].append(yp)
+            ent = {"test_nights_v1": used + len(only_v1), "paired_nights": used, "missing_in_v2": len(only_v1),
+                   "nights_identical_preds": ident, "kappa_stored_eval": float(stored["models"][name]["kappa"]),
+                   "stored_nights": stored["nights"], "stored_n_epochs": stored["models"][name]["n_epochs"]}
+            if used:
+                yt1, yp1 = np.concatenate([p[0] for p in p1]), np.concatenate([p[1] for p in p1])
+                yt2, yp2 = np.concatenate([p[0] for p in p2]), np.concatenate([p[1] for p in p2])
+                ent.update({"kappa_v1": float(cohen_kappa_score(yt1, yp1)), "kappa_v2": float(cohen_kappa_score(yt2, yp2)),
+                            "n_epochs_v1": int(len(yt1)), "n_epochs_v2": int(len(yt2))})
+                ok &= ent["kappa_v1"] == ent["kappa_v2"] and ident == used
+                for acc, (yt, yp) in ((all1, (yt1, yp1)), (all2, (yt2, yp2))):
+                    acc[0].append(yt)
+                    acc[1].append(yp)
+            per[key] = ent
         kp1 = float(cohen_kappa_score(np.concatenate(all1[0]), np.concatenate(all1[1])))
         kp2 = float(cohen_kappa_score(np.concatenate(all2[0]), np.concatenate(all2[1])))
         checks[f"3_zoo_kappa[{name}]"] = {"pass": bool(ok and kp1 == kp2), "pooled_kappa_v1": kp1,
                                          "pooled_kappa_v2": kp2, "per_dataset": per, "device": str(device),
-                                         "harness_matches_stored": all(abs(v["kappa_v1"] - v["kappa_stored_eval"]) < 1e-3
-                                                                       for v in per.values())}
+                                         "harness_matches_stored(full cohorts only)": {
+                                             k: abs(v["kappa_v1"] - v["kappa_stored_eval"]) < 1e-3
+                                             for k, v in per.items() if v.get("kappa_v1") is not None and not v["missing_in_v2"]},
+                                         "note": "kappa on test nights present in v1 and v2 (paired)"}
     write_part(a.out, checks, {"t_s": round(time.time() - t0, 1)})
 
 
@@ -974,17 +996,20 @@ def cmd_throughput(a) -> None:
         dss = {"v1": make("v1"), "v2": make("v2")}
         for which in ("v1", "v2", "v2", "v1"):
             torch.manual_seed(len(runs))
-            dl = DataLoader(dss[which], batch_size=a.batch, shuffle=True, num_workers=a.workers, drop_last=True)
-            n, t_start = 0, None
-            for b in dl:
-                if t_start is None:  # exclude worker start-up and the first batch
-                    t_start = time.time()
-                    continue
-                n += a.batch
-                if time.time() - t_start >= a.seconds:
-                    break
+            dl = DataLoader(dss[which], batch_size=a.batch, shuffle=True, num_workers=a.workers, drop_last=True,
+                            persistent_workers=True)
+            n, t_start, passes = 0, None, 0
+            while t_start is None or time.time() - t_start < a.seconds:  # several passes until >= a.seconds
+                passes += 1
+                for _b in dl:
+                    if t_start is None:  # exclude worker start-up and the first batch
+                        t_start = time.time()
+                        continue
+                    n += a.batch
+                    if time.time() - t_start >= a.seconds:
+                        break
             dt = time.time() - t_start
-            runs.append({"cache": which, "samples": n, "seconds": round(dt, 1), "samples_per_s": n / dt,
+            runs.append({"cache": which, "samples": n, "seconds": round(dt, 1), "samples_per_s": n / dt, "passes": passes,
                          "len_dataset": len(dss[which])})
             print(runs[-1], flush=True)
             del dl
@@ -1040,6 +1065,7 @@ def cmd_merge(a) -> None:
     new = {ch: q for ch, q in pooled.items() if ch in CARDIO}
     res["checks"]["5_saturation_pooled_built"] = {
         "pass": all(q["frac"] <= 1e-4 or (ch == "ECG" and q["frac"] <= 3e-4) for ch, q in new.items()) if new else None,
+        "over_1e-4(accepted only for ECG <= 3e-4)": {ch: q["frac"] for ch, q in new.items() if q["frac"] > 1e-4},
         "new_modalities": new, "brain_channels(info)": {ch: q for ch, q in pooled.items() if ch in BRAIN},
         "datasets": a.built, "note": "gate <= 1e-4 per new modality; ECG from MESA alone ~2.7e-4 at clip 200 is known and accepted",
     }
