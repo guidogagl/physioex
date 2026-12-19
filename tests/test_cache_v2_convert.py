@@ -424,3 +424,50 @@ def test_convert_20s_epochs_30s_rows(tmp_path, monkeypatch):
         np.testing.assert_array_equal(got.view(np.uint16), arrays[ch][20:150].view(np.uint16))
     # a 30-s dataset keeps no row_sec key (existing indexes unchanged)
     assert provenance_row_sec({"epoch_sec": 30.0}) == 30.0
+
+
+def test_cardio_hook_real_t3_signature(tmp_path, syn):
+    """The shipped hook is ``cardioresp_clean_outputs(dataset, spec, requests=None, clip=None)``: no
+    ``absent`` keyword, absent channels come back as ``ChannelSignal(None, fs, absent=...)``.
+    Before the fix every night lost its cardio channels as ``failed:TypeError``."""
+    from physioex.data.cache_v2.writer import ChannelSignal
+
+    ds, _arrays = syn
+    seen = {}
+
+    def t3_hook(dataset, spec, requests=None, clip=None):
+        sid = spec.subject_id
+        seen[sid] = dataset._night_window(spec)
+        x = np.random.default_rng(len(sid)).normal(size=SYN[sid][1] * 200 * 30).astype(np.float32)
+        return {"ECG": ChannelSignal(x, 200.0), "THX": ChannelSignal(None, 25.0, absent="flat_frac=0.63")}
+
+    with readonly_v1_cache():
+        root, rep = convert_dataset(
+            ds, tmp_path / "v2", cardio=True, cardio_hook=t3_hook,
+            cardio_fs=lambda d, s: {"ECG": 200.0, "THX": 25.0},
+        )
+    assert seen["a"] == tuple(STORED["a"])
+    by = {s["id"]: s for s in load_index(root)["subjects"]}
+    for sid in ("a", "b"):
+        assert "ECG" in by[sid]["channels"], by[sid].get("absent")
+        assert by[sid]["absent"] == {"THX": "flat_frac=0.63"}
+
+
+def test_envelope_chin_needs_no_emg(tmp_path, syn):
+    """Sleep-EDF: chin already an envelope -> the cleaner writes EMG_ENV only (note 'envelope at
+    ... Hz, not cleaned'); the converter must not ask for an EMG array."""
+    from physioex.data.cache_v2.convert import read_v1_subject
+
+    ds, _arrays = syn
+    tag = _tag(ds)
+    p = ds.cache.signal_meta_path(ds.DATASET_NAME, "b", f"NIGHT_{tag}", "night")
+    meta = json.loads(p.read_text())
+    emg = ds.cache.signal_path(ds.cache_name, "b", f"EMG_clean_{tag}", V1_PIPE_HASH)
+    for f in emg.parent.iterdir():
+        f.unlink()
+    meta["outputs"] = {}
+    assert read_v1_subject(ds, "b", tag, EP).rebuild == "missing:EMG"
+    meta["diagnostics"]["chin"] = {"note": "envelope at 1.0 Hz, not cleaned"}
+    p.write_text(json.dumps(meta))
+    v = read_v1_subject(ds, "b", tag, EP)
+    assert v.rebuild is None and "EMG" not in v.channels and "EMG_ENV" in v.channels

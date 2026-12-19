@@ -184,11 +184,15 @@ def read_v1_subject(ds, sid: str, tag: str, epoch_sec: float) -> V1Subject:
     produced = set((meta.get("outputs") or {}).keys())
     # cleaner derivation -> outputs it yields (NightCleaner v3); base.py stores the resolved labels
     resolved = (meta.get("diagnostics") or {}).get("resolved") or {}
+    chin_note = str(((meta.get("diagnostics") or {}).get("chin") or {}).get("note", ""))
     for key, label in resolved.items():
         if label:
-            produced.update(
-                CHANNEL_TO_REQUEST[c] for c in RESOLVED_TO_CHANNELS.get(key, ())
-            )
+            chs = RESOLVED_TO_CHANNELS.get(key, ())
+            if key == "chin" and chin_note.startswith("envelope"):
+                # chin already an envelope (Sleep-EDF, fs < 25): the cleaner passes it through as
+                # EMG_ENV only and produces no EMG (cleaning/night.py, step 7)
+                chs = ("EMG_ENV",)
+            produced.update(CHANNEL_TO_REQUEST[c] for c in chs)
     for ch in NIGHT_CLEANER_CHANNELS:
         req = CHANNEL_TO_REQUEST[ch]
         phys = f"{req}_{tag}"
@@ -361,11 +365,19 @@ def call_cardio_hook(
     """Run the hook with ``window`` as the night window; returns (outputs, absent reasons)."""
     absent: Dict[str, str] = {}
     params = inspect.signature(hook).parameters
+    takes_kw = any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
+    # the T3 hook ``cardioresp_clean_outputs(dataset, spec, requests=None, clip=None)`` reports
+    # absent channels as ``ChannelSignal(None, fs, absent=...)``, not through an ``absent`` dict
+    kw = {"absent": absent} if ("absent" in params or takes_kw) else {}
     if "window" in params:
-        out = hook(ds, spec, absent=absent, window=window)
+        out = hook(ds, spec, window=window, **kw)
     else:
-        out = hook(_StoredWindow(ds, window), spec, absent=absent)
-    return dict(out or {}), absent
+        out = hook(_StoredWindow(ds, window), spec, **kw)
+    out = dict(out or {})
+    for ch, s in out.items():
+        if isinstance(s, ChannelSignal) and s.absent and ch not in absent:
+            absent[ch] = s.absent
+    return out, absent
 
 
 # ----------------------------------------------------------------------------------------------
