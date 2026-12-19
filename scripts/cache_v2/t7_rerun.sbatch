@@ -17,10 +17,10 @@ echo "== convert mass 5"
 $PY -m physioex.data.cache_v2.convert --dataset mass --dataset-kwargs '{"cohort": 5}' --out $O --workers 16 --max-gb 200 --max-files 200 2>/dev/null | tail -1 | cut -c1-300
 $V quota --label rerun_after_write --out $T7/parts/quota_rerun_after_write.json
 NORAW=/nonexistent/t7-no-raw
-rm -f $T7/parts/co_mass_ss0*.json $T7/parts/ref_mass_ss0*.json $T7/refs/mass_ss0*.json
+rm -f $T7/parts/co_mass_ss0*.json $T7/parts/ref_mass_ss0*.json $T7/refs/mass_ss0*.json $T7/refs/mesa.json
 run_ds() {
-  local key=$1 ds=$2 kw=$3
-  $V ref --dataset $ds --kw "$kw" --cache-dir $T7/cache --ref $T7/refs/$key.json --out $T7/parts/ref_$key.json > $T7/logs_ref_$key.txt 2>&1
+  local key=$1 ds=$2 kw=$3 sf=${4:-}
+  $V ref --dataset $ds --kw "$kw" ${sf:+--subjects-file $sf} --cache-dir $T7/cache --ref $T7/refs/$key.json --out $T7/parts/ref_$key.json > $T7/logs_ref_$key.txt 2>&1
   echo "ref $key rc=$?"; tail -1 $T7/logs_ref_$key.txt
   if [ -f $T7/refs/$key.json ]; then
     PHYSIOEX_CACHE_ONLY=1 PHYSIOEX_DATA=$NORAW $V co --cache-dir $T7/cache --ref $T7/refs/$key.json --out $T7/parts/co_$key.json > $T7/logs_co_$key.txt 2>&1
@@ -28,6 +28,7 @@ run_ds() {
   fi
 }
 for n in 1 2 3 4 5; do run_ds mass_ss0$n mass "{\"cohort\": $n}" & done
+run_ds mesa mesa '{}' $T7/mesa_ids.txt &
 wait
 echo "== zoo inputs + emg"
 $V zoo-inputs --datasets mass_ss01 mass_ss02 mass_ss03 mass_ss04 mass_ss05 wsc_visit1 --zoo-copy $ZC --zoo-runs $ZRUNS \

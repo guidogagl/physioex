@@ -230,11 +230,13 @@ def cmd_ref(a) -> None:
             unscored_inside += int((full_cur[lo:hi] < 0).sum())
         # 200 random (subject, channel, epoch) from plain np.load of the v1 files
         rng = np.random.default_rng(a.seed)
-        pool = [s for s in kept if s["id"] in specs and s["channels"]]
+        # brain channels only: the cardiorespiratory ones have no v1 counterpart (checked by the gate)
+        pool = [s for s in kept if s["id"] in specs and set(s["channels"]) & set(BRAIN)]
         samples = []
         for _ in range(a.n_samples):
             s = pool[int(rng.integers(len(pool)))]
-            ch = sorted(s["channels"])[int(rng.integers(len(s["channels"])))]
+            chs = sorted(set(s["channels"]) & set(BRAIN))
+            ch = chs[int(rng.integers(len(chs)))]
             e = int(rng.integers(int(s["window"]["n_epochs"])))
             f = v1 / "signals" / s["id"] / f"{ch}_clean_{tag}" / PIPE / "signal.npy"
             row = np.load(f, mmap_mode="r")[int(s["window"]["rec_first_epoch"]) + e]
