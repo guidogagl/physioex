@@ -33,6 +33,7 @@ import inspect
 import json
 import logging
 import math
+import re
 import sys
 import time
 from dataclasses import dataclass, field
@@ -231,13 +232,15 @@ def window_check(
     rec_first: int,
     rec_end: int,
     epoch_sec: float,
+    clip: Optional[float] = None,
 ) -> Optional[str]:
     """Is the array consistent with the stored window? None if yes, else the reason.
 
     The cleaner writes 0 outside the window it was run with and RobustScale maps those zeros to one
     constant, so the rows entirely outside the stored window (``floor(w0/ep)-1`` and ``ceil(w1/ep)``,
     when inside the array) must each hold a single value, the same on both sides; the first and last
-    kept rows must not be single-valued. Compared as uint16 bits.
+    kept rows must not be single-valued, unless that value is ``±clip`` (RobustScale saturation, seen
+    on 10 Hz EMG envelopes) and not the outside constant. Compared as uint16 bits.
     """
     n = mm.shape[0]
     lo_full = int(math.floor(float(window_s[0]) / epoch_sec))
@@ -254,7 +257,19 @@ def window_check(
     for r in sorted({rec_first, rec_end - 1}):
         row = np.asarray(mm[r]).view(np.uint16)
         if (row == row[0]).all():
-            return f"inside_constant:row{r}"
+            v = float(row[:1].view(np.float16)[0])
+            saturated = clip is not None and abs(v) == float(np.float16(clip))
+            if not saturated or int(row[0]) in consts:
+                return f"inside_constant:row{r}"
+    return None
+
+
+def pipe_clip(pipe_spec: Optional[Sequence[str]]) -> Optional[float]:
+    """``clip`` of the RobustScale step of a v1 pipe spec (``RobustScale(clip=20,...)`` -> 20.0)."""
+    for step in pipe_spec or ():
+        m = re.search(r"RobustScale\(.*?clip=([0-9.eE+-]+)", str(step))
+        if m:
+            return float(m.group(1))
     return None
 
 
@@ -543,6 +558,7 @@ def plan_conversion(
                     sp.rec_first_epoch,
                     sp.rec_end_epoch,
                     ep,
+                    clip=pipe_clip(v.pipe_spec),
                 )
                 if why:
                     rebuild[sid] = f"window:{ch}:{why}"

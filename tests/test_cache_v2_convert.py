@@ -11,7 +11,9 @@ from physioex.data.cache_v2.convert import (
     convert_dataset,
     dtype_census,
     npy_header,
+    pipe_clip,
     report_path,
+    window_check,
 )
 from physioex.data.cache_v2.writer import readonly_v1_cache, verify_manifest
 from physioex.data.cleaning.night import CLEAN_CHANNELS
@@ -126,6 +128,10 @@ def _fake_v1(ds, tmp_path):
             if sid == "g" and req == "EMG_ENV_clean":
                 continue
             x = _v1_array(rng, sid, n_sig, fs)
+            if sid == "a" and req == "EMG_ENV_clean":
+                x[199] = np.float16(
+                    20.0
+                )  # last kept row saturated at the clip: still valid
             dtype = "float32" if (sid == "d" and req == "EMG_clean") else "float16"
             _write_channel(ds, sid, req, x, dtype)
             arrays[(sid, req.replace("_clean", ""))] = x
@@ -331,3 +337,25 @@ def test_census_and_npy_header(tmp_path, syn):
     p = next(d.rglob(f"EEG_clean_*/{V1_PIPE_HASH}/signal.npy"))
     shape, dt = npy_header(p)
     assert dt == np.float16 and shape == np.load(p, mmap_mode="r").shape
+
+
+def test_window_check_rule():
+    x = np.random.default_rng(3).normal(size=(10, 30)).astype(np.float16)
+    x[:2] = np.float16(-0.5)
+    x[8:] = np.float16(-0.5)
+    w = (60.0, 240.0)  # rows 2..7 kept, rows 1 and 8 fully outside
+    assert window_check(x, w, 2, 8, 30.0) is None
+    y = x.copy()
+    y[1, 3] = 1.0
+    assert window_check(y, w, 2, 8, 30.0) == "outside_not_constant:row1"
+    y = x.copy()
+    y[8:] = np.float16(-0.25)
+    assert window_check(y, w, 2, 8, 30.0) == "outside_values_differ"
+    y = x.copy()
+    y[7] = np.float16(-0.5)  # zero-filled inside the window
+    assert window_check(y, w, 2, 8, 30.0, clip=20.0) == "inside_constant:row7"
+    y[7] = np.float16(20.0)  # saturated at the clip
+    assert window_check(y, w, 2, 8, 30.0) == "inside_constant:row7"
+    assert window_check(y, w, 2, 8, 30.0, clip=20.0) is None
+    assert pipe_clip(["NanToZero()", "RobustScale(clip=20,eps=1e-06,k=1.349)"]) == 20.0
+    assert pipe_clip(["NanToZero()"]) is None

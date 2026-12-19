@@ -22,6 +22,7 @@ from pathlib import Path
 import numpy as np
 
 PIPE = "702cb90947921189"
+CLIP = 20.0  # RobustScale(clip=20) of pipe 702cb909
 CHS = ("EEG", "EOG", "EMG", "EMG_ENV", "LEG_L", "LEG_R")
 RESOLVED = {
     "eeg": ("EEG",),
@@ -55,6 +56,7 @@ def main() -> None:
     groups = collections.Counter()
     n_chan_nights = 0
     n_window_checked = 0
+    n_inside_saturated = 0
     n_epochs_total = 0
 
     def fail(kind, sid, msg=""):
@@ -167,8 +169,15 @@ def main() -> None:
             if len(vals) > 1:
                 fail("outside_values_differ", sid, ch)
             for r in {lo, lo + n - 1}:
-                if len(np.unique(np.asarray(ref[r]).view(np.uint16))) == 1:
-                    fail("inside_constant", sid, f"{ch} row {r}")
+                u = np.unique(np.asarray(ref[r]).view(np.uint16))
+                if len(u) == 1:
+                    val = float(u.astype(np.uint16).view(np.float16)[0])
+                    if abs(val) == CLIP and int(u[0]) not in vals:
+                        n_inside_saturated += (
+                            1  # RobustScale clip saturation, not zero-fill
+                        )
+                    else:
+                        fail("inside_constant", sid, f"{ch} row {r}")
             n_window_checked += 1
 
     out = {
@@ -183,6 +192,7 @@ def main() -> None:
         "groups": dict(sorted(groups.items())),
         "labels_checked": ds is not None,
         "channel_nights_window_checked": n_window_checked,
+        "inside_rows_saturated_at_clip": n_inside_saturated,
         "n_rebuild_entries": sum(
             1
             for s in idx["subjects"]
