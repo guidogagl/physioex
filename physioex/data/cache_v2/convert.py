@@ -589,25 +589,37 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = ap.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    from physioex.data.cache_v2.writer import Limits, readonly_v1_cache
     from physioex.data.datasets import get_dataset
-    from physioex.data.steps.normalize import clean_pipelines
 
     requests = [CHANNEL_TO_REQUEST[c] for c in NIGHT_CLEANER_CHANNELS]
     t0 = time.time()
-    with readonly_v1_cache():
-        cls = get_dataset(args.dataset)
+    cls = get_dataset(args.dataset)
+    orig = cls.__dict__.get("_list_subjects")
+    if args.subjects_file:
+        # class-level patch (restored at exit): the instance keeps an importable class, which
+        # forkserver workers unpickle by reference; they never list subjects again
+        keep_set = {ln.strip() for ln in Path(args.subjects_file).read_text().splitlines() if ln.strip()}
+        base_list = cls._list_subjects
+
+        def _list(self):
+            return [s for s in base_list(self) if s.subject_id in keep_set]
+
+        cls._list_subjects = _list
+    try:
+        return _run(args, cls, requests, t0)
+    finally:
         if args.subjects_file:
-            keep = [ln.strip() for ln in Path(args.subjects_file).read_text().splitlines() if ln.strip()]
-            keep_set = set(keep)
-            orig = cls._list_subjects
+            if orig is None:
+                del cls._list_subjects
+            else:
+                cls._list_subjects = orig
 
-            class _Subset(cls):  # type: ignore[misc, valid-type]
-                def _list_subjects(self):
-                    return [s for s in orig(self) if s.subject_id in keep_set]
 
-            _Subset.__name__ = cls.__name__
-            cls = _Subset
+def _run(args, cls, requests, t0) -> int:
+    from physioex.data.cache_v2.writer import Limits, readonly_v1_cache
+    from physioex.data.steps.normalize import clean_pipelines
+
+    with readonly_v1_cache():
         ds = cls(
             root=args.root,
             channels=requests,
