@@ -173,15 +173,19 @@ class BasePhysioDataset(Dataset):
     def clean_night_cache_name(self) -> str:
         """Directory name of the cleaned night (``NIGHT_<tag>`` and its outputs).
 
-        A cleaned night depends on the recording and on the night window, which comes from the labels. It is
-        keyed on the class attributes, not on the overridable properties: variants that set ``CACHE_NAME``
-        (site, group or cohort filters of one release) share the night of that cache; variants that read
-        other annotations (``LABELS_CACHE_NAME``) get their own; aliases that only override the
-        ``cache_name`` property (e.g. the ``*_wear`` / ``*_wearwin`` readers of downstream repos) keep
-        ``DATASET_NAME`` and so read the night of the dataset they extend. A plain dataset uses
+        Keyed on the class attributes, not on the overridable properties: variants that set ``CACHE_NAME``
+        (site, group or cohort filters of one release) share the night of that cache; aliases that only
+        override the ``cache_name`` property (e.g. the ``*_wear`` / ``*_wearwin`` readers of downstream
+        repos) keep ``DATASET_NAME`` and so read the night of the dataset they extend. A plain dataset uses
         ``DATASET_NAME``, as before.
+
+        Known issue: the night window comes from the labels, so a variant on other annotations
+        (``LABELS_CACHE_NAME``, e.g. ``hsp_challenge`` caisr) should have its own night. It does not, on
+        purpose: the processed clean channels are still keyed by ``cache_name``, so splitting only the night
+        would re-clean every night into a new folder while still reading the old channels. Split both
+        together, or neither.
         """
-        return self.LABELS_CACHE_NAME or self.CACHE_NAME or self.DATASET_NAME
+        return self.CACHE_NAME or self.DATASET_NAME
 
     def __init__(
         self,
