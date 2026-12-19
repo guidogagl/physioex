@@ -93,8 +93,7 @@ class _NotFoundFilter(logging.Filter):
 
     def filter(self, record):  # noqa: A003
         return not (
-            record.name.startswith("physioex.data.datasets")
-            and "not found" in record.getMessage()
+            record.name.startswith("physioex.data") and "not found" in record.getMessage()
         )
 
 
@@ -115,8 +114,10 @@ def wrap_init(init):
             kwargs["root"] = NO_RAW_ROOT
         tok = _NO_RAW.set(True)
         flt = _NotFoundFilter()
-        lg = logging.getLogger("physioex.data.datasets")
-        handlers = [h for h in logging.getLogger().handlers] + list(lg.handlers)
+        lg = logging.getLogger("physioex.data")
+        handlers = [h for h in logging.getLogger().handlers]
+        for n in ("physioex", "physioex.data", "physioex.data.datasets"):
+            handlers += logging.getLogger(n).handlers
         if logging.lastResort is not None:
             handlers.append(logging.lastResort)  # used when no handler is configured
         for h in handlers:
