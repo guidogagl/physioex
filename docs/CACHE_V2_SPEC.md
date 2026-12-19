@@ -168,6 +168,22 @@ All cleaning of the new channels is label-free and runs on the whole night; then
 statistics basis as the brain channels; then scale, cast, slice (§5.2). dtype float16 always (no
 `recommended_dtype()`).
 
+**T3 calibration** (Sofia job 1777811, 60 random nights per cohort, MESA / SHHS-1 / CCSHS / WSC visit 1;
+PPG only in MESA and CCSHS). Saturated fraction = share of the inside-window samples with
+`|RobustScale(clip=inf)| >= clip`, pooled over the kept nights. Defaults in `CARDIORESP_CLIP`: the
+smallest clip with a pooled fraction <= 1e-4.
+
+| channel | kept / nights | 20 | 50 | 100 | 200 | 500 | clip |
+|---|---|---|---|---|---|---|---|
+| ECG | 240 / 240 | 7.3e-3 | 1.1e-3 | 3.0e-4 | 9.6e-5 | 3.3e-5 | **200** |
+| PPG | 120 / 120 | 4.1e-4 | 8.5e-5 | 5.1e-6 | 0 | 0 | **50** |
+| THX | 234 / 240 | 3.6e-3 | 5.7e-4 | 7.2e-5 | 1.0e-5 | 1.7e-8 | **100** |
+| ABD | 234 / 240 | 2.4e-3 | 7.2e-4 | 2.2e-4 | 8.9e-7 | 0 | **200** |
+
+ECG R peaks reach 100-200 robust sd (MESA alone is 2.7e-4 at 200). The flat rule (§5.5) is applied in
+the wav2sleep physical scale (ECG mV, PPG / belts divided by the header half range; `read_channel`
+returns voltages in µV): 6 THX and 6 ABD nights of 240 are absent (`flat_frac`), no ECG.
+
 ### 5.5 Flat / absent rule
 
 A channel is absent for a subject (no entry, no data) when the whole-night signal before scaling has

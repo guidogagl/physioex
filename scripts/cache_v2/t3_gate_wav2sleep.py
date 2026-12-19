@@ -154,7 +154,13 @@ def predict(model, xs, device, batch: int):
         t = torch.zeros(len(chunk), n_max, chunk[0].shape[1])
         for k, x in enumerate(chunk):
             t[k, : len(x)] = torch.from_numpy(np.asarray(x, dtype=np.float32))
-        with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16, enabled=device.type == "cuda"):
+        em = torch.zeros(len(chunk), n_max, dtype=torch.bool)
+        for k, x in enumerate(chunk):
+            em[k, : len(x)] = True
+        # the experts were trained and tested inside padding_mask (padding-invariant instance norm)
+        from cardioresp_experts.models.padmask import padding_mask
+
+        with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16, enabled=device.type == "cuda"), padding_mask(em.to(device)):
             p = model(t.to(device)).float().argmax(-1).cpu().numpy()
         out += [p[k, : len(x)] for k, x in enumerate(chunk)]
     return out
@@ -223,6 +229,9 @@ def main(argv=None) -> int:
             p = predict(model, [recs[i]["arms"][s]["cache"] for i in ids], device, bn)
             res["repro"][s] = kappa([recs[i]["y"].astype(np.int64) for i in ids], p)
             print(f"REPRO {s} cache all-epochs batch {bn}: {res['repro'][s]}", flush=True)
+            p1 = predict(model, [recs[i]["arms"][s]["cache"] for i in ids], device, 1)
+            res["repro"][s + "_batch1"] = kappa([recs[i]["y"].astype(np.int64) for i in ids], p1)
+            print(f"REPRO {s} cache all-epochs batch 1: {res['repro'][s + '_batch1']}", flush=True)
         ids = [i for i in gate if "win_raw" in recs[i]["arms"].get(s, {})]
         res["absent"][s] = {i: recs[i]["absent"][s] for i in gate if s in recs[i].get("absent", {})}
         arms = list(recs[ids[0]]["arms"][s])
