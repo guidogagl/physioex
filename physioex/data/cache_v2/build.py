@@ -71,6 +71,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument(
         "--limit-subjects", type=int, default=None, help="first N subjects only (tests)"
     )
+    ap.add_argument(
+        "--subjects", default=None, help="comma-separated subject ids only (tests)"
+    )
+    ap.add_argument(
+        "--start-method", default="forkserver", choices=["forkserver", "spawn", "fork"]
+    )
     args = ap.parse_args(argv)
 
     logging.basicConfig(
@@ -92,15 +98,20 @@ def main(argv: Optional[List[str]] = None) -> int:
     t0 = time.time()
     with readonly_v1_cache():
         cls = get_dataset(args.dataset)
-        if args.limit_subjects:
-            orig = cls._list_subjects
+        keep = set(args.subjects.split(",")) if args.subjects else None
+        orig = cls.__dict__.get("_list_subjects")
+        if args.limit_subjects or keep:
+            # class-level patch during construction only: the instance keeps an importable class
+            # (forkserver workers unpickle it by reference)
+            base_list = cls._list_subjects
 
-            class _Limited(cls):  # type: ignore[misc, valid-type]
-                def _list_subjects(self):
-                    return orig(self)[: args.limit_subjects]
+            def _list(self):
+                subs = base_list(self)
+                if keep:
+                    subs = [s for s in subs if s.subject_id in keep]
+                return subs[: args.limit_subjects] if args.limit_subjects else subs
 
-            _Limited.__name__ = cls.__name__
-            cls = _Limited
+            cls._list_subjects = _list
         ds = cls(
             root=root,
             channels=requests,
@@ -110,6 +121,11 @@ def main(argv: Optional[List[str]] = None) -> int:
             cache_enabled=not args.no_v1_cache,
             **json.loads(args.dataset_kwargs),
         )
+        if args.limit_subjects or keep:
+            if orig is None:
+                del cls._list_subjects
+            else:
+                cls._list_subjects = orig
         t1 = time.time()
         plan = plan_dataset(ds, profile=args.profile, channels=requests)
         t2 = time.time()
@@ -119,7 +135,12 @@ def main(argv: Optional[List[str]] = None) -> int:
             min_free_bytes=int(args.min_free_gb * 1e9),
         )
         out = write_dataset(
-            plan, args.out, n_workers=args.workers, limits=limits, append=args.append
+            plan,
+            args.out,
+            n_workers=args.workers,
+            limits=limits,
+            append=args.append,
+            start_method=args.start_method,
         )
     t3 = time.time()
     n_ex = sum(1 for s in plan.subjects if s.excluded)
