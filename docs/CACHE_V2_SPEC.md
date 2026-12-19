@@ -1,0 +1,251 @@
+# physioex cache v2 — specification
+
+Status: frozen for implementation (branch `cache-v2`, 19.12.2026). Every task of the cache-v2 plan codes
+against this document. Changes need a new revision of this file.
+
+## 1. Purpose
+
+One default on-disk cache for physioex 2.x that
+
+1. is read **without the raw data** (cache-only mode);
+2. offers the **clean channels** of every supported sensor: EEG, EOG, EMG, EMG_ENV, LEG_L, LEG_R (NightCleaner
+   v3, existing) and ECG, PPG, THX, ABD (new, minimal cleaning);
+3. stores each dataset in **a few packed `.npy` memmaps** instead of ~30 files per night;
+4. is **bit-identical** to the v1 clean cache (`702cb90947921189`) inside the night window, so the current
+   model-zoo inputs do not change;
+5. stores **only the night window**: from 30 min before the first sleep epoch to 30 min after the last one.
+
+Out of scope: SpO2, POS, SOUND, HR, ACCEL, TEMP, airflow (can be added later as optional channels); model-
+specific transforms (STFT, dB, asinh, wav2sleep resampling: runtime, in the consumer); deleting v1.
+
+The v1 code path is not modified: v2 lives in `physioex/data/cache_v2/`, plus targeted fixes in `base.py`
+and `cache.py` listed in §8.
+
+## 2. Measured facts this spec relies on (Sofia, 19.12.2026)
+
+| fact | evidence |
+|---|---|
+| v1 clean window = `NightCleaner` diagnostics `window_s`, computed by `BaseDataset._night_window` (`base.py` on `feat/clean-all`): lights-off/on (else first/last scored epoch) intersected with [first sleep epoch − 1800 s, last sleep epoch end + 1800 s] | code |
+| `window_s` equals the label-derived window in 48/54 nights (9 datasets, 6 each); the 6 differences are all HMC, which has lights markers in seconds (not epoch-aligned, e.g. `[41.81, 22324.59]`) | `outputs/lab-infra/2026-12-19_cleanup/t0_window.py` |
+| `window_s` is stored in `signals/<subj>/NIGHT_<tag>/night/signal.meta.json` → `diagnostics.window_s` | read |
+| outside the window the clean channel is **not zero** in v1: the cleaner writes zeros, then RobustScale maps them to the constant `-median/scale` | t0_window.py (`nz` = whole night) |
+| RobustScale statistics skip exact zeros, and subsample with stride `max(1, len // 2_000_000)` of the **whole-night** array | `steps/normalize.py:135` |
+| signal epoch count and label count can differ by one (WSC, MASS: signal = labels + 1) | t0_window.py |
+| EEG/EOG clean are written at 100 Hz (cleaner works at `fs=100`, band 0.3–35 Hz); EMG/EMG_ENV/LEG clean at the native rate, which varies inside a dataset (WSC: 269 nights at 100 Hz, 31 at 200 Hz) | meta files |
+| clean-channel coverage per dataset: see §9 | P0 manifests |
+
+## 3. Directory layout
+
+```
+$PHYSIOEX_CACHE_DIR/v2/<DATASET_NAME>/<profile>/
+  index.json
+  labels.i8.npy                 # int8, all kept nights concatenated, -1 = unscored
+  events.jsonl                  # one JSON object per kept subject, in index order, also when empty
+  <CHANNEL>@<fs>.f16.npy        # float16, shape (n_epochs_total, fs*30); e.g. EEG@100, EMG@125, EMG@200
+  <CHANNEL>@<fs>.f16.<NNN>.npy  # append shards (NNN = 001, 002, ...) for subjects added later
+  MANIFEST.sha256               # sha256 of every file above except itself
+```
+
+- `<profile>` = `clean` for the default profile. A user-defined preprocessing writes under `p-<hash12>`,
+  where `hash12` is the first 12 hex chars of sha256 over the profile spec (§5.3).
+- `<CHANNEL>` names: `EEG`, `EOG`, `EMG`, `EMG_ENV`, `LEG_L`, `LEG_R`, `ECG`, `PPG`, `THX`, `ABD`.
+- `<fs>` is written without decimals when integral (`100`, `256`); otherwise with `p` for the point
+  (`128p5`).
+- Every array file is a genuine `.npy` (numpy header), opened with `np.load(path, mmap_mode="r")`.
+  Files are written once (temporary name, `fsync`, atomic rename) and never modified in place; appends go
+  to a new shard.
+- A dataset therefore has `3 + n_channel_fs_groups × n_shards + 1` files (target < 50).
+
+## 4. `index.json`
+
+```json
+{
+  "schema": "physioex-cache-v2",
+  "schema_version": 1,
+  "dataset": "wsc_visit1",
+  "profile": "clean",
+  "created_utc": "...",
+  "provenance": {
+    "physioex_version": "2.1.0", "physioex_sha": "<git sha or null>",
+    "cleaner_spec": "NightCleaner:<tag>", "pipe_hash": "702cb90947921189",
+    "pipe_spec": ["NanToZero()", "RobustScale(clip=20,eps=1e-06,k=1.349)"],
+    "dtype": "float16", "labels_revision": 3, "epoch_sec": 30.0,
+    "night_margin_sec": 1800.0, "source": "built" | "converted-v1"
+  },
+  "raw_fingerprint": {"<relative raw path>": <size in bytes>, "...": 0},
+  "subjects": [
+    {
+      "id": "wsc-visit1-57122",
+      "excluded": null,
+      "external_meta": {"age": 51, "sex": "M"},
+      "header": {"duration_sec": 30930.0, "available_channels": ["..."], "channel_fs": {}, "patient_meta": {}},
+      "window": {"rec_first_epoch": 78, "n_epochs": 951, "window_s": [2340.0, 30840.0]},
+      "labels": {"offset": 0, "n": 951},
+      "channels": {
+        "EEG": {"file": "EEG@100.f16.npy", "offset": 0, "n": 951, "fs": 100.0},
+        "EMG": {"file": "EMG@200.f16.npy", "offset": 0, "n": 951, "fs": 200.0}
+      },
+      "clean_level": "poor",
+      "events_line": 0
+    }
+  ],
+  "splits": {"0": {"train": ["..."], "valid": ["..."], "test": ["..."]}, "1": {}, "2": {}, "3": {}, "4": {}},
+  "n_folds": 5
+}
+```
+
+Rules:
+- `subjects` is in the **canonical order** = the order of `BaseDataset._subjects` at build time. A cache-only
+  dataset iterates subjects in this order.
+- `splits` stores the **result** of `get_splits(fold)` for every fold the dataset supports (default 0..4;
+  datasets with fixed benchmark folds store theirs). Cache-only `get_splits` returns these lists unchanged,
+  restricted to non-excluded subjects. This reproduces every dataset-specific split override exactly.
+- `external_meta` = `SubjectSpec.external_meta` (only the CSV fields physioex already attaches; audit Q8).
+- `header` = the cached EDF header fields `probe()` returns, so `probe()` and channel resolution work
+  without raw.
+- `raw_fingerprint` = size in bytes of every raw file the subject was built from (audit Q2: size only, no
+  hashing). Used only to report staleness when the raw is present; ignored in cache-only mode.
+- `labels_revision` is part of the provenance of **signals and labels**: the window depends on the labels.
+  If the dataset class has a higher `LABELS_REVISION` than the index, the whole profile is stale.
+- Excluded subjects keep their entry with `"excluded": "<reason>"` (`no_sleep`, `no_labels`, `failed:<msg>`)
+  and no `window`/`labels`/`channels`.
+- A channel absent for a subject has no key in `channels` (never a zero array).
+
+## 5. Contents
+
+### 5.1 The night window (physical trim)
+
+- `window_s = BaseDataset._night_window(spec)` (unchanged v1 definition, including lights markers).
+- Epoch range kept: `rec_first_epoch = floor(window_s[0] / 30)`,
+  `rec_end_epoch = ceil(window_s[1] / 30)`, then clipped to `[0, min(n_signal_epochs, n_label_epochs))`
+  of **that** subject (signal and labels share the same range; the extra signal epoch of WSC/MASS is
+  dropped). `n_epochs = rec_end_epoch - rec_first_epoch`.
+- If `_night_window` is None or the subject has no sleep epoch (`labels > 0`): `excluded = "no_sleep"`.
+- Labels are sliced to the same range. `_trim_excess_wake` is then a no-op on v2 data and is not applied
+  again (labels inside the window are stored as read, with `-1` only where unscored).
+- Events keep their **original times** (seconds from recording start); the reader converts with
+  `rec_first_epoch * 30`. Events entirely outside the window are kept in `events.jsonl` (they are few and
+  needed for whole-record statistics).
+
+### 5.2 Scale: compute on the whole night, then slice
+
+To stay bit-identical with v1 (and between converted and newly built datasets), the per-night pipeline
+(`NanToZero` + `RobustScale(clip=20)`) runs **on the full-length night** exactly as v1 does (cleaner output
+zero outside the window, statistics over the whole array with v1's zero-skipping and stride), then the
+result is cast to float16 and sliced to the window. This is a known quirk (the stride depends on recording
+length) kept on purpose for compatibility; changing it is deferred to the model-zoo plan.
+
+### 5.3 Profiles
+
+- `clean` (default): channels of §5.4 with the pipe `702cb90947921189` (`clean_pipelines()` in
+  `steps/normalize.py`) for the NightCleaner channels and the pipes of §5.4 for the new ones.
+- `p-<hash12>`: any `{channel: PreprocessingPipeline}` mapping the user passes; hash over the sorted
+  `(channel, source channel request, pipeline.spec())` list plus `epoch_sec` and `night_margin_sec`.
+  The same writer/reader is used.
+
+### 5.4 Channel contract (profile `clean`)
+
+| channel | source | cleaning | fs stored | scale | absent if |
+|---|---|---|---|---|---|
+| EEG, EOG | NightCleaner v3 outputs `EEG_clean`, `EOG_clean` | as v1 | 100 | RobustScale clip 20 | not produced by the cleaner |
+| EMG, EMG_ENV, LEG_L, LEG_R | NightCleaner v3 | as v1 | native (as v1 `fs_out`) | RobustScale clip 20 | idem |
+| ECG | raw ECG lead resolved by the dataset (`ECG` modality) | `cleaning/cardioresp.py`: NaN→0, mains notch (`notch_mains`), baseline removal (high-pass 0.5 Hz, zero phase); polarity unchanged | native | RobustScale, clip chosen by T3 so that the saturated fraction is ≤ 1e-4 | flat (§5.5) |
+| PPG | raw pleth (`PPG` modality) | NaN→0, band-pass 0.1–8 Hz zero phase (wider than the wav2sleep preset), flat/saturated stretches set to 0 | native | idem | flat |
+| THX, ABD | respiratory belts (`RESP` modality, thoracic / abdominal) | NaN→0, band-pass 0.05–5 Hz zero phase | native | idem | flat |
+
+All cleaning of the new channels is label-free and runs on the whole night before scaling and trimming
+(same order as §5.2). dtype float16 always (no `recommended_dtype()`).
+
+### 5.5 Flat / absent rule
+
+A channel is absent for a subject (no entry, no data) when the whole-night signal before scaling has
+`std < 1e-3` (PPGSleep rule) or more than 20 % of its epochs inside the window have `std < 1e-3`
+(clinical `flat_epoch_frac`). The decision and the fraction are written in the subject entry as
+`"absent": {"ECG": "flat_frac=0.63"}`.
+
+## 6. Writer
+
+1. For each subject (parallel, one process per subject): compute everything in §5, write per-subject
+   temporaries `tmp/<subject>/<CHANNEL>@<fs>.npy`, `labels.npy`, `events.json`, `entry.json`.
+2. `pack` (single process): concatenate temporaries in canonical subject order into the shard files of §3,
+   fill offsets, write `index.json` and `MANIFEST.sha256` atomically, delete `tmp/`.
+3. Append: build temporaries for new subjects only, pack into `.<NNN>` shards, rewrite `index.json`
+   (subjects appended in canonical order of the new listing; existing offsets unchanged).
+4. Before writing, check free space and files against the caller's limits; refuse when the estimate
+   (`n_epochs × fs × 30 × 2 bytes` summed) exceeds them.
+5. Events are written for every subject, also when the list is empty (audit Q7).
+
+## 7. Reader and public API
+
+```python
+from physioex.data.cache_v2 import open_cache, load_night, CacheOnlyError
+c = open_cache(dataset="wsc_visit1", profile="clean", root=None)  # root default $PHYSIOEX_CACHE_DIR
+c.subjects            # kept subject ids, canonical order
+c.splits(fold)        # (train, valid, test) from index
+x, fs = c.signal(subject, "EEG")       # memmap (n_epochs, fs*30) float16, read-only, zero-copy
+y = c.labels(subject)                   # int8 (n_epochs,)
+ev = c.events(subject)                  # list of dicts, times relative to the window start
+load_night(dataset, subject, channel, profile="clean")  # convenience
+resample_night(x, fs_in, fs_out)        # whole-night or overlapping windows; wraps cleaning.night.resample
+```
+
+- Cache-only mode: `BaseDataset(..., cache_only=True)` or `PHYSIOEX_CACHE_ONLY=1` or CLI `--cache_only`.
+  The dataset reads subjects, splits, headers, labels, events and signals only from `index.json` and the
+  shards; any access to the raw raises `CacheOnlyError` naming the dataset, subject and missing item
+  (header, labels at the current revision, channel, profile).
+- Handles: one memmap per shard file per process, opened lazily, reopened after fork (no LRU needed).
+- v1 stays readable; when both exist the dataset uses v2 if the requested profile is present.
+
+## 8. Fixes outside `cache_v2/`
+
+- NIGHT meta key: `DATASET_NAME` vs `cache_name` mismatch in `_clean_night` (`base.py`), so that `_wear`
+  and other aliases find their clean night.
+- dtype in the pipeline: v2 writes float16 always; v1 keeps `recommended_dtype()` (unchanged behaviour).
+- `base.py:658`: empty events are cached (also in v1).
+- Datasets missing from `feat/clean-all`: LeuvenSleepEpilepsyChildren reader (`feat/lsec-dataset`
+  `c5c250a`) is merged into `cache-v2`.
+
+## 9. Clean-channel coverage in v1 (nights with the channel; P0 manifests, 19.12.2026)
+
+| dataset | EEG | EOG | EMG | EMG_ENV | LEG_L | LEG_R |
+|---|---|---|---|---|---|---|
+| abc baseline / m09 / m18 | 49 / 43 / 40 | same | same | same | – | – |
+| alzheimers ad / hc | 37 / 32 | same | same | same | – | 27 / 9 |
+| ccshs | 504 | 504 | 504 | 504 | 481 | 481 |
+| cfs | 722 | 722 | 722 | 722 | – | – |
+| chat baseline / followup / nonrandomized | 453 / 406 / 776 | same | 452 / 406 / 776 | same as EMG | – | – |
+| dcsm | 255 | 255 | 255 | 255 | 255 | 255 |
+| dreams | 18 | 18 | 18 | – | – | – |
+| hmc | 151 | 151 | 151 | 151 | – | – |
+| hpap | 241 | 241 | 233 | 233 | 227 | 227 |
+| hsp_challenge / hsp_i0003 | 6453 / 8464 | same | 6405 / 8464 | same as EMG | – | – |
+| lsec | 175 | 175 | 175 | 175 | 175 | 175 |
+| mass_ss01 … ss05 | 53 / 19 / 62 / 40 / 26 | same | same | same | ss01: 53 | ss01: 53 |
+| mesa | 2056 | 2056 | 2056 | 2056 | 2056 | – |
+| mnc cnc / dhc / ssc | 78 / 83 / 768 | same | 78 / 82 / 768 | same as EMG | – | – |
+| mros | 2895 | 2895 | 2895 | 2895 | 2895 | 2895 |
+| parkinsons nap hoa / pd, night hoa / pd | 34 / 37 / 40 / 46 | same | same | same | – | – |
+| pats baseline / followup | 497 / 232 | same | same | same | – | – |
+| shhs_visit1 / visit2 | 5793 / 2651 | same | same | same | – | – |
+| sleepedf | 153 | 153 | – | 153 | – | – |
+| wsc_visit1 / visit2 | 1122 / 757 | same | 1121 / 756 | same as EMG | 1122 / 757 | – |
+
+Missing clean caches (built in the final rebuild phase, not in this plan): STAGES, RASP, the remaining
+PATS/CHAT parts, MNC DHC mains check, 12 failed nights (8 PATS, 4 HSP). Cardiorespiratory coverage is
+produced by T3/T7 on the validation datasets and by the final rebuild elsewhere.
+
+## 10. Acceptance (validation datasets: HMC, DCSM, WSC subset with both EMG rates, MASS read-only)
+
+1. v1 vs v2 with and without raw: same subjects and order, same `get_splits` folds 0–4, labels equal inside
+   the window, 200 random samples bit-identical inside the window, events realigned, metadata equal.
+2. Trim: first and last sleep epoch lie 60 epochs from the stored bounds (or at the recording edge, or at
+   the lights markers); no stored epoch lies outside `window_s` by more than one epoch.
+3. Cache-only negatives: missing header, stale labels revision, missing channel, missing profile →
+   `CacheOnlyError` naming the item.
+4. Zoo: `lstm-gru` and `tf-tf` (MASS, branch `39-zoo` code through a temporary adapter outside physioex)
+   give the same test κ on v1 and v2.
+5. Cardioresp: a `cardioresp-experts` ECG and a PPG checkpoint on MESA test, fed through a runtime
+   wav2sleep adapter from the v2 clean channels, within 0.01 κ of the same checkpoint on the wav2sleep cache.
+6. Mixed EMG rate (WSC): same samples and same zoo `offset_db` as v1 for 100 Hz and 200 Hz nights.
+7. < 50 files per dataset; DataLoader throughput ≥ v1.
+8. Saturated fraction ≤ 1e-4 per new modality with the chosen clip.
