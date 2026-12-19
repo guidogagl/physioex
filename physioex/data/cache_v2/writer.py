@@ -128,16 +128,19 @@ def cardioresp_clean_outputs(
 ) -> Dict[str, ChannelSignal]:
     """Hook for ``ECG_clean``/``PPG_clean``/``THX_clean``/``ABD_clean`` (§5.4).
 
-    TODO(T3): wire ``physioex.data.cleaning.cardioresp`` here: clean the whole night, zero outside
-    ``window_s``, scale, and return ``{"ECG": ChannelSignal(scaled, fs, unscaled=pre_scale), ...}``.
-    Until then the cardiorespiratory channels are skipped.
+    See :func:`physioex.data.cleaning.cardioresp.cardioresp_clean_outputs` (imported lazily: that
+    module imports :class:`ChannelSignal` from here).
     """
-    return {}
+    from physioex.data.cleaning import cardioresp
+
+    return cardioresp.cardioresp_clean_outputs(dataset, spec, requests)
 
 
 def cardioresp_channel_fs(dataset, spec, requests: Sequence[str]) -> Dict[str, float]:
-    """Plan-pass companion of :func:`cardioresp_clean_outputs` (TODO(T3)): stored fs per channel."""
-    return {}
+    """Plan-pass companion of :func:`cardioresp_clean_outputs`: stored (native) fs, header only."""
+    from physioex.data.cleaning import cardioresp
+
+    return cardioresp.cardioresp_channel_fs(dataset, spec, requests)
 
 
 class DatasetSource(SubjectSource):

@@ -19,7 +19,7 @@ Everything here is label-free and runs on the whole night at the native sampling
    (:data:`CARDIORESP_CLIP`, calibrated on MESA / SHHS-1 / CCSHS / WSC so that the saturated
    fraction inside the window is at most 1e-4).
 
-The output is the **full-length** night, already scaled; outside the window it holds one constant
+The hook (:func:`cardioresp_clean_outputs`) returns the **full-length** night, already scaled; outside the window it holds one constant
 (the scaled value of the zeros, ``-median / s``, as in v1). The v2 writer casts it to float16 and
 slices it to the window (§5.2). It must not be scaled again.
 
@@ -28,7 +28,7 @@ Runtime adapters to model inputs (e.g. wav2sleep) live in ``physioex.data.cache_
 
 from __future__ import annotations
 
-from typing import Dict, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 from scipy.signal import butter, sosfiltfilt
@@ -175,70 +175,110 @@ def _physical_scale(x: np.ndarray, channel: str, header: dict) -> np.ndarray:
         log.setLevel(level)
 
 
-def cardioresp_clean_outputs(
-    dataset,
-    spec,
-    absent: Optional[Dict[str, str]] = None,
-    clip: Optional[Dict[str, float]] = None,
-    scale: bool = True,
-) -> Dict[str, Tuple[np.ndarray, float]]:
-    """Clean ECG / PPG / THX / ABD of one night, for the v2 writer (hook called by T2).
+def physical_gain(channel: str, header: dict) -> float:
+    """Multiplicative part of :func:`_physical_scale` for a ``read_channel`` signal (µV for voltages).
 
-    Args:
-        dataset: a ``BasePhysioDataset``; the raw channels are resolved with its own preferences
-            (``_channel_preferences_for``) from the requests of :data:`CARDIORESP_REQUESTS`, as
-            ``wav2sleep_preset()`` requests them, and read with ``_read_subject_channel``.
-        spec: the subject's ``SubjectSpec``.
-        absent: optional dict filled with ``{channel: reason}`` for every channel left out
-            (``"not_resolved"``, ``"read_error"``, ``"no_window"`` or the §5.5 reason).
-        clip: per-channel clip override (default :data:`CARDIORESP_CLIP`).
-        scale: False returns the filtered, window-zeroed signal before RobustScale.
-
-    Returns:
-        ``{"ECG": (x, fs), ...}`` for the channels present and not flat. ``x`` is the **full-length**
-        night from sample 0 of the recording at the native ``fs``, set to exactly 0 outside
-        ``dataset._night_window(spec)`` before scaling and already RobustScaled (float32; the
-        outside is then one constant): the writer casts it to float16 and slices it to the
-        window; it must not apply another scale on top.
+    ECG -> mV, PPG / belts -> divided by the header half range (no centring, so a zero-mean
+    filtered signal stays zero-mean and the zeros outside the window stay 0). 1.0 when unknown.
     """
+    from physioex.data.readers.edf import _unit_scale_to_uv
+
+    g = 1.0 / _unit_scale_to_uv(str(header.get("physical_dimension", "")))
+    if channel == "ECG":
+        from physioex.data.steps.scale import PhysicalScale
+
+        f = PhysicalScale._MV_FACTORS.get(str(header.get("physical_dimension", "")).strip().lower())
+        return g * (f if f is not None else 1.0)
+    try:
+        half = abs(float(header["physical_max"]) - float(header["physical_min"])) / 2.0
+    except (KeyError, TypeError, ValueError):
+        return g
+    return g / half if half > 0 else g
+
+
+def _requested_channels(requests: Optional[Sequence[str]]) -> List[str]:
+    """``ECG_clean`` / ``ECG`` requests -> stored names, in :data:`CARDIORESP_REQUESTS` order."""
+    if requests is None:
+        return list(CARDIORESP_REQUESTS)
+    want = {str(r)[: -len("_clean")] if str(r).endswith("_clean") else str(r) for r in requests}
+    unknown = want - set(CARDIORESP_REQUESTS)
+    if unknown:
+        raise ValueError(f"not cardiorespiratory channels: {sorted(unknown)}")
+    return [ch for ch in CARDIORESP_REQUESTS if ch in want]
+
+
+def _resolve(dataset, spec, names: Sequence[str]):
+    """Resolved raw channels (or None) for ``names``, with the dataset's own preferences."""
     from physioex.data.readers.edf import resolve_channels
 
-    absent = {} if absent is None else absent
-    clip = dict(CARDIORESP_CLIP, **(clip or {}))
-    window = dataset._night_window(spec)
-    if window is None:
-        absent.update({ch: "no_window" for ch in CARDIORESP_REQUESTS})
-        return {}
     header = dataset._header_for(spec)
-    names = list(CARDIORESP_REQUESTS)
     resolved = resolve_channels(
-        [CARDIORESP_REQUESTS[ch] for ch in names],
+        [CARDIORESP_REQUESTS[ch] for ch in CARDIORESP_REQUESTS],  # always the same claim order
         header.available_channels,
         header.channel_fs,
         preferences=dataset._channel_preferences_for(spec),
         allow_missing=True,
     )
+    byname = dict(zip(CARDIORESP_REQUESTS, resolved))
+    return [(ch, byname[ch]) for ch in names]
+
+
+def cardioresp_channel_fs(dataset, spec, requests: Optional[Sequence[str]] = None) -> Dict[str, float]:
+    """Stored (native) fs per resolvable channel, from the EDF header only (no signal read).
+
+    Plan-pass companion of :func:`cardioresp_clean_outputs` for the v2 writer.
+    """
+    return {ch: float(rc.fs_in) for ch, rc in _resolve(dataset, spec, _requested_channels(requests)) if rc is not None}
+
+
+def cardioresp_clean_outputs(dataset, spec, requests: Optional[Sequence[str]] = None, clip: Optional[Dict[str, float]] = None):
+    """Clean ECG / PPG / THX / ABD of one night for the v2 writer (§5.4).
+
+    Args:
+        dataset: a ``BasePhysioDataset``; raw channels are resolved with its own preferences
+            (``_channel_preferences_for``) from the modality requests of :data:`CARDIORESP_REQUESTS`
+            (as ``wav2sleep_preset()`` requests them) and read with ``_read_subject_channel``.
+        spec: the subject's ``SubjectSpec``.
+        requests: ``["ECG_clean", ...]`` (or bare names); default all four.
+        clip: per-channel clip override (default :data:`CARDIORESP_CLIP`).
+
+    Returns:
+        ``{"ECG": ChannelSignal(data, fs, unscaled=...), ...}`` (``ChannelSignal`` of
+        ``physioex.data.cache_v2.writer``) for the resolvable channels; unresolvable ones are left
+        out. ``data`` is the **full-length** night (sample 0 of the recording, native ``fs``),
+        float32, set to exactly 0 outside ``dataset._night_window(spec)`` and then RobustScaled with
+        the channel clip (so the outside holds one constant): the writer casts it to float16 and
+        slices it to the window; it must not scale it again. ``unscaled`` is the same cleaned,
+        window-zeroed night before scaling, in the wav2sleep physical scale (ECG mV, PPG / belts
+        divided by the header half range, :func:`physical_gain`): the writer applies the §5.5 flat
+        rule (std < 1e-3) to it. A read error gives ``ChannelSignal(None, fs, absent=...)``; a
+        night without a window gives ``absent="no_window"`` for every channel.
+    """
+    from physioex.data.cache_v2.writer import ChannelSignal
+
+    clip = dict(CARDIORESP_CLIP, **(clip or {}))
+    pairs = [(ch, rc) for ch, rc in _resolve(dataset, spec, _requested_channels(requests)) if rc is not None]
+    window = dataset._night_window(spec)
+    if window is None:
+        return {ch: ChannelSignal(None, float(rc.fs_in), absent="no_window") for ch, rc in pairs}
     montage = getattr(dataset, "CLEAN_MONTAGE", None)
     mains = float(getattr(montage, "mains", 50.0) or 50.0)
-    out: Dict[str, Tuple[np.ndarray, float]] = {}
-    for ch, rc in zip(names, resolved):
-        if rc is None:
-            absent[ch] = "not_resolved"
-            continue
+    out = {}
+    for ch, rc in pairs:
         try:
             raw, fs = dataset._read_subject_channel(spec, rc)
         except Exception as exc:  # noqa: BLE001
-            absent[ch] = f"read_error={type(exc).__name__}"
+            out[ch] = ChannelSignal(None, float(rc.fs_in), absent=f"read_error={type(exc).__name__}")
             continue
         fs = float(fs)
-        raw = np.nan_to_num(np.asarray(raw, dtype=np.float64))
         try:
             hdr = dataset._channel_header(spec, rc)
         except Exception:  # noqa: BLE001
             hdr = {}
-        gone, why = is_absent(_physical_scale(raw, ch, hdr), fs, window)
-        if gone:
-            absent[ch] = why
-            continue
-        out[ch] = (clean_cardioresp(raw, fs, ch, window, mains, clip[ch], scale), fs)
+        y = clean_cardioresp(raw, fs, ch, window, mains, scale=False)
+        out[ch] = ChannelSignal(
+            robust_scale(y, clip[ch]),
+            fs,
+            unscaled=(y * physical_gain(ch, hdr)).astype(np.float32),
+        )
     return out

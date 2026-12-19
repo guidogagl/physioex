@@ -149,18 +149,27 @@ class _FakeDataset:
 
 
 def test_clean_outputs_hook():
-    absent = {}
-    out = cardioresp_clean_outputs(_FakeDataset(), None, absent=absent)
-    assert set(out) == {"ECG", "PPG"}
-    assert absent["ABD"] == "not_resolved" and absent["THX"].startswith("flat_std")
-    x, fs = out["ECG"]
-    assert fs == FS and len(x) == int(3600 * FS) and x.dtype == np.float32
+    from physioex.data.cache_v2.writer import ChannelSignal, flat_check
+    from physioex.data.cleaning.cardioresp import cardioresp_channel_fs
+
+    ds = _FakeDataset()
+    req = ["ECG_clean", "PPG_clean", "THX_clean", "ABD_clean"]
+    assert cardioresp_channel_fs(ds, None, req) == {"ECG": FS, "PPG": FS, "THX": FS}
+    out = cardioresp_clean_outputs(ds, None, req)
+    assert set(out) == {"ECG", "PPG", "THX"}  # ABD not resolvable: left out
+    s = out["ECG"]
+    assert isinstance(s, ChannelSignal) and s.fs == FS and s.absent is None
+    assert len(s.data) == int(3600 * FS) and s.data.dtype == np.float32
     # exactly 0 outside before scaling -> one constant after RobustScale (sliced away by the writer)
     a, b = int(300 * FS), int(3300 * FS)
-    assert np.unique(np.r_[x[:a], x[b:]]).size == 1
-    assert absent.get("ECG") is None
-    raw = cardioresp_clean_outputs(_FakeDataset(), None, scale=False)["ECG"][0]
-    assert np.all(raw[:a] == 0) and np.all(raw[b:] == 0)
+    assert np.unique(np.r_[s.data[:a], s.data[b:]]).size == 1
+    assert np.all(s.unscaled[:a] == 0) and np.all(s.unscaled[b:] == 0)
+    np.testing.assert_allclose(s.data, robust_scale(s.unscaled, CARDIORESP_CLIP["ECG"]), atol=1e-4)
+    # the writer's flat rule drops the flat belt and keeps the others
+    rf, n = int(300 // 30), int(3000 // 30)
+    assert flat_check(out["THX"].unscaled, FS, rf, n) is not None
+    assert flat_check(out["ECG"].unscaled, FS, rf, n) is None
+    assert set(cardioresp_clean_outputs(ds, None, ["PPG_clean"])) == {"PPG"}
 
 
 def test_physical_scale_undoes_uv_reading():

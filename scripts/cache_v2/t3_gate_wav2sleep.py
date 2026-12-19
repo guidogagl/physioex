@@ -69,6 +69,7 @@ def _cache_arm(sid, sig, L):
 def night(args):
     """All arm inputs of one night (float16) + labels + window epochs."""
     from physioex.data.cache_v2.adapters import wav2sleep_input
+    from physioex.data.cache_v2.writer import flat_check
     from physioex.data.cleaning.cardioresp import cardioresp_clean_outputs, robust_scale, zero_outside
     from physioex.train.replication import iter_nights
 
@@ -91,9 +92,17 @@ def night(args):
         rec["absent"] = {s: "no_window" for s in SIGNALS}
         return rec
     raw_labels = np.asarray(ds._load_or_compute_labels(spec))
-    absent = {}
-    clean = cardioresp_clean_outputs(ds, spec, absent=absent, scale=False)
-    rec["absent"] = {k: v for k, v in absent.items() if k in SIGNALS}
+    clean = cardioresp_clean_outputs(ds, spec, [f"{x}_clean" for x in SIGNALS])
+    rec["absent"] = {}
+    for k in SIGNALS:
+        cs = clean.get(k)
+        why = "not_resolved" if cs is None else cs.absent
+        if why is None:
+            f0 = int(math.floor(window[0] / 30.0))
+            why = flat_check(cs.unscaled, cs.fs, f0, max(0, int(math.ceil(window[1] / 30.0)) - f0))
+        if why:
+            rec["absent"][k] = why
+            clean.pop(k, None)
     resolved = dict(zip(ds.channels, ds._resolved[sid]))
     for s in SIGNALS:
         if s not in clean or resolved.get(s) is None:
@@ -111,7 +120,7 @@ def night(args):
         def ad(x):
             return wav2sleep_input(np.asarray(x)[a:b], fs, s).astype(np.float16)
 
-        filt = clean[s][0]
+        filt = clean[s].unscaled  # cleaned, window-zeroed, physical scale (RobustScale is scale-free)
         nofilt = zero_outside(raw, fs, window)
         A = {
             "preset": sig[s].astype(np.float16),
