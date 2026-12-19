@@ -60,7 +60,14 @@ def build():
 
 
 def _cache_arm(sid, sig, L):
-    a = np.load(v1_path(sid, sig), mmap_mode="r")
+    import types
+
+    from physioex.data.cache import ChannelCache
+
+    # v1 arrays may be bfloat16 (.npy with a void dtype): use the cache's own read-only opener
+    reader = types.SimpleNamespace(load_json=lambda p: json.load(open(p)))
+    a, _ = ChannelCache.load_memmap(reader, v1_path(sid, sig))
+    a = np.asarray(a).astype(np.float32)
     out = np.zeros((L, a.shape[1]), np.float16)
     k = min(L, a.shape[0])
     out[:k] = a[:k]
