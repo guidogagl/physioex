@@ -42,7 +42,10 @@ CARDIORESP_REQUESTS: Dict[str, str] = {"ECG": "ECG", "PPG": "PPG", "THX": "THX",
 HIGHPASS_HZ: Dict[str, float] = {"ECG": 0.5, "PPG": 0.05, "THX": 0.05, "ABD": 0.05}
 
 #: RobustScale clip per channel (T3 calibration, see docs/CACHE_V2_SPEC.md §5.4).
-CARDIORESP_CLIP: Dict[str, float] = {"ECG": 20.0, "PPG": 20.0, "THX": 20.0, "ABD": 20.0}
+#: Smallest clip in {20, 50, 100, 200, 500, 1000} with pooled saturated fraction <= 1e-4 inside the
+#: window over 60 nights each of MESA, SHHS-1, CCSHS, WSC (PPG: MESA, CCSHS). ECG R peaks reach
+#: 100-200 robust sd, which is why ECG needs 200.
+CARDIORESP_CLIP: Dict[str, float] = {"ECG": 200.0, "PPG": 50.0, "THX": 100.0, "ABD": 200.0}
 
 #: §5.5: a whole-night std or an in-window epoch std below this is "flat".
 FLAT_STD = 1e-3

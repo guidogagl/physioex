@@ -7,6 +7,7 @@ Same MESA test nights, same epochs. Arms per signal (ablation ladder):
 * ``win_raw``      raw sliced to the night window -> adapter (no filter, no scale);
 * ``win_filt``     + cardioresp filters (zero outside the window), no scale;
 * ``win_nofilt_cC`` raw, zero outside -> RobustScale(clip C) -> float16 -> window -> adapter;
+* ``win_hook``     hook output at the module's default clip (``CARDIORESP_CLIP``);
 * ``win_full_cC``  hook ``cardioresp_clean_outputs`` (filters) -> RobustScale(C) -> float16 -> window
   -> adapter: the real v2 path.
 
@@ -34,7 +35,7 @@ import numpy as np
 V1 = "/sofia/projects/2026_101/cache/v1/mesa/signals"
 HASH = {"ECG": "6284c7ed", "PPG": "2b0cddc7"}
 SIGNALS = ("ECG", "PPG")
-CLIPS = (20.0, 50.0, 100.0)
+CLIPS = (20.0, 50.0, 100.0, 200.0)
 GRID = 1200
 _DS = None
 
@@ -127,6 +128,7 @@ def night(args):
             "win_raw": ad(raw),
             "win_filt": ad(filt),
         }
+        A["win_hook"] = ad(clean[s].data.astype(np.float16))  # real v2 path, default clip
         for c in CLIPS:
             A[f"win_nofilt_c{int(c)}"] = ad(robust_scale(nofilt, c).astype(np.float16))
             A[f"win_full_c{int(c)}"] = ad(robust_scale(filt, c).astype(np.float16))
@@ -200,6 +202,8 @@ def main(argv=None) -> int:
     with mp.get_context("fork").Pool(args.workers) as pool:
         recs = {r["sid"]: r for r in pool.imap_unordered(night, jobs, chunksize=1)}
     print(f"inputs ready ({time.time() - t0:.0f} s)", flush=True)
+    if device.type == "cpu":
+        torch.set_num_threads(int(os.environ.get("SLURM_CPUS_PER_TASK", "8")))
 
     ckpt = {"ECG": args.ckpt_ecg, "PPG": args.ckpt_ppg}
     res = {"checkpoints": ckpt, "gate_nights": len(gate), "repro": {}, "gate": {}, "absent": {}}
