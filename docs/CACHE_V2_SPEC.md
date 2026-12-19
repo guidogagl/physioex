@@ -86,7 +86,8 @@ $PHYSIOEX_CACHE_DIR/v2/<DATASET_NAME>/<profile>/
         "EMG": {"file": "EMG@200.f16.npy", "offset": 0, "n": 951, "fs": 200.0}
       },
       "clean_level": "poor",
-      "events_line": 0
+      "events_line": 0,
+      "events_source": true
     }
   ],
   "splits": {"0": {"train": ["..."], "valid": ["..."], "test": ["..."]}, "1": {}, "2": {}, "3": {}, "4": {}},
@@ -107,6 +108,8 @@ Rules:
   hashing). Used only to report staleness when the raw is present; ignored in cache-only mode.
 - `labels_revision` is part of the provenance of **signals and labels**: the window depends on the labels.
   If the dataset class has a higher `LABELS_REVISION` than the index, the whole profile is stale.
+- `events_source` = whether the event annotation source (file) existed at build time; `false` with an
+  empty list means "unknown, rebuild when the file arrives", not "no events".
 - Excluded subjects keep their entry with `"excluded": "<reason>"` (`no_sleep`, `no_labels`, `failed:<msg>`)
   and no `window`/`labels`/`channels`.
 - A channel absent for a subject has no key in `channels` (never a zero array).
@@ -121,8 +124,10 @@ Rules:
   of **that** subject (signal and labels share the same range; the extra signal epoch of WSC/MASS is
   dropped). `n_epochs = rec_end_epoch - rec_first_epoch`.
 - If `_night_window` is None or the subject has no sleep epoch (`labels > 0`): `excluded = "no_sleep"`.
-- Labels are sliced to the same range. `_trim_excess_wake` is then a no-op on v2 data and is not applied
-  again (labels inside the window are stored as read, with `-1` only where unscored).
+- Labels stored = `_load_or_compute_labels(spec)` (the on-disk labels at the current `LABELS_REVISION`,
+  no runtime transform) sliced to the same range. The runtime label options `trim_mode`
+  (`excess_wake` / `main_period`) and `trim_excess_wake` stay runtime: the reader applies them after
+  loading, exactly as `_get_labels` does today; they are not part of the profile hash.
 - Events keep their **original times** (seconds from recording start); the reader converts with
   `rec_first_epoch * 30`. Events entirely outside the window are kept in `events.jsonl` (they are few and
   needed for whole-record statistics).
@@ -176,9 +181,18 @@ A channel is absent for a subject (no entry, no data) when the whole-night signa
 - Channel requests: `EEG_clean→EEG`, `EOG_clean→EOG`, `EMG_clean→EMG`, `EMG_ENV_clean→EMG_ENV`,
   `LEG_L_clean→LEG_L`, `LEG_R_clean→LEG_R`; new channels are requested as `ECG_clean`, `PPG_clean`,
   `THX_clean`, `ABD_clean` and stored as `ECG`, `PPG`, `THX`, `ABD`.
-- Dataset key = `DATASET_NAME`. Alias datasets that differ only in their raw-channel cache name
-  (`*_wear`, `*_wearwin`, i.e. `cache_name != DATASET_NAME`) share the clean night and read the same v2
-  profile; they get no folder of their own.
+- **v2 folder key** = `v2_dataset_key(dataset)` = `dataset.labels_cache_name` (= `LABELS_CACHE_NAME or
+  CACHE_NAME or DATASET_NAME`): one folder per label source, because the folder holds the labels and the
+  label-derived trim. Variants that share labels and signals but differ in their subject subset (HSP
+  site/group and cohort variants: instance `DATASET_NAME` differs, `CACHE_NAME` shared) share one folder;
+  `index.json` then carries `"variants": {<DATASET_NAME>: {"subjects": [...], "splits": {...}}}` and the
+  reader selects the instance's variant (default variant = the folder key itself). Annotation variants
+  (`LABELS_CACHE_NAME`, e.g. `hsp_challenge_caisr`) get their own folder.
+- v1 NIGHT key (T1, `BaseDataset.clean_night_cache_name` = `CACHE_NAME or DATASET_NAME`) is only for the
+  v1 clean-night cache.
+- Alias datasets of downstream projects that only override the `cache_name` property (cardioresp
+  `*_wear`): same label source → same v2 folder. **`*_wearwin` is excluded**: it shifts the time origin of
+  signal and labels (reported by T1, unverified), so it is not an alias of the base dataset for v2.
 - Only the pipe `702cb90947921189` is converted from v1. `edaae228bc3dfefb` (DCSM EMG resampled to 200 Hz)
   and `096054b7d626624c` (DCSM/DREAMS experiment, 88 nights) are experiments and are not converted.
 - **Converter window**: the v1→v2 converter slices with the stored `diagnostics.window_s` of the v1
