@@ -359,3 +359,68 @@ def test_window_check_rule():
     assert window_check(y, w, 2, 8, 30.0, clip=20.0) is None
     assert pipe_clip(["NanToZero()", "RobustScale(clip=20,eps=1e-06,k=1.349)"]) == 20.0
     assert pipe_clip(["NanToZero()"]) is None
+
+
+def test_convert_20s_epochs_30s_rows(tmp_path, monkeypatch):
+    """MASS SS2/SS4/SS5 layout: 20-s scoring epochs, 30-s rows (Phan padding) on a 20-s stride.
+
+    The row width is ``OUTPUT_EPOCH_SEC`` (30 s), the window arithmetic uses the 20-s stride; before
+    the fix every such night was refused as ``rebuild:shape=[n, 3000]``.
+    """
+    import tests.test_cache_v2_writer as W
+    from physioex.data.cache_v2.layout import dataset_row_sec, provenance_row_sec
+
+    monkeypatch.setattr(W, "SYN", {"b": (190, 190, 100.0, True)})
+
+    class Syn20(SynDataset):
+        OUTPUT_EPOCH_SEC = 30.0
+
+    (tmp_path / "raw").mkdir()
+    ds = Syn20(
+        root=str(tmp_path / "raw"),
+        channels=list(CLEAN_CHANNELS),
+        pipelines=clean_pipelines(),
+        sequence_length=1,
+        cache_dir=str(tmp_path / "v1"),
+        cache_enabled=True,
+        epoch_length_sec=20.0,
+    )
+    assert float(ds.epoch_length_sec) == 20.0 and dataset_row_sec(ds) == 30.0
+    tag = _tag(ds)
+    w = [400.0, 3000.0]  # 20-s grid: rows 20 .. 149
+    night = ds.cache.signal_meta_path(ds.DATASET_NAME, "b", f"NIGHT_{tag}", "night")
+    night.parent.mkdir(parents=True)
+    outs = {"EEG_clean": 100.0, "EOG_clean": 100.0, "EMG_clean": 100.0, "EMG_ENV_clean": 10.0}
+    night.write_text(
+        json.dumps(
+            {
+                "outputs": outs,
+                "level": "poor",
+                "cleaner": f"NightCleaner:{tag}",
+                "diagnostics": {"window_s": w, "resolved": RESOLVED},
+            }
+        )
+    )
+    rng = np.random.default_rng(1)
+    arrays = {}
+    for req, fs in outs.items():
+        x = _rand_f16(rng, (190, int(fs * 30)))  # 30-s rows
+        x[:20] = OUTSIDE
+        x[150:] = OUTSIDE
+        _write_channel(ds, "b", req, x)
+        arrays[req.replace("_clean", "")] = x
+    with readonly_v1_cache():
+        root, rep = convert_dataset(ds, tmp_path / "v2", n_workers=1)
+    assert rep["n_converted"] == 1 and rep["n_rebuild_needed"] == 0, rep["rebuild_reasons"]
+    idx = load_index(root)
+    validate_index(idx, root)
+    assert idx["provenance"]["epoch_sec"] == 20.0 and idx["provenance"]["row_sec"] == 30.0
+    assert provenance_row_sec(idx["provenance"]) == 30.0
+    e = idx["subjects"][0]
+    assert (e["window"]["rec_first_epoch"], e["window"]["n_epochs"]) == (20, 130)
+    for ch, ce in e["channels"].items():
+        got = np.load(root / ce["file"], mmap_mode="r")[ce["offset"] : ce["offset"] + 130]
+        assert got.shape[1] == arrays[ch].shape[1]
+        np.testing.assert_array_equal(got.view(np.uint16), arrays[ch][20:150].view(np.uint16))
+    # a 30-s dataset keeps no row_sec key (existing indexes unchanged)
+    assert provenance_row_sec({"epoch_sec": 30.0}) == 30.0

@@ -125,6 +125,23 @@ def samples_per_epoch(fs: float, epoch_sec: float = EPOCH_SEC) -> int:
     return int(round(float(epoch_sec) * float(fs)))
 
 
+def dataset_row_sec(ds) -> float:
+    """Seconds of signal in one stored row of ``ds``.
+
+    Equals ``epoch_length_sec`` except for datasets that pad shorter scoring epochs to a longer
+    output window (MASS SS2/SS4/SS5: 20-s epochs, 30-s rows on a 20-s stride, ``OUTPUT_EPOCH_SEC``).
+    The epoch stride used by the window arithmetic stays ``epoch_length_sec``.
+    """
+    ep = float(ds.epoch_length_sec)
+    out = getattr(ds, "OUTPUT_EPOCH_SEC", None)
+    return float(out) if out else ep
+
+
+def provenance_row_sec(provenance: dict) -> float:
+    """Row length of a profile: ``row_sec`` when stored (only when it differs), else ``epoch_sec``."""
+    return float(provenance.get("row_sec") or provenance.get("epoch_sec", EPOCH_SEC))
+
+
 def shard_name(channel: str, fs: float, shard: int = 0) -> str:
     """``("EMG", 200, 0) -> "EMG@200.f16.npy"``, ``("EMG", 200, 1) -> "EMG@200.f16.001.npy"``."""
     if channel not in CHANNELS:

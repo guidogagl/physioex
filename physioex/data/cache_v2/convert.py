@@ -51,6 +51,7 @@ from physioex.data.cache_v2.layout import (
     fs_token,
     profile_dir,
     samples_per_epoch,
+    dataset_row_sec,
     v2_dataset_key,
 )
 from physioex.data.cache_v2.writer import (
@@ -157,7 +158,10 @@ def detect_tag(ds, sids: Sequence[str]) -> str:
 
 
 def read_v1_subject(ds, sid: str, tag: str, epoch_sec: float) -> V1Subject:
-    """Read the NIGHT meta and the six ``702cb909`` channel metas of ``sid`` (known paths, no walk)."""
+    """Read the NIGHT meta and the six ``702cb909`` channel metas of ``sid`` (known paths, no walk).
+
+    ``epoch_sec`` is the stored row length (``dataset_row_sec``: 30 s also for 20-s MASS cohorts).
+    """
     v = V1Subject()
     cache = ds.cache
     meta = None
@@ -524,7 +528,7 @@ def plan_conversion(
             header=_jsonable(header.to_dict()) if header is not None else {},
             raw_fingerprint=_raw_fingerprint(ds.root, spec),
         )
-        v = read_v1_subject(ds, sid, tag, ep)
+        v = read_v1_subject(ds, sid, tag, dataset_row_sec(ds))
         v1[sid] = v
         for ch, dt in v.dtypes.items():
             dtype_counts[ch][dt] += 1
@@ -621,6 +625,7 @@ def plan_conversion(
         "dtype": "float16",
         "labels_revision": int(getattr(ds, "LABELS_REVISION", 1)),
         "epoch_sec": ep,
+        **({"row_sec": dataset_row_sec(ds)} if dataset_row_sec(ds) != ep else {}),
         "night_margin_sec": float(ds.NIGHT_MARGIN_SEC),
         "cardioresp_spec": (
             None
