@@ -55,6 +55,19 @@ plus ≈650 LOC of tests to rewrite with stub models: `test_e2e_smoke.py`, `expl
 
 ## 3. Decisions for the planner
 
+> **Status (planner, 19.12.2026): D1–D6 are OPEN — nothing here is decided or scheduled.** The user's
+> stated positions so far: physioex stops shipping models internally and supports them only through the
+> external `xmai-lab/physioex-model-zoo` (sequential models; sequential-prototypical PSN/PST retrained in the
+> zoo style; whole-night family), keeping PyTorch integration for third parties; old models stay available
+> only in the version history (tags / previous releases); third-party models (wav2sleep, SleepPPG-Net, Jones
+> ECG) only via a documentation tutorial; **no release (2.2) until the zoo is integrated** (next plan). The
+> release phasing below ("P0–P4 land together in 2.2") is the analyst's suggestion, not a plan. The main
+> open conflict: `spectralgradients` (pins `physioex>=2.0.1,<3`, imports `models.tinysleepnet`,
+> `models.tsinalis`) and `protosleepnet` (pins `==2.0.2`, HF configs resolved by class path without
+> revision) break if model modules disappear in a 2.x release — needs shims, a major version, or accepting
+> the break (user's call).
+
+
 - **D1 — foundation encoders** (CBraMod, BENDR, LaBraM, BIOT, SleepFM, TF-C, REVE, S-JEPA, NeuroLM; 2,714 LOC
   + 9 presets + `foundation` extra). Point (b) covers staging models only. Recommendation: move them to the zoo under
   `physioex_model_zoo.foundation`, since physioex stops shipping models. With them go braindecode, einops,
