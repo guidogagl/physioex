@@ -70,7 +70,7 @@ def _cache_arm(sid, sig, L):
     a, _ = ChannelCache.load_memmap(reader, Path(v1_path(sid, sig)))
     # as stored: the 1200-epoch grid, no zero extension (cardioresp-experts trained and scored
     # at most 1200 epochs per night: reference MESA n_epochs 202871)
-    return np.asarray(a).astype(np.float32)[:GRID].astype(np.float16)
+    return np.asarray(a).astype(np.float32)[: min(L, GRID)].astype(np.float16)
 
 
 def night(args):
