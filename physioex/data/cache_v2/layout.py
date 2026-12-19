@@ -1,0 +1,155 @@
+"""On-disk layout of the physioex cache v2 (``docs/CACHE_V2_SPEC.md`` §3).
+
+::
+
+    <root>/<DATASET_NAME>/<profile>/
+      index.json
+      labels.i8.npy
+      events.jsonl
+      <CHANNEL>@<fs>.f16.npy          # shard 0
+      <CHANNEL>@<fs>.f16.<NNN>.npy    # append shards 001, 002, ...
+      MANIFEST.sha256
+
+``<root>`` defaults to ``$PHYSIOEX_CACHE_DIR/v2``.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import os
+import re
+from pathlib import Path
+from typing import Iterable, Optional, Tuple
+
+#: Version directory under ``$PHYSIOEX_CACHE_DIR``.
+CACHE_VERSION_DIR = "v2"
+
+INDEX_FILE = "index.json"
+LABELS_FILE = "labels.i8.npy"
+EVENTS_FILE = "events.jsonl"
+MANIFEST_FILE = "MANIFEST.sha256"
+#: Suffix of the preallocated shards while the writer fills them (never referenced by an index).
+PARTIAL_SUFFIX = ".partial"
+
+DEFAULT_PROFILE = "clean"
+EPOCH_SEC = 30.0
+
+#: Stored channel names (§3).
+CHANNELS: Tuple[str, ...] = (
+    "EEG",
+    "EOG",
+    "EMG",
+    "EMG_ENV",
+    "LEG_L",
+    "LEG_R",
+    "ECG",
+    "PPG",
+    "THX",
+    "ABD",
+)
+
+#: ``BaseDataset`` channel request -> stored channel name (§5.6).
+REQUEST_TO_CHANNEL = {f"{c}_clean": c for c in CHANNELS}
+CHANNEL_TO_REQUEST = {v: k for k, v in REQUEST_TO_CHANNEL.items()}
+
+#: Channels produced by the NightCleaner v3 (absent only when the cleaner does not produce them).
+NIGHT_CLEANER_CHANNELS: Tuple[str, ...] = (
+    "EEG",
+    "EOG",
+    "EMG",
+    "EMG_ENV",
+    "LEG_L",
+    "LEG_R",
+)
+#: Channels produced by ``cleaning/cardioresp.py`` (subject to the flat rule of §5.5).
+CARDIORESP_CHANNELS: Tuple[str, ...] = ("ECG", "PPG", "THX", "ABD")
+
+_SHARD_RE = re.compile(
+    r"^(?P<ch>[A-Z_]+)@(?P<fs>[0-9]+(?:p[0-9]+)?)\.f16(?:\.(?P<shard>[0-9]{3}))?\.npy$"
+)
+
+
+def v2_dataset_key(dataset) -> str:
+    """Folder key of a dataset (§5.6): ``labels_cache_name`` (``LABELS_CACHE_NAME or CACHE_NAME or DATASET_NAME``).
+
+    One folder per label source; variants sharing labels and signals (HSP site/cohort) share it and are
+    told apart by ``index.json["variants"]``.
+    """
+    key = getattr(dataset, "labels_cache_name", None)
+    return str(key or dataset.DATASET_NAME)
+
+
+def default_root() -> Path:
+    """``$PHYSIOEX_CACHE_DIR/v2`` (``~/.cache/physioex/v2`` when the variable is unset)."""
+    base = os.environ.get("PHYSIOEX_CACHE_DIR", os.path.expanduser("~/.cache/physioex"))
+    return Path(base) / CACHE_VERSION_DIR
+
+
+def profile_dir(
+    root: Optional[os.PathLike], dataset: str, profile: str = DEFAULT_PROFILE
+) -> Path:
+    """Folder of one dataset profile."""
+    return Path(root if root is not None else default_root()) / dataset / profile
+
+
+def fs_token(fs: float) -> str:
+    """``100.0 -> "100"``, ``128.5 -> "128p5"`` (§3)."""
+    fs = float(fs)
+    if not math.isfinite(fs) or fs <= 0:
+        raise ValueError(f"invalid sampling rate {fs!r}")
+    if fs == int(fs):
+        return str(int(fs))
+    return repr(fs).replace(".", "p")
+
+
+def parse_fs_token(tok: str) -> float:
+    return float(tok.replace("p", "."))
+
+
+def samples_per_epoch(fs: float, epoch_sec: float = EPOCH_SEC) -> int:
+    """Samples in one stored row; ``round`` like ``BaseDataset._epoch_and_run_pipeline``."""
+    return int(round(float(epoch_sec) * float(fs)))
+
+
+def shard_name(channel: str, fs: float, shard: int = 0) -> str:
+    """``("EMG", 200, 0) -> "EMG@200.f16.npy"``, ``("EMG", 200, 1) -> "EMG@200.f16.001.npy"``."""
+    if channel not in CHANNELS:
+        raise ValueError(f"unknown v2 channel {channel!r}; expected one of {CHANNELS}")
+    base = f"{channel}@{fs_token(fs)}.f16"
+    if shard == 0:
+        return base + ".npy"
+    if not 0 < shard < 1000:
+        raise ValueError(f"shard number out of range: {shard}")
+    return f"{base}.{shard:03d}.npy"
+
+
+def parse_shard_name(name: str) -> Optional[Tuple[str, float, int]]:
+    """Inverse of :func:`shard_name`; None when ``name`` is not a shard file."""
+    m = _SHARD_RE.match(name)
+    if m is None or m.group("ch") not in CHANNELS:
+        return None
+    return m.group("ch"), parse_fs_token(m.group("fs")), int(m.group("shard") or 0)
+
+
+def partial_name(name: str) -> str:
+    return f".{name}{PARTIAL_SUFFIX}"
+
+
+def profile_hash(
+    items: Iterable[Tuple[str, str, Iterable[str]]],
+    epoch_sec: float = EPOCH_SEC,
+    night_margin_sec: float = 1800.0,
+) -> str:
+    """``p-<hash12>`` of a user profile (§5.3).
+
+    ``items`` = ``(channel, source channel request, pipeline.spec())`` triples.
+    """
+    payload = {
+        "items": sorted([c, str(r), list(s)] for c, r, s in items),
+        "epoch_sec": float(epoch_sec),
+        "night_margin_sec": float(night_margin_sec),
+    }
+    h = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+    return f"p-{h[:12]}"
