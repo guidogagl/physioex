@@ -148,13 +148,20 @@ length) kept on purpose for compatibility; changing it is deferred to the model-
 | channel | source | cleaning | fs stored | scale | absent if |
 |---|---|---|---|---|---|
 | EEG, EOG | NightCleaner v3 outputs `EEG_clean`, `EOG_clean` | as v1 | 100 | RobustScale clip 20 | not produced by the cleaner |
-| EMG, EMG_ENV, LEG_L, LEG_R | NightCleaner v3 | as v1 | native (as v1 `fs_out`) | RobustScale clip 20 | idem |
-| ECG | raw ECG lead resolved by the dataset (`ECG` modality) | `cleaning/cardioresp.py`: NaN→0, mains notch (`notch_mains`), baseline removal (high-pass 0.5 Hz, zero phase); polarity unchanged | native | RobustScale, clip chosen by T3 so that the saturated fraction is ≤ 1e-4 | flat (§5.5) |
-| PPG | raw pleth (`PPG` modality) | NaN→0, band-pass 0.1–8 Hz zero phase (wider than the wav2sleep preset), flat/saturated stretches set to 0 | native | idem | flat |
-| THX, ABD | respiratory belts (`RESP` modality, thoracic / abdominal) | NaN→0, band-pass 0.05–5 Hz zero phase | native | idem | flat |
+| EMG, LEG_L, LEG_R | NightCleaner v3 | as v1 | native (as v1 `fs_out`) | RobustScale clip 20 | idem |
+| EMG_ENV | NightCleaner v3 (RMS envelope) | as v1 | as v1 `fs_out` (cleaner `env_fs`, 10 Hz, or native when the EMG is already an envelope) | RobustScale clip 20 | idem |
+| ECG | raw ECG lead resolved by the dataset (`ECG` modality) | `cleaning/cardioresp.py`: NaN→0, mains notch (`notch_mains`), high-pass 0.5 Hz zero phase (baseline wander); no low-pass; polarity unchanged | native | RobustScale, clip chosen by T3 so that the saturated fraction is ≤ 1e-4 | flat (§5.5) |
+| PPG | raw pleth (`PPG` modality) | NaN→0, high-pass 0.05 Hz zero phase (drift only), no low-pass | native | idem | flat |
+| THX, ABD | respiratory belts (`RESP` modality, thoracic / abdominal) | NaN→0, high-pass 0.05 Hz zero phase (drift only), no low-pass | native | idem | flat |
 
-All cleaning of the new channels is label-free and runs on the whole night before scaling and trimming
-(same order as §5.2). dtype float16 always (no `recommended_dtype()`).
+The wav2sleep preset (`presets.py:355`) has **no filter**: physical scale → linear interpolation to
+1024/256 samples per epoch → 10 h pad → z-score including the padding. The new channels therefore get
+no low-pass and only drift-removing high-passes; the runtime wav2sleep adapter (T3) does the
+interpolation, padding and z-score. `PhysicalScale` is not needed because RobustScale is scale-invariant.
+All cleaning of the new channels is label-free and runs on the whole night; then the samples **outside
+`window_s` are set to exactly 0** (as the NightCleaner does), so RobustScale's zero-skipping gives the same
+statistics basis as the brain channels; then scale, cast, slice (§5.2). dtype float16 always (no
+`recommended_dtype()`).
 
 ### 5.5 Flat / absent rule
 
@@ -163,17 +170,42 @@ A channel is absent for a subject (no entry, no data) when the whole-night signa
 (clinical `flat_epoch_frac`). The decision and the fraction are written in the subject entry as
 `"absent": {"ECG": "flat_frac=0.63"}`.
 
+
+### 5.6 Mapping from `BaseDataset` and from v1
+
+- Channel requests: `EEG_clean→EEG`, `EOG_clean→EOG`, `EMG_clean→EMG`, `EMG_ENV_clean→EMG_ENV`,
+  `LEG_L_clean→LEG_L`, `LEG_R_clean→LEG_R`; new channels are requested as `ECG_clean`, `PPG_clean`,
+  `THX_clean`, `ABD_clean` and stored as `ECG`, `PPG`, `THX`, `ABD`.
+- Dataset key = `DATASET_NAME`. Alias datasets that differ only in their raw-channel cache name
+  (`*_wear`, `*_wearwin`, i.e. `cache_name != DATASET_NAME`) share the clean night and read the same v2
+  profile; they get no folder of their own.
+- Only the pipe `702cb90947921189` is converted from v1. `edaae228bc3dfefb` (DCSM EMG resampled to 200 Hz)
+  and `096054b7d626624c` (DCSM/DREAMS experiment, 88 nights) are experiments and are not converted.
+- **Converter window**: the v1→v2 converter slices with the stored `diagnostics.window_s` of the v1
+  `NIGHT_<tag>` meta, never a recomputed window (labels were revised after some caches were built:
+  `labels.old` holds 2,848 old label files). It also recomputes `_night_window` when the raw is present; if
+  the two differ by more than one epoch at either end the subject gets `"window_stale": true` and is
+  listed in the conversion report (rebuilt in the final phase). Labels are stored at the current revision
+  sliced to the stored window.
+- **Splits on append**: appending subjects recomputes `splits` from the dataset class over the full new
+  listing and writes them; the conversion report lists subjects that changed split. Comparisons v1/v2
+  are made after removing excluded subjects from both sides.
+
 ## 6. Writer
 
-1. For each subject (parallel, one process per subject): compute everything in §5, write per-subject
-   temporaries `tmp/<subject>/<CHANNEL>@<fs>.npy`, `labels.npy`, `events.json`, `entry.json`.
-2. `pack` (single process): concatenate temporaries in canonical subject order into the shard files of §3,
-   fill offsets, write `index.json` and `MANIFEST.sha256` atomically, delete `tmp/`.
-3. Append: build temporaries for new subjects only, pack into `.<NNN>` shards, rewrite `index.json`
+1. Plan pass (cheap): per subject, window, `n_epochs` and the fs of each channel (from the v1 meta or the
+   header), so every offset is known up front.
+2. Preallocate each shard with `np.lib.format.open_memmap` (temporary name) and let workers (one per
+   subject, parallel) write their disjoint slices directly; no per-subject temporaries, no 2x transient
+   disk, no file-count spike. A subject that fails is marked `excluded: failed:<msg>`; its slice stays
+   zero and is never referenced.
+3. Finalize (single process): flush, atomic rename of the shards, write `index.json` and
+   `MANIFEST.sha256` atomically.
+4. Append: plan and write new `.<NNN>` shards for the new subjects only, rewrite `index.json`
    (subjects appended in canonical order of the new listing; existing offsets unchanged).
-4. Before writing, check free space and files against the caller's limits; refuse when the estimate
+5. Before writing, check free space and files against the caller's limits; refuse when the estimate
    (`n_epochs × fs × 30 × 2 bytes` summed) exceeds them.
-5. Events are written for every subject, also when the list is empty (audit Q7).
+6. Events are written for every subject, also when the list is empty (audit Q7).
 
 ## 7. Reader and public API
 
