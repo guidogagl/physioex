@@ -40,7 +40,7 @@ and `cache.py` listed in §8.
 $PHYSIOEX_CACHE_DIR/v2/<DATASET_NAME>/<profile>/
   index.json
   labels.i8.npy                 # int8, all kept nights concatenated, -1 = unscored
-  events.jsonl                  # one JSON object per kept subject, in index order, also when empty
+  events.jsonl                  # one JSON object per kept subject, also when empty; `events_line` in the index is the pointer (after a filling append, lines follow write order)
   <CHANNEL>@<fs>.f16.npy        # float16, shape (n_epochs_total, fs*30); e.g. EEG@100, EMG@125, EMG@200
   <CHANNEL>@<fs>.f16.<NNN>.npy  # append shards (NNN = 001, 002, ...) for subjects added later
   MANIFEST.sha256               # sha256 of every file above except itself
