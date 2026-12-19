@@ -264,6 +264,10 @@ def test_append_adds_shards_keeps_offsets(tmp_path):
     assert after["splits"]["0"]["test"] == ["s3"]
     validate_index(after, root)
     assert verify_manifest(root) == []
+    bad = _fake_plan(NIGHTS)
+    bad.provenance["labels_revision"] = 2
+    with pytest.raises(ValueError, match="labels_revision"):
+        write_dataset(bad, tmp_path, FakeSource(NIGHTS), append=True)
 
 
 def test_limits_refuse_before_writing(tmp_path):

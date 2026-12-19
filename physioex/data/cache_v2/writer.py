@@ -207,6 +207,19 @@ class DatasetSource(SubjectSource):
         if reqs:
             night = ds._clean_night(spec)
             self._info[subject_id] = {"clean_level": night.level}
+            # §5.6: a stored night was zeroed with the window of its build; flag it when the labels moved it
+            stored = (night.diagnostics or {}).get("window_s")
+            now = ds._night_window(spec)
+            ep = float(ds.epoch_length_sec)
+            if (
+                stored is not None
+                and now is not None
+                and (
+                    abs(float(stored[0]) - now[0]) > ep
+                    or abs(float(stored[1]) - now[1]) > ep
+                )
+            ):
+                self._info[subject_id]["window_stale"] = True
             for r, rc in reqs:
                 if r not in night.outputs:
                     continue
@@ -716,6 +729,20 @@ def write_dataset(
         if p.name.startswith(".") and p.name.endswith(PARTIAL_SUFFIX):
             p.unlink()
 
+    if old_idx:
+        for k in (
+            "pipe_hash",
+            "cleaner_spec",
+            "labels_revision",
+            "epoch_sec",
+            "night_margin_sec",
+            "dtype",
+        ):
+            a, b = old_idx["provenance"].get(k), plan.provenance.get(k)
+            if a != b:
+                raise ValueError(
+                    f"{root}: cannot append, provenance {k!r} differs ({a!r} in the index, {b!r} in the plan)"
+                )
     old_ids = {s["id"] for s in old_idx["subjects"]} if old_idx else set()
     todo = [s for s in plan.subjects if s.id not in old_ids]
     shard = _next_shard(root) if old_idx else 0
@@ -895,7 +922,10 @@ def write_dataset(
         "created_utc": old_idx["created_utc"]
         if old_idx
         else datetime.now(timezone.utc).isoformat(),
-        "provenance": dict(plan.provenance),
+        "provenance": {
+            **plan.provenance,
+            **({"source": old_idx["provenance"].get("source")} if old_idx else {}),
+        },
         "raw_fingerprint": fp,
         "subjects": entries,
         "splits": plan.splits,
