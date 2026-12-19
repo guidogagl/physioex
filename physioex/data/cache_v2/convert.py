@@ -6,8 +6,10 @@
 LEG_L, LEG_R) are **byte copies** of the v1 arrays: the v1 ``signal.npy`` is already RobustScaled over the
 whole night and stored as float16, and the writer's ``x[lo:hi].astype(np.float16)`` on a float16 memmap is
 a plain copy of the window rows (no float32 round trip, NaN payloads included). Only float16 v1 arrays are
-converted; any other dtype, a missing ``NIGHT_<tag>`` meta or an incomplete channel set marks the subject
-"rebuild needed": it is left out of the index (so ``build --append`` can add it later) and listed in the
+converted; any other dtype, a missing ``NIGHT_<tag>`` meta, a channel the cleaner resolved
+(``diagnostics.resolved``) without its scaled array, or arrays whose zeroed region does not match the stored
+window mark the subject "rebuild needed": it keeps its canonical place in the index as
+``"excluded": "rebuild:<reason>"`` (``write_dataset(append=True)`` fills it later) and is listed in the
 conversion report.
 
 The slice is the **stored** ``diagnostics.window_s`` of ``NIGHT_<tag>/night/signal.meta.json``, never a
@@ -30,6 +32,7 @@ import collections
 import inspect
 import json
 import logging
+import math
 import sys
 import time
 from dataclasses import dataclass, field
@@ -64,6 +67,14 @@ logger = logging.getLogger(__name__)
 
 #: The only v1 pipe converted (§5.6).
 V1_PIPE_HASH = "702cb90947921189"
+#: NightCleaner derivation key (``diagnostics.resolved``) -> stored channels it yields.
+RESOLVED_TO_CHANNELS = {
+    "eeg": ("EEG",),
+    "eog": ("EOG",),
+    "chin": ("EMG", "EMG_ENV"),
+    "leg_l": ("LEG_L",),
+    "leg_r": ("LEG_R",),
+}
 REPORT_SUFFIX = ".convert_report.json"
 
 CardioHook = Callable[..., Dict[str, Any]]
@@ -166,6 +177,13 @@ def read_v1_subject(ds, sid: str, tag: str, epoch_sec: float) -> V1Subject:
         return v
     v.window_s = (float(w[0]), float(w[1]))
     produced = set((meta.get("outputs") or {}).keys())
+    # cleaner derivation -> outputs it yields (NightCleaner v3); base.py stores the resolved labels
+    resolved = (meta.get("diagnostics") or {}).get("resolved") or {}
+    for key, label in resolved.items():
+        if label:
+            produced.update(
+                CHANNEL_TO_REQUEST[c] for c in RESOLVED_TO_CHANNELS.get(key, ())
+            )
     for ch in NIGHT_CLEANER_CHANNELS:
         req = CHANNEL_TO_REQUEST[ch]
         phys = f"{req}_{tag}"
@@ -175,7 +193,7 @@ def read_v1_subject(ds, sid: str, tag: str, epoch_sec: float) -> V1Subject:
         if cm is None:
             if (
                 req in produced
-            ):  # the cleaner produced it but the scaled channel is missing
+            ):  # the cleaner resolved/produced it, the scaled array is missing
                 v.rebuild = v.rebuild or f"missing:{ch}"
             continue
         dtype = str(cm.get("dtype", "float32"))
@@ -205,6 +223,39 @@ def read_v1_subject(ds, sid: str, tag: str, epoch_sec: float) -> V1Subject:
     if not v.channels and v.rebuild is None:
         v.rebuild = "no_clean_channel"
     return v
+
+
+def window_check(
+    mm: np.ndarray,
+    window_s: Tuple[float, float],
+    rec_first: int,
+    rec_end: int,
+    epoch_sec: float,
+) -> Optional[str]:
+    """Is the array consistent with the stored window? None if yes, else the reason.
+
+    The cleaner writes 0 outside the window it was run with and RobustScale maps those zeros to one
+    constant, so the rows entirely outside the stored window (``floor(w0/ep)-1`` and ``ceil(w1/ep)``,
+    when inside the array) must each hold a single value, the same on both sides; the first and last
+    kept rows must not be single-valued. Compared as uint16 bits.
+    """
+    n = mm.shape[0]
+    lo_full = int(math.floor(float(window_s[0]) / epoch_sec))
+    hi_full = int(math.ceil(float(window_s[1]) / epoch_sec))
+    consts = set()
+    for r in (lo_full - 1, hi_full):
+        if 0 <= r < n:
+            row = np.asarray(mm[r]).view(np.uint16)
+            if (row != row[0]).any():
+                return f"outside_not_constant:row{r}"
+            consts.add(int(row[0]))
+    if len(consts) > 1:
+        return "outside_values_differ"
+    for r in sorted({rec_first, rec_end - 1}):
+        row = np.asarray(mm[r]).view(np.uint16)
+        if (row == row[0]).all():
+            return f"inside_constant:row{r}"
+    return None
 
 
 def dtype_census(
@@ -353,10 +404,17 @@ class V1CacheSource(DatasetSource):
                 )
             out[ch] = ChannelSignal(mm, fs)
         if self.cardio:
-            res, absent = call_cardio_hook(
-                self.cardio_hook, self.ds, self._specs[subject_id], v.window_s
-            )
             planned = self._cfs(subject_id)
+            try:
+                res, absent = call_cardio_hook(
+                    self.cardio_hook, self.ds, self._specs[subject_id], v.window_s
+                )
+            except Exception as exc:  # noqa: BLE001  brain channels are still written
+                logger.warning(
+                    "[v2-convert] %s: cardioresp hook failed: %s", subject_id, exc
+                )
+                why = f"failed:{type(exc).__name__}: {exc}"[:200]
+                res, absent = {}, {ch: why for ch in planned}
             for ch, fs in planned.items():
                 if ch in res:
                     s = res[ch]
@@ -388,7 +446,9 @@ class ConvertPlan:
     plan: DatasetPlan
     v1: Dict[str, V1Subject]
     tag: str
-    rebuild: Dict[str, str]  # sid -> reason (left out of the index)
+    rebuild: Dict[
+        str, str
+    ]  # sid -> reason (index entry "excluded": "rebuild:<reason>")
     stale: List[str]
     dtype_counts: Dict[str, Dict[str, int]]
 
@@ -449,6 +509,9 @@ def plan_conversion(
             dtype_counts[ch][dt] += 1
         if v.rebuild is not None:
             rebuild[sid] = v.rebuild
+            subjects.append(
+                SubjectPlan(id=sid, excluded=f"rebuild:{v.rebuild}", **common)
+            )
             continue
         cleaners[v.cleaner] += 1
         pipe_specs[json.dumps(v.pipe_spec)] += 1
@@ -472,6 +535,21 @@ def plan_conversion(
             continue
         n_sig = min(n for (_, _, n) in v.channels.values())
         sp = make_subject_plan(sid, labels, v.window_s, n_sig, ch_fs, ep, **common)
+        if sp.excluded is None:
+            for ch, (path, _, _) in v.channels.items():
+                why = window_check(
+                    np.load(path, mmap_mode="r"),
+                    v.window_s,
+                    sp.rec_first_epoch,
+                    sp.rec_end_epoch,
+                    ep,
+                )
+                if why:
+                    rebuild[sid] = f"window:{ch}:{why}"
+                    sp = SubjectPlan(
+                        id=sid, excluded=f"rebuild:{rebuild[sid]}", **common
+                    )
+                    break
         if _stale(v.window_s, now, ep):
             stale.append(sid)
             if sp.excluded is None:
@@ -566,17 +644,29 @@ def convert_dataset(
     cardio_hook: Optional[CardioHook] = None,
     cardio_fs: Optional[CardioFs] = None,
     extra_report: Optional[Dict[str, Any]] = None,
+    append: bool = False,
 ) -> Tuple[Path, Dict[str, Any]]:
-    """Plan + write + report. Must run inside ``readonly_v1_cache()``. Returns (profile folder, report)."""
+    """Plan + write + report, always under ``readonly_v1_cache()``. Returns (profile folder, report).
+
+    ``append=True`` adds new subjects and fills the ``rebuild:``/``failed:`` entries of an existing
+    profile (e.g. after the v1 arrays of those subjects were rebuilt).
+    """
     from physioex.data.cache_v2.index import atomic_write_text, load_index
-    from physioex.data.cache_v2.writer import write_dataset
+    from physioex.data.cache_v2.writer import readonly_v1_cache, write_dataset
 
     t0 = time.time()
-    cp = plan_conversion(
-        dataset, tag=tag, cardio=cardio, cardio_hook=cardio_hook, cardio_fs=cardio_fs
-    )
-    t1 = time.time()
-    root = write_dataset(cp.plan, out_root, n_workers=n_workers, limits=limits)
+    with readonly_v1_cache():  # label recomputation must never rewrite stale v1 labels
+        cp = plan_conversion(
+            dataset,
+            tag=tag,
+            cardio=cardio,
+            cardio_hook=cardio_hook,
+            cardio_fs=cardio_fs,
+        )
+        t1 = time.time()
+        root = write_dataset(
+            cp.plan, out_root, n_workers=n_workers, limits=limits, append=append
+        )
     t2 = time.time()
 
     idx = load_index(root)
@@ -589,7 +679,7 @@ def convert_dataset(
             continue
         if e.startswith("failed:"):
             failed[s["id"]] = e
-        else:
+        elif not e.startswith("rebuild:"):  # rebuild entries are reported below
             excluded[e].append(s["id"])
     groups: collections.Counter = collections.Counter()
     absent: collections.Counter = collections.Counter()
@@ -622,7 +712,11 @@ def convert_dataset(
         "n_listed": len(dataset._subjects),
         "n_converted": len(kept),
         "n_window_stale": len(cp.stale),
-        "n_rebuild_needed": len(cp.rebuild),
+        "n_rebuild_needed": sum(
+            1
+            for s in idx["subjects"]
+            if (s.get("excluded") or "").startswith("rebuild:")
+        ),
         "n_excluded": {k: len(v) for k, v in excluded.items()},
         "n_failed": len(failed),
         "window_stale": cp.stale,
@@ -690,6 +784,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         "--subjects-file",
         default=None,
         help="convert only these subject ids (one per line; tests)",
+    )
+    ap.add_argument(
+        "--append",
+        action="store_true",
+        help="add new subjects and fill rebuild:/failed: entries of an existing profile",
     )
     ap.add_argument("--max-gb", type=float, default=None)
     ap.add_argument("--max-files", type=int, default=None)
@@ -770,6 +869,7 @@ def _run(args, cls, requests, t0) -> int:
             n_workers=args.workers,
             limits=limits,
             cardio=args.with_cardioresp,
+            append=args.append,
             extra_report={"t_dataset_s": round(t1 - t0, 1)},
         )
     print(

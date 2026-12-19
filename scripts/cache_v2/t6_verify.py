@@ -23,6 +23,13 @@ import numpy as np
 
 PIPE = "702cb90947921189"
 CHS = ("EEG", "EOG", "EMG", "EMG_ENV", "LEG_L", "LEG_R")
+RESOLVED = {
+    "eeg": ("EEG",),
+    "eog": ("EOG",),
+    "chin": ("EMG", "EMG_ENV"),
+    "leg_l": ("LEG_L",),
+    "leg_r": ("LEG_R",),
+}
 
 
 def main() -> None:
@@ -47,6 +54,7 @@ def main() -> None:
     examples = []
     groups = collections.Counter()
     n_chan_nights = 0
+    n_window_checked = 0
     n_epochs_total = 0
 
     def fail(kind, sid, msg=""):
@@ -97,6 +105,11 @@ def main() -> None:
             mp = sd / f"{ch}_clean_{tag}" / PIPE / "signal.meta.json"
             if mp.exists():
                 v1_chs[ch] = json.loads(mp.read_text())
+        # channels the cleaner resolved must all be stored
+        res = nm["diagnostics"].get("resolved") or {}
+        expected = {c for k, lab in res.items() if lab for c in RESOLVED.get(k, ())}
+        if not expected <= set(s["channels"]):
+            fail("expected_missing", sid, sorted(expected - set(s["channels"])))
         if set(v1_chs) != set(s["channels"]):
             fail("channel_set", sid, f"{sorted(v1_chs)} vs {sorted(s['channels'])}")
         n_sig = min(m["shape"][0] for m in v1_chs.values())
@@ -135,6 +148,28 @@ def main() -> None:
             ):
                 fail("bytes", sid, ch)
             n_chan_nights += 1
+            # zeroed region of the v1 array = stored window: rows fully outside one value (both
+            # sides equal), first/last kept rows not single-valued
+            lo_full, hi_full = math.floor(float(w[0]) / 30.0), math.ceil(
+                float(w[1]) / 30.0
+            )
+            vals = set()
+            for r in (lo_full - 1, hi_full):
+                if 0 <= r < ref.shape[0]:
+                    u = np.unique(np.asarray(ref[r]).view(np.uint16))
+                    if len(u) != 1:
+                        fail(
+                            "outside_not_constant",
+                            sid,
+                            f"{ch} row {r} ({len(u)} values)",
+                        )
+                    vals.add(int(u[0]))
+            if len(vals) > 1:
+                fail("outside_values_differ", sid, ch)
+            for r in {lo, lo + n - 1}:
+                if len(np.unique(np.asarray(ref[r]).view(np.uint16))) == 1:
+                    fail("inside_constant", sid, f"{ch} row {r}")
+            n_window_checked += 1
 
     out = {
         "v2": str(v2),
@@ -147,6 +182,12 @@ def main() -> None:
         "examples": examples,
         "groups": dict(sorted(groups.items())),
         "labels_checked": ds is not None,
+        "channel_nights_window_checked": n_window_checked,
+        "n_rebuild_entries": sum(
+            1
+            for s in idx["subjects"]
+            if str(s.get("excluded") or "").startswith("rebuild:")
+        ),
     }
     files = [p for p in v2.iterdir() if p.is_file()]
     out["v2_files"] = len(files)
