@@ -182,7 +182,9 @@ smallest clip with a pooled fraction <= 1e-4.
 
 ECG R peaks reach 100-200 robust sd (MESA alone is 2.7e-4 at 200). The flat rule (§5.5) is applied in
 the wav2sleep physical scale (ECG mV, PPG / belts divided by the header half range; `read_channel`
-returns voltages in µV): 6 THX and 6 ABD nights of 240 are absent (`flat_frac`), no ECG.
+returns voltages in µV). With the rule on the raw signal in that scale (`cardioresp.is_absent`), 6 THX and 6
+ABD nights of 240 are absent (`flat_frac`), no ECG; the writer applies the same thresholds to the
+filtered `unscaled` night (`writer.flat_check`).
 
 ### 5.5 Flat / absent rule
 
