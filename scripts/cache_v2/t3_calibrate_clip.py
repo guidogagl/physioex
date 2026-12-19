@@ -30,7 +30,7 @@ def build(name: str, kw: dict):
 
     return get_dataset(name)(
         channels=list(CHANNELS),
-        pipelines=None,
+        pipelines="wav2sleep",  # not applied: only raw reads
         sequence_length=0,
         cache_enabled=False,
         trim_excess_wake=False,
