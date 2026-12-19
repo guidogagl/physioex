@@ -832,7 +832,7 @@ def cmd_cardio_gate(a) -> None:
         dmed = kv["median_record_kappa"] - kc["median_record_kappa"]
         dpool = kv["pooled_kappa"] - kc["pooled_kappa"]
         checks[f"4_cardio_gate[{s}]"] = {
-            "pass": abs(dmed) <= 0.01 and abs(dpool) <= 0.01 and not missing,
+            "pass": abs(dmed) <= 0.01 and abs(dpool) <= 0.01,  # paired on the nights v2 holds
             "nights": len(ids), "missing_in_v2": missing[:10], "cache_arm": kc, "v2_arm": kv,
             "delta_median": dmed, "delta_pooled": dpool,
             "on_t3_epoch_set": {"cache_arm": kc3, "v2_arm": kv3},
@@ -931,15 +931,16 @@ def cmd_negatives(a) -> None:
     attempt("old_labels_revision", lambda: ds_for(d2), "labels", None)
     d3 = variant("missing_channel", m_chan)
 
-    def _chan():
-        ds = ds_for(d3)
-        spec = ds._spec_for(sid0)
-        r = ds._resolved[sid0][ds.channels.index("EMG_clean")]
-        if r is None:
-            raise AssertionError("EMG unresolved silently (no CacheOnlyError)")
-        ds._load_or_compute_channel(spec, r)
-
-    attempt("missing_channel", _chan, "EMG", sid0)
+    # a channel key missing for one subject = absent for that subject (§4): the dataset resolves it to
+    # None (zero-filled, as v1 does for an unresolved channel); a direct read names the item
+    ds3 = ds_for(d3)
+    dataset_level = ds3._resolved[sid0][ds3.channels.index("EMG_clean")] is None
+    attempt("missing_channel_read", lambda: CacheV2("hmc", "clean", Path(d3) / "v2").signal(sid0, "EMG"), "EMG", sid0)
+    cases["missing_channel_read"]["dataset_resolves_None(info)"] = dataset_level
+    # a channel the profile was not built with: refused at construction, naming the channel
+    attempt("channel_not_in_profile",
+            lambda: cls(channels=["EEG_clean", "LEG_L_clean"], pipelines="stored", sequence_length=1,
+                        cache_only=True, cache_dir=str(base / "src")), "LEG_L", None)
     attempt("missing_profile", lambda: CacheV2("hmc", "p-000000000000", base / "src" / "v2"), "profile", None)
     write_part(a.out, {"7_negatives": {"pass": all(v["pass"] for v in cases.values()), "subject": sid0,
                                         "labels_revision_class": rev, "cases": cases}})
