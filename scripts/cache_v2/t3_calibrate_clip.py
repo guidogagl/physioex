@@ -18,7 +18,7 @@ import time
 
 import numpy as np
 
-CLIPS = (20.0, 50.0, 100.0)
+CLIPS = (20.0, 50.0, 100.0, 200.0, 500.0, 1000.0)
 CHANNELS = ("ECG", "PPG", "THX", "ABD")
 COHORTS = {"mesa": {}, "shhs": {"visit": 1}, "ccshs": {"exclude_subjects": []}, "wsc": {"visit": 1}}
 
@@ -81,6 +81,9 @@ def one_night(args):
                 rec["sat"] = {str(int(c)): float(np.mean(zi >= c)) for c in CLIPS}
                 rec["abs_max"] = float(zi.max())
                 rec["p9999"] = float(np.quantile(zi, 0.9999))
+                q1, q3 = np.percentile(y[a:b][y[a:b] != 0], [25, 75]) if np.any(y[a:b]) else (0.0, 0.0)
+                rec["iqr"] = float(q3 - q1)
+                rec["std_inside"] = float(np.std(y[a:b]))
             out["ch"][ch] = rec
         except Exception as exc:  # noqa: BLE001
             out["ch"][ch] = {"absent": f"error={type(exc).__name__}:{exc}"[:200]}

@@ -161,3 +161,11 @@ def test_clean_outputs_hook():
     assert absent.get("ECG") is None
     raw = cardioresp_clean_outputs(_FakeDataset(), None, scale=False)["ECG"][0]
     assert np.all(raw[:a] == 0) and np.all(raw[b:] == 0)
+
+
+def test_physical_scale_undoes_uv_reading():
+    from physioex.data.cleaning.cardioresp import _physical_scale
+
+    x_uv = np.array([-1e5, 0.0, 1e5])  # read_channel returns µV: header says V, range +-0.2 V
+    np.testing.assert_allclose(_physical_scale(x_uv, "PPG", {"physical_dimension": "V", "physical_min": -0.2, "physical_max": 0.2}), [-0.5, 0, 0.5])
+    np.testing.assert_allclose(_physical_scale(np.array([1000.0]), "ECG", {"physical_dimension": "mV"}), [1.0])

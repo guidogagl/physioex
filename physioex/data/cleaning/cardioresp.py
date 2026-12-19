@@ -153,8 +153,15 @@ def clean_cardioresp(
 
 
 def _physical_scale(x: np.ndarray, channel: str, header: dict) -> np.ndarray:
-    """Signal in the wav2sleep physical scale (ECG mV, others header range -> [-1, 1])."""
+    """Signal in the wav2sleep physical scale (ECG mV, others header range -> [-1, 1]).
+
+    ``read_channel`` returns voltage channels in µV whatever the header unit, so the signal is
+    first brought back to the header unit; then ``PhysicalScale`` applies the header unit/range.
+    """
+    from physioex.data.readers.edf import _unit_scale_to_uv
     from physioex.data.steps.scale import PhysicalScale
+
+    x = np.asarray(x, dtype=np.float64) / _unit_scale_to_uv(str(header.get("physical_dimension", "")))
 
     import logging
 
