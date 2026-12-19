@@ -31,7 +31,7 @@ and `cache.py` listed in §8.
 | outside the window the clean channel is **not zero** in v1: the cleaner writes zeros, then RobustScale maps them to the constant `-median/scale` | t0_window.py (`nz` = whole night) |
 | RobustScale statistics skip exact zeros, and subsample with stride `max(1, len // 2_000_000)` of the **whole-night** array | `steps/normalize.py:135` |
 | signal epoch count and label count can differ by one (WSC, MASS: signal = labels + 1) | t0_window.py |
-| EEG/EOG clean are written at 100 Hz (cleaner works at `fs=100`, band 0.3–35 Hz); EMG/EMG_ENV/LEG clean at the native rate, which varies inside a dataset (WSC: 269 nights at 100 Hz, 31 at 200 Hz) | meta files |
+| EEG/EOG clean are written at 100 Hz (cleaner works at `fs=100`, band 0.3–35 Hz); EMG/EMG_ENV/LEG clean at the native rate, which varies inside a dataset (WSC_visit1 EMG over all 1121 metas: 1011 at 100 Hz, 106 at 200 Hz, 4 at 128 Hz → groups `EMG@100`, `EMG@200`, `EMG@128`) | meta files |
 | clean-channel coverage per dataset: see §9 | P0 manifests |
 
 ## 3. Directory layout
@@ -314,3 +314,5 @@ produced by T3/T7 on the validation datasets and by the final rebuild elsewhere.
 - Workers use `forkserver` by default (`--start-method`). Validation: HMC 151 nights from v1 nights
   bit-equal (604 channel-nights); DCSM 10 nights with 1499-1645 epochs trimmed, from raw, bit-equal for all
   6 brain channels.
+
+- Absent cardiorespiratory channels may leave unused zero rows in a shard (preallocation); they are never referenced by the index.
