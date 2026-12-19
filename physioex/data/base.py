@@ -747,7 +747,8 @@ class BasePhysioDataset(Dataset):
                 except Exception:
                     pass
         events = self._read_subject_events(spec)
-        if self.cache_enabled and events:
+        # An empty list is cached too: "no events" is an answer, not a miss to re-read from raw.
+        if self.cache_enabled:
             try:
                 self.cache.save_json(
                     self.cache.events_path(self.labels_cache_name, spec.subject_id),

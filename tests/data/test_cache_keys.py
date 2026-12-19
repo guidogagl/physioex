@@ -1,4 +1,6 @@
-"""Cache keys shared by dataset variants: the cleaned night (cache v2 spec §5.6, §8)."""
+"""Cache keys shared by dataset variants: the cleaned night, and empty event lists (cache v2 spec §5.6, §8)."""
+
+import json
 
 import pytest
 
@@ -6,8 +8,8 @@ from physioex.data.cleaning.night import NightCleaner
 from tests.data.test_clean_channels import (
     STAGES,
     CleanFake,
-    make,
-)  # noqa: F401  (fixture)
+    make,  # noqa: F401  (pytest fixture)
+)
 from tests.factories.edf import (
     FakeEDFDataset,
     write_fake_annotations_edf,
@@ -87,3 +89,47 @@ def test_other_annotations_get_their_own_night(make):
     assert ds.clean_night_cache_name == OtherLabels.LABELS_CACHE_NAME
     ds.get_clean_diagnostics(SID)
     assert _night_meta(ds, OtherLabels.LABELS_CACHE_NAME).exists()
+
+
+# ---------------------------------------------------------------------------
+# empty event lists
+# ---------------------------------------------------------------------------
+
+
+class NoEvents(FakeEDFDataset):
+    DATASET_NAME = "fake_no_events"
+    calls = 0
+
+    def _read_subject_events(self, spec):
+        type(self).calls += 1
+        return []
+
+
+def test_empty_events_are_cached(tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    write_fake_edf(data / f"{SID}.edf", duration_sec=300)
+    write_fake_annotations_edf(data / f"{SID}_sleepscoring.edf", ["W"] * 10)
+
+    def build():
+        return NoEvents(
+            root=str(data),
+            subject_id=SID,
+            channels=["EEG"],
+            pipelines="raw",
+            sequence_length=1,
+            cache_dir=str(tmp_path / "cache"),
+        )
+
+    NoEvents.calls = 0
+    ds = build()
+    assert ds.get_subject_events(SID) == []
+    assert NoEvents.calls == 1
+    path = ds.cache.events_path(ds.labels_cache_name, SID)
+    assert path.exists() and json.loads(path.read_text()) == []
+
+    # a new instance (empty memo) reads the empty list back, it does not parse the raw again
+    again = build()
+    assert again.get_subject_events(SID) == []
+    _ = again[0]
+    assert NoEvents.calls == 1
