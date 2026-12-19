@@ -195,6 +195,9 @@ def atomic_write_text(path: Path, text: str) -> None:
         dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp"
     )
     try:
+        um = os.umask(0)
+        os.umask(um)
+        os.fchmod(fd, 0o666 & ~um)  # mkstemp creates 0600: give the usual permissions
         with os.fdopen(fd, "w") as f:
             f.write(text)
             f.flush()

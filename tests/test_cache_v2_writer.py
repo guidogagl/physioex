@@ -204,6 +204,8 @@ def test_write_layout_offsets_index(tmp_path):
     assert '"events": []' in lines[by["s2"]["events_line"]]
     assert by["s1"]["clean_level"] == "rich"
     assert verify_manifest(root) == []
+    modes = {(p.stat().st_mode & 0o777) for p in root.iterdir()}
+    assert len(modes) == 1  # index/events/MANIFEST not left at mkstemp's 0600
     (root / "events.jsonl").write_text("tampered\n")
     assert verify_manifest(root) == ["events.jsonl"]
 
