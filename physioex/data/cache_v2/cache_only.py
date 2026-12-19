@@ -117,6 +117,8 @@ def wrap_init(init):
         flt = _NotFoundFilter()
         lg = logging.getLogger("physioex.data.datasets")
         handlers = [h for h in logging.getLogger().handlers] + list(lg.handlers)
+        if logging.lastResort is not None:
+            handlers.append(logging.lastResort)  # used when no handler is configured
         for h in handlers:
             h.addFilter(flt)
         lg.addFilter(flt)
