@@ -69,6 +69,8 @@ logger = logging.getLogger(__name__)
 #: §5.5 flat rule thresholds.
 FLAT_STD = 1e-3
 FLAT_EPOCH_FRAC = 0.20
+#: ``excluded`` prefixes of entries that ``write_dataset(append=True)`` fills in place.
+FILLABLE_PREFIXES = ("rebuild:", "failed:")
 
 
 class LimitExceededError(RuntimeError):
@@ -784,7 +786,8 @@ def write_dataset(
     """Write (or append to) ``<out_root>/<dataset>/<profile>/``; returns that folder.
 
     ``out_root`` defaults to ``$PHYSIOEX_CACHE_DIR/v2``. ``append=True`` requires an existing index
-    and writes only the subjects of ``plan`` that it does not contain, in new ``.<NNN>`` shards;
+    and writes only the subjects of ``plan`` that it does not contain, plus those whose entry is
+    excluded as ``rebuild:``/``failed:`` (filled in place, canonical order kept), in new ``.<NNN>`` shards;
     ``splits`` are replaced by ``plan.splits`` (recomputed over the full new listing, §5.6).
     """
     source = source or plan.source
@@ -830,7 +833,13 @@ def write_dataset(
                 )
     is_default = plan.variant is None or plan.variant == plan.dataset
     old_ids = {s["id"] for s in old_idx["subjects"]} if old_idx else set()
-    todo = [s for s in plan.subjects if s.id not in old_ids]
+    # entries an append may (re)write in place: subjects that need a rebuild or whose write failed
+    fillable = {
+        s["id"]
+        for s in (old_idx["subjects"] if old_idx else [])
+        if str(s.get("excluded") or "").startswith(FILLABLE_PREFIXES)
+    }
+    todo = [s for s in plan.subjects if s.id not in old_ids or s.id in fillable]
     shard = _next_shard(root) if old_idx else 0
 
     # Offsets: one group per (channel, fs); rows in canonical order of the subjects to write.
@@ -951,6 +960,7 @@ def write_dataset(
 
     # Subject entries + events.
     entries = list(old_idx["subjects"]) if old_idx else []
+    pos = {e["id"]: k for k, e in enumerate(entries)}
     ev_lines: List[str] = []
     if old_idx and (root / EVENTS_FILE).exists():
         ev_lines = [
@@ -1003,7 +1013,10 @@ def write_dataset(
             )
         for k, v in s.extra.items():
             e[k] = _jsonable(v)
-        entries.append(e)
+        if s.id in pos:  # filled excluded entry: keeps its canonical position
+            entries[pos[s.id]] = e
+        else:
+            entries.append(e)
 
     atomic_write_text(root / EVENTS_FILE, "".join(ln + "\n" for ln in ev_lines))
 

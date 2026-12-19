@@ -1,0 +1,361 @@
+"""v1 -> v2 converter (``physioex/data/cache_v2/convert.py``) on a synthetic v1 tree."""
+
+import json
+
+import numpy as np
+import pytest
+
+from physioex.data.cache_v2 import load_index, validate_index
+from physioex.data.cache_v2.convert import (
+    V1_PIPE_HASH,
+    convert_dataset,
+    dtype_census,
+    npy_header,
+    pipe_clip,
+    report_path,
+    window_check,
+)
+from physioex.data.cache_v2.writer import readonly_v1_cache, verify_manifest
+from physioex.data.cleaning.night import CLEAN_CHANNELS
+from physioex.data.steps.normalize import clean_pipelines
+from tests.test_cache_v2_writer import SYN, SynDataset
+
+EP = 30.0
+# sid -> stored NIGHT window_s (None: no NIGHT meta). "a": non-epoch-aligned, within one epoch of the
+# recomputed [300, 6000]; "b": far from the recomputed [300, 5700] -> window_stale. "f": arrays zeroed
+# with another window (outside rows not constant); "g": chin resolved but no EMG_ENV array, empty
+# ``outputs`` (as most WSC NIGHT metas).
+STORED = {
+    "a": [305.5, 5990.25],
+    "b": [1000.0, 5000.0],
+    "c": [0.0, 4500.0],
+    "d": [300.0, 5700.0],
+    "e": None,
+    "f": [1200.0, 4200.0],
+    "g": [300.0, 5700.0],
+}
+EXTRA = {
+    "d": (190, 190, 100.0, True),
+    "e": (190, 190, 100.0, True),
+    "f": (190, 190, 100.0, True),
+    "g": (190, 190, 100.0, True),
+}
+RESOLVED = {"eeg": "C4-M1", "eog": "E1", "chin": "Chin1", "leg_l": None, "leg_r": None}
+OUTSIDE = np.float16(-0.375)  # what RobustScale maps the cleaner's zeros to
+
+
+def _ds(tmp_path):
+    (tmp_path / "raw").mkdir(exist_ok=True)
+    return SynDataset(
+        root=str(tmp_path / "raw"),
+        channels=list(CLEAN_CHANNELS),
+        pipelines=clean_pipelines(),
+        sequence_length=1,
+        cache_dir=str(tmp_path / "v1"),
+        cache_enabled=True,
+    )
+
+
+def _rand_f16(rng, shape):
+    """Random bit patterns viewed as float16: NaN payloads, infinities, -0.0, subnormals."""
+    return rng.integers(0, 1 << 16, size=shape, dtype=np.uint16).view(np.float16)
+
+
+def _tag(ds):
+    return ds.night_cleaner.spec().split(":")[1]
+
+
+def _v1_array(rng, sid, n_sig, fs):
+    """Random bits inside the stored window, one constant outside (rows entirely outside it)."""
+    x = _rand_f16(rng, (n_sig, int(fs * EP)))
+    if sid != "f":
+        w = STORED[sid]
+        lo, hi = int(np.floor(w[0] / EP)), int(np.ceil(w[1] / EP))
+        x[:lo] = OUTSIDE
+        x[hi:] = OUTSIDE
+    return x
+
+
+def _write_channel(ds, sid, req, x, dtype="float16"):
+    tag = _tag(ds)
+    p = ds.cache.signal_path(ds.cache_name, sid, f"{req}_{tag}", V1_PIPE_HASH)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    np.save(p, x.astype(np.float32) if dtype == "float32" else x)
+    fs = x.shape[1] / EP
+    (p.parent / "signal.meta.json").write_text(
+        json.dumps(
+            {
+                "channel_physical": repr(f"{req}_{tag}"),
+                "pipeline_hash": V1_PIPE_HASH,
+                "pipeline_spec": list(clean_pipelines()[req].spec()),
+                "fs_in": fs,
+                "fs_out": fs,
+                "shape": list(x.shape),
+                "dtype": dtype,
+                "schema_version": "v1",
+            }
+        )
+    )
+
+
+def _fake_v1(ds, tmp_path):
+    """Write NIGHT metas and 702cb909 channel arrays + metas the way v1 lays them out."""
+    tag = _tag(ds)
+    rng = np.random.default_rng(0)
+    arrays = {}
+    for sid, (_, n_sig, chin_fs, _) in SYN.items():
+        if STORED[sid] is None:
+            continue
+        outs = {
+            "EEG_clean": 100.0,
+            "EOG_clean": 100.0,
+            "EMG_clean": chin_fs,
+            "EMG_ENV_clean": 10.0,
+        }
+        night = ds.cache.signal_meta_path(ds.DATASET_NAME, sid, f"NIGHT_{tag}", "night")
+        night.parent.mkdir(parents=True)
+        night.write_text(
+            json.dumps(
+                {
+                    "outputs": {} if sid == "g" else outs,
+                    "level": "poor",
+                    "cleaner": f"NightCleaner:{tag}",
+                    "diagnostics": {"window_s": STORED[sid], "resolved": RESOLVED},
+                }
+            )
+        )
+        for req, fs in outs.items():
+            if sid == "g" and req == "EMG_ENV_clean":
+                continue
+            x = _v1_array(rng, sid, n_sig, fs)
+            if sid == "a" and req == "EMG_ENV_clean":
+                x[199] = np.float16(
+                    20.0
+                )  # last kept row saturated at the clip: still valid
+            dtype = "float32" if (sid == "d" and req == "EMG_clean") else "float16"
+            _write_channel(ds, sid, req, x, dtype)
+            arrays[(sid, req.replace("_clean", ""))] = x
+    return arrays
+
+
+def _v1_files(tmp_path):
+    return {
+        p: p.stat().st_mtime_ns for p in (tmp_path / "v1").rglob("*") if p.is_file()
+    }
+
+
+@pytest.fixture
+def syn(tmp_path, monkeypatch):
+    for k, v in EXTRA.items():
+        monkeypatch.setitem(SYN, k, v)
+    ds = _ds(tmp_path)
+    arrays = _fake_v1(ds, tmp_path)
+    return ds, arrays
+
+
+def test_convert_byte_copy_window_stale_rebuild(tmp_path, syn):
+    ds, arrays = syn
+    before = _v1_files(tmp_path)
+    with readonly_v1_cache():
+        root, rep = convert_dataset(ds, tmp_path / "v2", n_workers=2)
+    assert _v1_files(tmp_path) == before  # v1 untouched, nothing added
+    idx = load_index(root)
+    validate_index(idx, root)
+    assert verify_manifest(root) == []
+    assert idx["provenance"]["source"] == "converted-v1"
+    assert idx["provenance"]["pipe_hash"] == V1_PIPE_HASH
+    by = {s["id"]: s for s in idx["subjects"]}
+
+    # rebuild-needed subjects keep their canonical place as excluded "rebuild:<reason>"
+    assert [s["id"] for s in idx["subjects"]] == list(SYN)
+    assert rep["rebuild_reasons"] == {
+        "d": "dtype=float32:EMG",
+        "e": "no_night_meta",
+        "f": "window:EEG:outside_not_constant:row39",
+        "g": "missing:EMG_ENV",
+    }
+    for sid, why in rep["rebuild_reasons"].items():
+        assert by[sid]["excluded"] == f"rebuild:{why}"
+    assert rep["n_rebuild_needed"] == 4 and rep["n_converted"] == 2
+    assert rep["v1_meta_dtypes"]["EMG"] == {"float16": 5, "float32": 1}
+    assert by["c"]["excluded"] == "no_sleep"
+
+    # stored window, not the recomputed one; extra signal epoch of "a" clipped to the labels
+    wa, wb = by["a"]["window"], by["b"]["window"]
+    assert wa["window_s"] == STORED["a"] and (
+        wa["rec_first_epoch"],
+        wa["n_epochs"],
+    ) == (10, 190)
+    assert wb["window_s"] == STORED["b"] and (
+        wb["rec_first_epoch"],
+        wb["n_epochs"],
+    ) == (33, 134)
+    assert "window_stale" not in by["a"] and by["b"]["window_stale"] is True
+    assert rep["window_stale"] == ["b", "f"]
+
+    # mixed EMG rate -> two groups; EMG_ENV keeps 10 Hz
+    assert by["a"]["channels"]["EMG"]["file"] == "EMG@200.f16.npy"
+    assert by["b"]["channels"]["EMG"]["file"] == "EMG@100.f16.npy"
+    assert rep["channel_groups"] == {
+        "EEG@100": 2,
+        "EMG@100": 1,
+        "EMG@200": 1,
+        "EMG_ENV@10": 2,
+        "EOG@100": 2,
+    }
+
+    # bytes inside the window identical (uint16 views), every channel of every kept night
+    lab = np.load(root / "labels.i8.npy")
+    for sid in ("a", "b"):
+        e = by[sid]
+        lo, n = e["window"]["rec_first_epoch"], e["window"]["n_epochs"]
+        for ch, ce in e["channels"].items():
+            got = np.load(root / ce["file"], mmap_mode="r")[
+                ce["offset"] : ce["offset"] + n
+            ]
+            want = arrays[(sid, ch)][lo : lo + n]
+            assert got.dtype == np.float16
+            np.testing.assert_array_equal(got.view(np.uint16), want.view(np.uint16))
+        # labels = current revision sliced to the stored window
+        full = np.asarray(ds._load_or_compute_labels(ds._spec_for(sid)))
+        np.testing.assert_array_equal(
+            lab[e["labels"]["offset"] : e["labels"]["offset"] + n], full[lo : lo + n]
+        )
+    assert np.isnan(arrays[("a", "EEG")]).any()  # the fixture does carry NaN payloads
+
+    # report next to the profile folder, not inside it
+    rp = report_path(tmp_path / "v2", idx["dataset"])
+    assert rp.exists() and rp.parent == root.parent
+    assert json.loads(rp.read_text())["n_converted"] == 2
+
+
+def test_composite_cardioresp_uses_stored_window(tmp_path, syn):
+    ds, arrays = syn
+    seen = {}
+    full = {}
+
+    def fake_hook(dataset, spec, absent=None, clip=None, scale=True):  # T3 signature
+        sid = spec.subject_id
+        seen[sid] = dataset._night_window(spec)
+        n = SYN[sid][1]
+        x = np.random.default_rng(len(sid)).normal(size=n * 200 * 30).astype(np.float32)
+        full[sid] = x
+        absent["THX"] = "flat_frac=0.63"
+        return {"ECG": (x, 200.0)}
+
+    def fake_fs(dataset, spec):
+        return {"ECG": 200.0, "THX": 25.0}
+
+    with readonly_v1_cache():
+        root, rep = convert_dataset(
+            ds, tmp_path / "v2", cardio=True, cardio_hook=fake_hook, cardio_fs=fake_fs
+        )
+    assert seen["b"] == tuple(STORED["b"]) and seen["a"] == tuple(STORED["a"])
+    idx = load_index(root)
+    validate_index(idx, root)
+    by = {s["id"]: s for s in idx["subjects"]}
+    for sid in ("a", "b"):
+        e = by[sid]
+        assert e["absent"] == {"THX": "flat_frac=0.63"} and "THX" not in e["channels"]
+        lo, n = e["window"]["rec_first_epoch"], e["window"]["n_epochs"]
+        ce = e["channels"]["ECG"]
+        got = np.load(root / ce["file"], mmap_mode="r")[ce["offset"] : ce["offset"] + n]
+        want = full[sid].reshape(-1, 6000).astype(np.float16)[lo : lo + n]
+        np.testing.assert_array_equal(got.view(np.uint16), want.view(np.uint16))
+        # brain channels still byte copies in the same write
+        ee = e["channels"]["EEG"]
+        got = np.load(root / ee["file"], mmap_mode="r")[ee["offset"] : ee["offset"] + n]
+        np.testing.assert_array_equal(
+            got.view(np.uint16), arrays[(sid, "EEG")][lo : lo + n].view(np.uint16)
+        )
+    assert rep["channel_groups"]["ECG@200"] == 2 and rep["absent"] == {"THX": 2}
+    assert rep["fewer_channels_than_common"] == {}
+
+
+def test_append_fills_rebuild_entry_in_place(tmp_path, syn):
+    ds, arrays = syn
+    root, _ = convert_dataset(ds, tmp_path / "v2")
+    first = load_index(root)
+    # the v1 EMG of "d" is rebuilt as float16: an append fills its excluded entry, nothing else moves
+    x = _v1_array(np.random.default_rng(1), "d", SYN["d"][1], 100.0)
+    _write_channel(ds, "d", "EMG_clean", x)
+    root2, rep = convert_dataset(ds, tmp_path / "v2", append=True)
+    assert root2 == root
+    idx = load_index(root)
+    validate_index(idx, root)
+    assert verify_manifest(root) == []
+    assert [s["id"] for s in idx["subjects"]] == list(SYN)
+    old = {s["id"]: s for s in first["subjects"]}
+    by = {s["id"]: s for s in idx["subjects"]}
+    for sid in ("a", "b", "c", "e", "f", "g"):
+        assert by[sid] == old[sid]
+    d = by["d"]
+    assert (
+        d["excluded"] is None and d["channels"]["EMG"]["file"] == "EMG@100.f16.001.npy"
+    )
+    lo, n = d["window"]["rec_first_epoch"], d["window"]["n_epochs"]
+    ce = d["channels"]["EMG"]
+    got = np.load(root / ce["file"], mmap_mode="r")[ce["offset"] : ce["offset"] + n]
+    np.testing.assert_array_equal(got.view(np.uint16), x[lo : lo + n].view(np.uint16))
+    assert sorted(rep["rebuild_reasons"]) == ["e", "f", "g"]
+
+
+def test_cardioresp_hook_failure_keeps_brain_channels(tmp_path, syn):
+    ds, arrays = syn
+
+    def bad_hook(dataset, spec, absent=None, clip=None, scale=True):
+        raise RuntimeError("boom")
+
+    root, rep = convert_dataset(
+        ds,
+        tmp_path / "v2",
+        cardio=True,
+        cardio_hook=bad_hook,
+        cardio_fs=lambda d, s: {"ECG": 200.0, "THX": 25.0},
+    )
+    by = {s["id"]: s for s in load_index(root)["subjects"]}
+    for sid in ("a", "b"):
+        e = by[sid]
+        assert e["excluded"] is None
+        assert e["absent"] == {
+            "ECG": "failed:RuntimeError: boom",
+            "THX": "failed:RuntimeError: boom",
+        }
+        assert {"EEG", "EOG", "EMG", "EMG_ENV"} <= set(e["channels"])
+    assert rep["n_failed"] == 0
+
+
+def test_census_and_npy_header(tmp_path, syn):
+    ds, _ = syn
+    d = ds.cache.dataset_root(ds.cache_name)
+    c = dtype_census(d)
+    assert c["EMG"] == {"float16": 5, "float32": 1} and c["EEG"] == {"float16": 6}
+    # manifest-driven census lists the same files
+    rows = [f"f\t{p.relative_to(d)}\t0\t0" for p in d.rglob("signal.meta.json")]
+    (tmp_path / "m.tsv").write_text("\n".join(rows) + "\n")
+    assert dtype_census(d, tmp_path / "m.tsv") == c
+    p = next(d.rglob(f"EEG_clean_*/{V1_PIPE_HASH}/signal.npy"))
+    shape, dt = npy_header(p)
+    assert dt == np.float16 and shape == np.load(p, mmap_mode="r").shape
+
+
+def test_window_check_rule():
+    x = np.random.default_rng(3).normal(size=(10, 30)).astype(np.float16)
+    x[:2] = np.float16(-0.5)
+    x[8:] = np.float16(-0.5)
+    w = (60.0, 240.0)  # rows 2..7 kept, rows 1 and 8 fully outside
+    assert window_check(x, w, 2, 8, 30.0) is None
+    y = x.copy()
+    y[1, 3] = 1.0
+    assert window_check(y, w, 2, 8, 30.0) == "outside_not_constant:row1"
+    y = x.copy()
+    y[8:] = np.float16(-0.25)
+    assert window_check(y, w, 2, 8, 30.0) == "outside_values_differ"
+    y = x.copy()
+    y[7] = np.float16(-0.5)  # zero-filled inside the window
+    assert window_check(y, w, 2, 8, 30.0, clip=20.0) == "inside_constant:row7"
+    y[7] = np.float16(20.0)  # saturated at the clip
+    assert window_check(y, w, 2, 8, 30.0) == "inside_constant:row7"
+    assert window_check(y, w, 2, 8, 30.0, clip=20.0) is None
+    assert pipe_clip(["NanToZero()", "RobustScale(clip=20,eps=1e-06,k=1.349)"]) == 20.0
+    assert pipe_clip(["NanToZero()"]) is None
