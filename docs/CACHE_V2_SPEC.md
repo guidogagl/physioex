@@ -31,7 +31,7 @@ and `cache.py` listed in §8.
 | outside the window the clean channel is **not zero** in v1: the cleaner writes zeros, then RobustScale maps them to the constant `-median/scale` | t0_window.py (`nz` = whole night) |
 | RobustScale statistics skip exact zeros, and subsample with stride `max(1, len // 2_000_000)` of the **whole-night** array | `steps/normalize.py:135` |
 | signal epoch count and label count can differ by one (WSC, MASS: signal = labels + 1) | t0_window.py |
-| EEG/EOG clean are written at 100 Hz (cleaner works at `fs=100`, band 0.3–35 Hz); EMG/EMG_ENV/LEG clean at the native rate, which varies inside a dataset (WSC: 269 nights at 100 Hz, 31 at 200 Hz) | meta files |
+| EEG/EOG clean are written at 100 Hz (cleaner works at `fs=100`, band 0.3–35 Hz); EMG/EMG_ENV/LEG clean at the native rate, which varies inside a dataset (WSC_visit1 EMG over all 1121 metas: 1011 at 100 Hz, 106 at 200 Hz, 4 at 128 Hz → groups `EMG@100`, `EMG@200`, `EMG@128`) | meta files |
 | clean-channel coverage per dataset: see §9 | P0 manifests |
 
 ## 3. Directory layout
@@ -295,3 +295,24 @@ produced by T3/T7 on the validation datasets and by the final rebuild elsewhere.
 6. Mixed EMG rate (WSC): same samples and same zoo `offset_db` as v1 for 100 Hz and 200 Hz nights.
 7. < 50 files per dataset; DataLoader throughput ≥ v1.
 8. Saturated fraction ≤ 1e-4 per new modality with the chosen clip.
+
+## 11. Accepted implementation notes (T2, 19.12.2026)
+
+- Entry point: `python -m physioex.data.cache_v2.build` (physioex has no console script).
+- Append rewrites `labels.i8.npy` and `events.jsonl` atomically with the old content as prefix (no shards
+  for them); `events.jsonl` lines are `{"id": ..., "events": [...]}` with original times.
+- `header` stores the full `EDFHeader.to_dict()` (superset of §4).
+- Extra `absent` reasons: `not_produced`, `flat_night`. A subject whose signal is shorter than its
+  planned window becomes `excluded: failed:<msg>`, never padded. Subjects dropped by the dataset
+  constructor do not appear.
+- Window rule: when arrays come from the v1 NIGHT cache the index window is the stored
+  `diagnostics.window_s`; `window_stale` is only a flag. From raw, the current `_night_window`.
+- `events_source`: `null` = class has no event reader, `true` = source existed, `false` = missing.
+  The existence test uses `label_path` and is wrong for WSC `.sco` and MASS extra event files: a
+  per-dataset hook is needed before the final rebuild.
+- Variant builds into an existing folder need `append=True`; `*_wearwin` is refused.
+- Workers use `forkserver` by default (`--start-method`). Validation: HMC 151 nights from v1 nights
+  bit-equal (604 channel-nights); DCSM 10 nights with 1499-1645 epochs trimmed, from raw, bit-equal for all
+  6 brain channels.
+
+- Absent cardiorespiratory channels may leave unused zero rows in a shard (preallocation); they are never referenced by the index.
