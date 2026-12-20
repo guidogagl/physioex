@@ -34,7 +34,10 @@ def write_edf(path, signals, record_sec=1.0, onsets=None, plus=None):
     record) makes an EDF+ file with an annotation signal; ``plus`` is
     ``"EDF+C"`` or ``"EDF+D"``."""
     n_rec = int(round(len(signals[0][2]) / (signals[0][1] * record_sec)))
-    sigs = [(lab, int(round(fs * record_sec)), np.asarray(x, float), lo, hi) for lab, fs, x, lo, hi in signals]
+    sigs = [
+        (lab, int(round(fs * record_sec)), np.asarray(x, float), lo, hi)
+        for lab, fs, x, lo, hi in signals
+    ]
     annot_spr = 30
     if onsets is not None:
         sigs.append(("EDF Annotations", annot_spr, None, -1.0, 1.0))
@@ -45,7 +48,12 @@ def write_edf(path, signals, record_sec=1.0, onsets=None, plus=None):
 
     head = b"0       " + f("X X X X", 80) + f("Startdate X X X X", 80)
     head += b"01.01.20" + b"22.00.00" + f(256 + 256 * ns, 8)
-    head += f(plus or "", 44) + f(n_rec, 8) + f(record_sec if record_sec != int(record_sec) else int(record_sec), 8) + f(ns, 4)
+    head += (
+        f(plus or "", 44)
+        + f(n_rec, 8)
+        + f(record_sec if record_sec != int(record_sec) else int(record_sec), 8)
+        + f(ns, 4)
+    )
     head += b"".join(f(s[0], 16) for s in sigs)
     head += b"".join(f("", 80) for _ in sigs)
     head += b"".join(f("" if s[2] is None else "uV", 8) for s in sigs)
@@ -64,7 +72,11 @@ def write_edf(path, signals, record_sec=1.0, onsets=None, plus=None):
                 body.append(np.frombuffer(tal.ljust(2 * spr, b"\x00"), "<i2"))
                 continue
             seg = x[k * spr : (k + 1) * spr]
-            d = np.round((seg - lo) / (hi - lo) * 65535 - 32768) if hi != lo else np.zeros(spr)
+            d = (
+                np.round((seg - lo) / (hi - lo) * 65535 - 32768)
+                if hi != lo
+                else np.zeros(spr)
+            )
             body.append(np.clip(d, -32768, 32767).astype("<i2"))
     Path(path).write_bytes(head + np.concatenate(body).tobytes())
 
@@ -130,7 +142,14 @@ def test_parser_unknown_class_raises(tmp_path):
 
 def test_parser_offgrid_and_duplicate_rows(tmp_path):
     p = tmp_path / "a.annot"
-    rows = [("W", 0.3), ("N2", 30.3), ("R", 47.5), ("N2", 60.3), ("N3", 61.0), ("N2", 90.3)]
+    rows = [
+        ("W", 0.3),
+        ("N2", 30.3),
+        ("R", 47.5),
+        ("N2", 60.3),
+        ("N3", 61.0),
+        ("N2", 90.3),
+    ]
     write_annot(p, rows)
     # origin 0.3: R at 47.5 is 17.2 s off the grid (dropped); N3 at 61.0 and N2 at
     # 60.3 share slot 2, the on-grid N2 wins.
@@ -172,7 +191,13 @@ def _two_signals(n_sec, fs=(100, 50)):
 def test_gap_aware_equals_pyedflib_on_contiguous(tmp_path, plus):
     p = tmp_path / "c.edf"
     sigs = _two_signals(60)
-    write_edf(p, sigs, record_sec=2.0, onsets=None if plus is None else [2.0 * k for k in range(30)], plus=plus)
+    write_edf(
+        p,
+        sigs,
+        record_sec=2.0,
+        onsets=None if plus is None else [2.0 * k for k in range(30)],
+        plus=plus,
+    )
     with pyedflib.EdfReader(str(p)) as a, GapAwareEdfReader(p) as b:
         assert a.getSignalLabels() == b.getSignalLabels()
         assert b.gaps_sec == []
@@ -189,7 +214,9 @@ def test_gap_aware_places_records_on_the_clock(tmp_path):
     # 6 records of 2 s; a 5 s pause after record 2, a 3.3 s pause after record 4
     onsets = [0.5, 2.5, 4.5, 11.5, 13.5, 18.8]
     x = np.repeat(np.arange(1, 7, dtype=float) * 10, 2 * fs)
-    write_edf(p, [("C3", fs, x, -100.0, 100.0)], record_sec=2.0, onsets=onsets, plus="EDF+D")
+    write_edf(
+        p, [("C3", fs, x, -100.0, 100.0)], record_sec=2.0, onsets=onsets, plus="EDF+D"
+    )
     with pytest.raises(OSError):
         pyedflib.EdfReader(str(p))
     with GapAwareEdfReader(p) as f:
@@ -250,14 +277,23 @@ def _nih(root, stem, eeg_only=False, stages=True):
     d.mkdir(parents=True, exist_ok=True)
     n = 30 * len(STAGES)
     if eeg_only:
-        sigs = [(c, 50, ramp(n * 50, 50, seed=i), -500.0, 500.0) for i, c in enumerate(["F3", "F7", "F8", "C3", "C4", "O1"])]
+        sigs = [
+            (c, 50, ramp(n * 50, 50, seed=i), -500.0, 500.0)
+            for i, c in enumerate(["F3", "F7", "F8", "C3", "C4", "O1"])
+        ]
     else:
         sigs = [
             (c, 50, ramp(n * 50, 50, seed=i), -500.0, 500.0)
-            for i, c in enumerate(["C3_A2", "C4_A1", "LOC_A2", "ROC_A1", "Chin_1_Chin_2", "EKG"])
+            for i, c in enumerate(
+                ["C3_A2", "C4_A1", "LOC_A2", "ROC_A1", "Chin_1_Chin_2", "EKG"]
+            )
         ]
     write_edf(d / f"{stem}.edf", sigs, record_sec=5.0)
-    write_annot(d / f"{stem}.annot", [(c, 30 * i) for i, c in enumerate(STAGES)] if stages else [], notes=False)
+    write_annot(
+        d / f"{stem}.annot",
+        [(c, 30 * i) for i, c in enumerate(STAGES)] if stages else [],
+        notes=False,
+    )
 
 
 def _bch(root, stem="BCH900-z", phase=0.287):
@@ -266,7 +302,13 @@ def _bch(root, stem="BCH900-z", phase=0.287):
     n = 30 * len(STAGES)
     fs = 20
     sigs = [
-        ("DEADRANGE", fs, np.zeros(n * fs), 0.0, 0.0),  # pmin == pmax: dead in the header
+        (
+            "DEADRANGE",
+            fs,
+            np.zeros(n * fs),
+            0.0,
+            0.0,
+        ),  # pmin == pmax: dead in the header
         ("PPG", fs, np.zeros(n * fs), -100.0, 100.0),  # valid range, flat all night
         ("C3", fs, ramp(n * fs, fs, seed=1), -500.0, 500.0),
         ("C4", fs, ramp(n * fs, fs, seed=2), -500.0, 500.0),
@@ -286,7 +328,9 @@ def _bch(root, stem="BCH900-z", phase=0.287):
         ("LLEG", fs, ramp(n * fs, fs, seed=13), -500.0, 500.0),
     ]
     write_edf(d / f"{stem}.edf", sigs, record_sec=0.5)
-    rows = [(c, phase + 30 * i) for i, c in enumerate(STAGES[:-1])] + [("NR", phase + 30 * 7)]
+    rows = [(c, phase + 30 * i) for i, c in enumerate(STAGES[:-1])] + [
+        ("NR", phase + 30 * 7)
+    ]
     write_annot(d / f"{stem}.annot", rows)
 
 
@@ -299,7 +343,9 @@ def _nyu_discontinuous(root, stem="patinet90"):
     rec = 2.0
     onsets = [0.5 + 2 * k for k in range(30)] + [0.5 + 124 + 2 * k for k in range(60)]
     n_rec = len(onsets)
-    c3 = np.concatenate([np.full(int(rec * fs), 10.0 * (1 + k % 5)) for k in range(n_rec)])
+    c3 = np.concatenate(
+        [np.full(int(rec * fs), 10.0 * (1 + k % 5)) for k in range(n_rec)]
+    )
     sigs = [
         ("C3", fs, c3, -500.0, 500.0),
         ("M2", fs, np.zeros(n_rec * int(rec * fs)), -500.0, 500.0),
@@ -332,13 +378,24 @@ def rasp_root(tmp_path, monkeypatch):
 
 
 def _ds(root, site, **kw):
-    return RASPDataset(root=str(root), site=site, channels=["EEG"], sequence_length=4, cache_enabled=False, **kw)
+    return RASPDataset(
+        root=str(root),
+        site=site,
+        channels=["EEG"],
+        sequence_length=4,
+        cache_enabled=False,
+        **kw,
+    )
 
 
 def test_discovery_per_site(rasp_root):
     nih = _ds(rasp_root, "nih")
     assert nih.DATASET_NAME == "rasp_nih"
-    assert sorted(s.subject_id for s in nih._subjects) == ["NIMH-9001-301", "NIMH-9001-302", "NIMH-9002-301"]
+    assert sorted(s.subject_id for s in nih._subjects) == [
+        "NIMH-9001-301",
+        "NIMH-9001-302",
+        "NIMH-9002-301",
+    ]
     with_eeg = _ds(rasp_root, "nih", eeg_only=True)
     assert "NIMH-9003-301" in {s.subject_id for s in with_eeg._subjects}
     assert [s.subject_id for s in _ds(rasp_root, "bch")._subjects] == ["BCH900-z"]
@@ -350,7 +407,10 @@ def test_metadata_join(rasp_root):
     m = nih.subject_metadata("NIMH-9002-301")  # CSV edfid carries "BBB"
     assert m["age"] == pytest.approx(4.0) and m["sex"] == "F"
     spec = {s.subject_id: s for s in nih._subjects}["NIMH-9001-302"]
-    assert spec.external_meta["nsrrid"] == "K1" and str(spec.external_meta["encounter"]) == "2"
+    assert (
+        spec.external_meta["nsrrid"] == "K1"
+        and str(spec.external_meta["encounter"]) == "2"
+    )
     nyu = _ds(rasp_root, "nyu")
     assert nyu.subject_metadata("patinet90")["age"] == pytest.approx(7.0)
     assert nyu.subject_metadata("patinet90")["sex"] == "M"
@@ -379,7 +439,12 @@ def test_bch_live_channels_and_index_by_label(rasp_root):
         preferences=bch._channel_preferences_for(spec),
         allow_missing=True,
     )
-    assert [rc.physical if rc else None for rc in rcs] == [("ECGL", "ECGR"), "PWAVE", "CHEST", "ABD"]
+    assert [rc.physical if rc else None for rc in rcs] == [
+        ("ECGL", "ECGR"),
+        "PWAVE",
+        "CHEST",
+        "ABD",
+    ]
     # The pair is read from the right signals although dead ones precede them.
     x, fs = bch._read_subject_channel(spec, rcs[0])
     with pyedflib.EdfReader(str(edf_open_path(spec.edf_path))) as f:
@@ -389,7 +454,10 @@ def test_bch_live_channels_and_index_by_label(rasp_root):
     rm = bch._clean.get(spec.subject_id) or __import__(
         "physioex.data.cleaning.montage", fromlist=["resolve_montage"]
     ).resolve_montage(bch.CLEAN_MONTAGE, h.available_channels, h.channel_fs)
-    assert rm.derivations["leg_r"].label == "RLEG" and rm.derivations["leg_l"].label == "LLEG"
+    assert (
+        rm.derivations["leg_r"].label == "RLEG"
+        and rm.derivations["leg_l"].label == "LLEG"
+    )
     assert rm.derivations["eeg"].label == "C4 - M1"
 
 
@@ -433,9 +501,16 @@ def test_nyu_discontinuous_timeline(rasp_root):
     assert len(x) == 2440
     assert np.all(x[600:1240] == 0)  # the pause reads as zeros
     # record 30 (first after the pause) sits at 124 s: value 10 * (1 + 30 % 5) = 10
-    assert np.allclose(x[1240:1260], 10.0, atol=0.1) and np.allclose(x[1260:1280], 20.0, atol=0.1)
+    assert np.allclose(x[1240:1260], 10.0, atol=0.1) and np.allclose(
+        x[1260:1280], 20.0, atol=0.1
+    )
     # every consumer sees the same length: ECG via the cardioresp path too
-    ecg = resolve_channels(["ECG"], h.available_channels, h.channel_fs, preferences=nyu._channel_preferences_for(spec))[0]
+    ecg = resolve_channels(
+        ["ECG"],
+        h.available_channels,
+        h.channel_fs,
+        preferences=nyu._channel_preferences_for(spec),
+    )[0]
     assert len(nyu._read_subject_channel(spec, ecg)[0]) == 2440
 
 

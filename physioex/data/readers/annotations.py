@@ -686,7 +686,9 @@ def parse_stages_csv(
     return labels, events
 
 
-def parse_onset_duration_txt(path: Union[str, Path]) -> Tuple[Optional[str], List[Tuple[float, float]]]:
+def parse_onset_duration_txt(
+    path: Union[str, Path]
+) -> Tuple[Optional[str], List[Tuple[float, float]]]:
     """Two-column event file: an optional ``[header]`` line, then ``onset duration`` rows (s).
 
     Used by the DREAMS micro-event databases (e.g. ``[vis1_Kcomplexes/CZ-A1]`` followed by

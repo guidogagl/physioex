@@ -190,7 +190,9 @@ class RASPDataset(_NSRRBaseDataset):
             ("LOC_A2", "ROC_A1"),
             ("LOC", "ROC"),
             ("E1", "E2"),
-            Fallback(("F7", "F8"), "poor", "EEG-only night: F7-F8 as horizontal EOG proxy"),
+            Fallback(
+                ("F7", "F8"), "poor", "EEG-only night: F7-F8 as horizontal EOG proxy"
+            ),
         ],
         chin=[
             "CHIN_1_CHIN_2",
@@ -242,7 +244,14 @@ class RASPDataset(_NSRRBaseDataset):
             "C3",
             "C4",
         ],
-        "EOG": [("LOC", "M2"), ("ROC", "M1"), ("E1", "M2"), ("E2", "M1"), "LOC_A2", "ROC_A1"],
+        "EOG": [
+            ("LOC", "M2"),
+            ("ROC", "M1"),
+            ("E1", "M2"),
+            ("E2", "M1"),
+            "LOC_A2",
+            "ROC_A1",
+        ],
         "EMG": [
             ("CHIN1", "CHIN2"),
             ("CHIN1", "CHIN3"),
@@ -296,7 +305,9 @@ class RASPDataset(_NSRRBaseDataset):
         """CSV rows of the site keyed by the join key of ``edfid`` (newest CSV)."""
         found = sorted((Path(root) / "original").glob("rasp-dataset-*.csv"))
         if not found:
-            logger.warning("RASPDataset CSV not found under %s", Path(root) / "original")
+            logger.warning(
+                "RASPDataset CSV not found under %s", Path(root) / "original"
+            )
             return {}
         meta: Dict[str, Dict[str, Any]] = {}
         for row in _read_csv_rows(found[-1]):
@@ -304,7 +315,9 @@ class RASPDataset(_NSRRBaseDataset):
                 continue
             key = _join_key(Path(str(row["edfid"])).stem)
             if key in meta:
-                raise ValueError(f"RASP CSV: two rows join to the same recording ({key})")
+                raise ValueError(
+                    f"RASP CSV: two rows join to the same recording ({key})"
+                )
             out = {c: row.get(c) for c in _CSV_COLUMNS}
             out["nsrrid"] = None if row.get("nsrrid") is None else str(row["nsrrid"])
             out["age"] = row.get("age_years")
@@ -391,7 +404,9 @@ class RASPDataset(_NSRRBaseDataset):
         """pyedflib for a contiguous EDF; :class:`GapAwareEdfReader` for ``EDF+D``,
         with sample 0 on the stage grid."""
         if edf_is_discontinuous(spec.edf_path):
-            return open_edf(spec.edf_path, gap_aware=True, origin_sec=self._origin_sec(spec))
+            return open_edf(
+                spec.edf_path, gap_aware=True, origin_sec=self._origin_sec(spec)
+            )
         return open_edf(spec.edf_path)
 
     def _read_edf_header(self, spec: SubjectSpec):
@@ -402,9 +417,13 @@ class RASPDataset(_NSRRBaseDataset):
             flat = flat_channel_labels(f)
         if dt is not None:
             header.start_sec = float(dt.hour * 3600 + dt.minute * 60 + dt.second)
-        dead = list(header.dead_channels) + [c for c in flat if c not in header.dead_channels]
+        dead = list(header.dead_channels) + [
+            c for c in flat if c not in header.dead_channels
+        ]
         header.dead_channels = dead
-        header.available_channels = [c for c in header.available_channels if c not in dead]
+        header.available_channels = [
+            c for c in header.available_channels if c not in dead
+        ]
         return header
 
     def _edf_indices(self, spec: SubjectSpec, resolved):
@@ -416,7 +435,11 @@ class RASPDataset(_NSRRBaseDataset):
         """
         header = self._header_for(spec)
         full = [c.upper().strip() for c in header.channel_fs]
-        phys = resolved.physical if isinstance(resolved.physical, tuple) else (resolved.physical,)
+        phys = (
+            resolved.physical
+            if isinstance(resolved.physical, tuple)
+            else (resolved.physical,)
+        )
         idx = tuple(full.index(str(p).upper().strip()) for p in phys)
         return dataclasses.replace(resolved, _indices=idx)
 

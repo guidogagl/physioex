@@ -227,7 +227,11 @@ def probe_edf_header(edf_path: Union[str, Path], opener=None) -> EDFHeader:
     edf_path = Path(edf_path)
     mtime = edf_path.stat().st_mtime
 
-    with (opener() if opener is not None else pyedflib.EdfReader(str(edf_open_path(edf_path)))) as f:
+    with (
+        opener()
+        if opener is not None
+        else pyedflib.EdfReader(str(edf_open_path(edf_path)))
+    ) as f:
         labels = list(f.getSignalLabels())
         n = len(labels)
         fs = {labels[i]: float(f.getSampleFrequency(i)) for i in range(n)}
@@ -599,7 +603,10 @@ def read_edf_lenient(edf_path: Union[str, Path]) -> Dict:
 
     def field(width):
         nonlocal pos
-        out = [b[pos + i * width:pos + (i + 1) * width].decode("latin-1").strip() for i in range(ns)]
+        out = [
+            b[pos + i * width : pos + (i + 1) * width].decode("latin-1").strip()
+            for i in range(ns)
+        ]
         pos += width * ns
         return out
 
@@ -613,16 +620,32 @@ def read_edf_lenient(edf_path: Union[str, Path]) -> Dict:
     field(80)
     nsr = np.array(field(8), int)
     rec_len = int(nsr.sum())
-    n_rec = min(n_rec, (len(b) - hdr) // (2 * rec_len)) if n_rec > 0 else (len(b) - hdr) // (2 * rec_len)
-    data = np.frombuffer(b, "<i2", count=n_rec * rec_len, offset=hdr).reshape(n_rec, rec_len)
+    n_rec = (
+        min(n_rec, (len(b) - hdr) // (2 * rec_len))
+        if n_rec > 0
+        else (len(b) - hdr) // (2 * rec_len)
+    )
+    data = np.frombuffer(b, "<i2", count=n_rec * rec_len, offset=hdr).reshape(
+        n_rec, rec_len
+    )
     signals, col = [], 0
     for i in range(ns):
-        d = data[:, col:col + nsr[i]].reshape(-1).astype(np.float64)
+        d = data[:, col : col + nsr[i]].reshape(-1).astype(np.float64)
         col += nsr[i]
         gain = (pmax[i] - pmin[i]) / (dmax[i] - dmin[i]) if dmax[i] != dmin[i] else 0.0
-        signals.append((((d - dmin[i]) * gain + pmin[i]) * _unit_scale_to_uv(units[i])).astype(np.float32))
-    return {"labels": labels, "fs": [float(n) / rec_dur for n in nsr], "units": units, "signals": signals,
-            "duration_sec": n_rec * rec_dur, "start_sec": start_sec}
+        signals.append(
+            (((d - dmin[i]) * gain + pmin[i]) * _unit_scale_to_uv(units[i])).astype(
+                np.float32
+            )
+        )
+    return {
+        "labels": labels,
+        "fs": [float(n) / rec_dur for n in nsr],
+        "units": units,
+        "signals": signals,
+        "duration_sec": n_rec * rec_dur,
+        "start_sec": start_sec,
+    }
 
 
 # ---------- Gap-aware reader (EDF+D) ----------
@@ -699,10 +722,18 @@ class GapAwareEdfReader:
         nspr = [int(x) for x in fld(o, 8)]
         rec_len = sum(nspr)
         size = self.path.stat().st_size - hdr_bytes
-        n_rec = min(self.n_records, size // (2 * rec_len)) if self.n_records > 0 else size // (2 * rec_len)
+        n_rec = (
+            min(self.n_records, size // (2 * rec_len))
+            if self.n_records > 0
+            else size // (2 * rec_len)
+        )
         self.n_records = int(n_rec)
         self._data = np.memmap(
-            self.path, dtype="<i2", mode="r", offset=hdr_bytes, shape=(self.n_records, rec_len)
+            self.path,
+            dtype="<i2",
+            mode="r",
+            offset=hdr_bytes,
+            shape=(self.n_records, rec_len),
         )
         self._col = np.cumsum([0] + nspr)
         annot = [i for i, lab in enumerate(labels) if lab == self.ANNOT_LABEL]
@@ -721,13 +752,17 @@ class GapAwareEdfReader:
             for k in range(self.n_records):
                 m = pat.match(raw[k].tobytes())
                 if m is None:
-                    raise ValueError(f"{self.path}: record {k} has no time-keeping annotation")
+                    raise ValueError(
+                        f"{self.path}: record {k} has no time-keeping annotation"
+                    )
                 onsets[k] = float(m.group(1))
         else:
             onsets = np.arange(self.n_records, dtype=np.float64) * self.record_duration
         self.record_onsets = onsets
         self.origin_sec = float(onsets[0]) if origin_sec is None else float(origin_sec)
-        self.overlapping_records = int((np.diff(onsets) < self.record_duration - 1e-6).sum())
+        self.overlapping_records = int(
+            (np.diff(onsets) < self.record_duration - 1e-6).sum()
+        )
 
         # Gaps (output seconds): before the first record, between records.
         rel = onsets - self.origin_sec
@@ -758,7 +793,9 @@ class GapAwareEdfReader:
         return self._nspr[self._sig[chn]] / self.record_duration
 
     def getSampleFrequencies(self) -> np.ndarray:
-        return np.array([self.getSampleFrequency(i) for i in range(self.signals_in_file)])
+        return np.array(
+            [self.getSampleFrequency(i) for i in range(self.signals_in_file)]
+        )
 
     def getPhysicalDimension(self, chn: int) -> str:
         return self._dims[self._sig[chn]]
@@ -783,7 +820,10 @@ class GapAwareEdfReader:
 
     def getNSamples(self) -> np.ndarray:
         return np.array(
-            [int(round(self.duration_sec * self.getSampleFrequency(i))) for i in range(self.signals_in_file)]
+            [
+                int(round(self.duration_sec * self.getSampleFrequency(i)))
+                for i in range(self.signals_in_file)
+            ]
         )
 
     def getFileDuration(self) -> float:
@@ -793,7 +833,9 @@ class GapAwareEdfReader:
         """Clock time of output sample 0 (header start + ``origin_sec``)."""
         from datetime import datetime, timedelta
 
-        d, t = self._head[168:176].decode("latin-1"), self._head[176:184].decode("latin-1")
+        d, t = self._head[168:176].decode("latin-1"), self._head[176:184].decode(
+            "latin-1"
+        )
         dd, mm, yy = (int(x) for x in d.split("."))
         hh, mi, ss = (int(x) for x in t.split("."))
         year = 2000 + yy if yy < 85 else 1900 + yy
@@ -820,7 +862,9 @@ class GapAwareEdfReader:
     def getPatientAdditional(self) -> str:
         return ""
 
-    def readSignal(self, chn: int, start: int = 0, n: Optional[int] = None, digital: bool = False) -> np.ndarray:
+    def readSignal(
+        self, chn: int, start: int = 0, n: Optional[int] = None, digital: bool = False
+    ) -> np.ndarray:
         i = self._sig[chn]
         spr = self._nspr[i]
         fs = spr / self.record_duration
@@ -839,12 +883,16 @@ class GapAwareEdfReader:
         ks = np.where((pos < stop) & (pos + spr > start))[0]
         if len(ks) == 0:
             return out
-        block = np.asarray(self._data[ks[0] : ks[-1] + 1, self._col[i] : self._col[i + 1]])
+        block = np.asarray(
+            self._data[ks[0] : ks[-1] + 1, self._col[i] : self._col[i + 1]]
+        )
         for k in ks:
             a, b = pos[k], pos[k] + spr
             lo, hi = max(a, start), min(b, stop)
             d = block[k - ks[0], lo - a : hi - a]
-            out[lo - start : hi - start] = d if digital else bitvalue * (offset + d.astype(np.float64))
+            out[lo - start : hi - start] = (
+                d if digital else bitvalue * (offset + d.astype(np.float64))
+            )
         return out
 
     def close(self) -> None:
