@@ -620,3 +620,38 @@ def test_bch_clean_channels_build(tmp_path, monkeypatch):
     )
     assert len(co) == 7 and out is not None  # 8 epochs, the NR one unscored
     assert co[0] is not None
+
+
+def test_bch_clean_and_cardioresp_inputs_read_the_right_signals(rasp_root):
+    """Dead signals precede the live ones in the fixture, so positions in the
+    live-label list differ from EDF indices: the clean-montage inputs and the
+    cardio-respiratory channels must still read the named signals."""
+    from physioex.data.cleaning.cardioresp import _resolve
+    from physioex.data.cleaning.montage import resolve_montage
+
+    bch = _ds(rasp_root, "bch")
+    spec = bch._subjects[0]
+    h = bch._header_for(spec)
+    rm = resolve_montage(bch.CLEAN_MONTAGE, h.available_channels, h.channel_fs)
+    sig, _ = bch._read_clean_inputs(spec, rm)
+    with pyedflib.EdfReader(str(edf_open_path(spec.edf_path))) as f:
+        lab = f.getSignalLabels()
+
+        def raw(name):
+            return f.readSignal(lab.index(name))
+
+        want = {
+            "eeg": raw("C4") - raw("M1"),
+            "eog": raw("LOC") - raw("ROC"),
+            "chin": raw("CHIN1") - raw("CHIN2"),
+            "leg_l": raw("LLEG"),
+            "leg_r": raw("RLEG"),
+            "ecg": raw("ECGL") - raw("ECGR"),
+        }
+        ppg = raw("PWAVE")
+    for k, w in want.items():
+        assert k in sig, k
+        assert np.allclose(sig[k][0][: len(w)], w, atol=1e-3), k
+    pairs = dict(_resolve(bch, spec, ["PPG"]))
+    x, _ = bch._read_subject_channel(spec, pairs["PPG"])
+    assert np.allclose(x, ppg, atol=1e-3)

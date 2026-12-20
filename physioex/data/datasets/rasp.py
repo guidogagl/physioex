@@ -49,7 +49,7 @@ Channels (every signal is declared in uV):
   on 6), CHIN1-CHIN2, ECGL-ECGR (else ECG_LL-ECGR, ECG_LA-ECG_RA), legs
   ``RLEG`` / ``LLEG`` (already bipolar; their ``.1`` twins are flat) or
   RAT1-RAT2 / LAT1-LAT2, belts ``CHEST`` and ``ABD`` (``ABDOMEN``), pleth
-  ``Pleth`` or ``PWAVE``.
+  ``PWAVE`` (``Pleth`` is dead, see below).
 - nyu: C4-M1 / C3-M2 (A1/A2 on one night), LOC/ROC, CHIN1-CHIN2, ECGL-ECGR,
   RAT1-RAT2 / LAT1-LAT2, ``CHEST``, ``ABD``, ``PLETH``.
 
@@ -91,20 +91,26 @@ the header, the raw channels, the clean inputs and the cardiorespiratory
 channels all see the same timeline.
 
 Validation (NSRR release read on 20.12.2026).  Raw check: 615 files at the
-three sites, no read errors.  NIH and NYU contiguous files read equal to
-pyedflib on every signal.  Stage alignment: the AUC of EEG delta power for N3
+three sites, no read errors.  The 3 contiguous NYU files read with
+:class:`~physioex.data.readers.edf.GapAwareEdfReader` equal pyedflib on every
+signal.  The numbers below were computed before the two exclusions (321 NIH
+PSG and 50 NYU nights).  Stage alignment: the AUC of EEG delta power for N3
 against N2, per night, scanned over epoch lags -2..2, peaks at lag 0 for the
 population of every site (mean AUC at lag 0: nih 0.96, bch 0.90, nyu 0.91);
-wake chin EMG AUC 0.84 / 0.90 / 0.87.  BCH and NYU stay below 0.95: they are
-mostly children under five, whose N2/N3 delta contrast is lower; the lag peak
-is the alignment evidence.  Median per-epoch EEG amplitude 26 / 40 / 47 uV
-(adult ports 15-30 uV).  BCH heart rate from PWAVE matches ECG within 0.7 bpm
+wake chin EMG AUC 0.84 / 0.90 / 0.87.  BCH and NYU stay below 0.95 (149 of
+150 BCH and 28 of 50 NYU children are under five); the lag peak is the
+alignment evidence.  Median per-epoch EEG amplitude 26 / 40 / 47 uV (CHAT 29,
+PATS 30, CFS 15 uV).  BCH heart rate from PWAVE matches ECG within 0.7 bpm
 (median).  At NYU the PPG heart rate agrees with ECG on part of the nights
 only (median difference 10 bpm), independent of the recording gaps: a
 property of the signal, not of the reader.  BCH: PPG from ``PWAVE`` on 133
 nights, none on 17.  Zero-shot SeqSleepNet (adult-trained) scores kappa 0.27
-at NIH (as on CHAT, 0.19-0.22) and near chance at BCH and NYU (0.07, 0.06):
-the youngest children are out of its training population.
+at NIH (CHAT: 0.19-0.22) and near chance at BCH and NYU (0.07, 0.06).  Age
+alone does not explain the gap (children aged 2-5: median night kappa 0.24 at
+NIH, 0.05 at BCH, 0.02 at NYU).  Per-night kappa falls with EEG amplitude
+(Spearman -0.50 at NIH, -0.44 at BCH, -0.16 at NYU) and is unrelated to the
+N3 delta AUC, as expected from a model without per-night normalisation (see
+PATS); the cause is not established for NYU.
 """
 from __future__ import annotations
 

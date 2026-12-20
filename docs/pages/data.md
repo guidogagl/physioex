@@ -112,8 +112,8 @@ Available from the [National Sleep Research Resource](https://sleepdata.org) aft
   only with `eeg_only=True`, with F7-F8 standing in for the horizontal EOG at the `poor` clean level. Two
   recordings are excluded by default (a 0.9 h recording, a night scored Wake / N3 only; `exclude_subjects=[]`
   keeps them). Stage alignment is checked by the N3-vs-N2 delta-power AUC, which peaks at lag 0 at every site
-  (0.96 / 0.90 / 0.91; BCH and NYU are mostly children under five). Adult-trained models transfer poorly here:
-  zero-shot SeqSleepNet kappa 0.27 / 0.07 / 0.06.
+  (0.96 / 0.90 / 0.91). Adult-trained models transfer poorly here: zero-shot SeqSleepNet kappa 0.27 / 0.07 /
+  0.06, falling with EEG amplitude (no per-night normalisation, as on PATS); the cause is not established for NYU.
 - **HomePAP** (`hpap`). A positive-airway-pressure study with three subsets, `lab-full`, `lab-split` and
   `home`, selected with the `subset` argument.
 
