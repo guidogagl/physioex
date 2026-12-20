@@ -51,11 +51,25 @@ def _night_cleaner_of(cls):
     return NightCleaner(montage) if isinstance(montage, CleanMontage) else None
 
 
+def _all_dataset_classes():
+    from physioex.data.datasets import REGISTRY
+
+    out, todo = [], list(REGISTRY.values())
+    while todo:
+        cls = todo.pop(0)
+        if cls not in out:
+            out.append(cls)
+            todo.extend(cls.__subclasses__())
+    return out
+
+
 def find_night_cleaner(index: Dict[str, Any], dataset_class=None):
     """The NightCleaner whose ``spec()`` equals the index's ``cleaner_spec``.
 
-    Looks at ``dataset_class`` when given, else at every class of
-    :data:`physioex.data.datasets.REGISTRY` with the same v2 dataset key.
+    Looks at ``dataset_class`` when given. Otherwise it tries the dataset classes with the same
+    v2 key first, then every class of :data:`physioex.data.datasets.REGISTRY` and their
+    subclasses (visits, sites): ``spec()`` hashes the montage and every cleaner parameter, so an
+    equal spec proves the recipe whatever class gives it.
     """
     stored = (index.get("provenance") or {}).get("cleaner_spec")
     if not stored:
@@ -65,29 +79,27 @@ def find_night_cleaner(index: Dict[str, Any], dataset_class=None):
     if dataset_class is not None:
         candidates = [dataset_class]
     else:
-        from physioex.data.datasets import REGISTRY
-
-        candidates = [
-            c for c in REGISTRY.values() if v2_dataset_key(c) == index["dataset"]
-        ]
-        if not candidates:
-            raise ReindexError(
-                f"no physioex dataset class has the v2 key {index['dataset']!r}; "
-                "pass --dataset-class module:Class"
-            )
+        every = _all_dataset_classes()
+        same = [c for c in every if v2_dataset_key(c) == index["dataset"]]
+        candidates = same + [c for c in every if c not in same]
     seen: List[str] = []
     for cls in candidates:
-        cleaner = _night_cleaner_of(cls)
+        try:
+            cleaner = _night_cleaner_of(cls)
+        except Exception:  # noqa: BLE001 - a class whose montage cannot be built is not it
+            continue
         if cleaner is None:
             continue
         spec = cleaner.spec()
         if spec == stored:
             return cleaner
-        seen.append(f"{cls.__name__}={spec}")
+        if dataset_class is not None or cls in candidates[:3]:
+            seen.append(f"{cls.__name__}={spec}")
     raise ReindexError(
         f"cleaner_spec {stored!r} of the index matches no NightCleaner of this physioex "
-        f"({', '.join(seen) or 'no class with a CLEAN_MONTAGE'}): the cache was built by another "
-        "cleaner version; rebuild it or reindex with the physioex that built it"
+        f"({', '.join(seen) or 'no class with a CLEAN_MONTAGE'}): the cache was built by "
+        "another cleaner version; rebuild it, reindex with the physioex that built it, or "
+        "pass --dataset-class"
     )
 
 

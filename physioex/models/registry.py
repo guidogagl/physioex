@@ -41,6 +41,7 @@ __all__ = [
     "ENTRY_POINT_GROUP",
     "ModelEntry",
     "PluginAmbiguityError",
+    "PluginNotFoundError",
     "plugins",
     "refresh",
     "resolve",
@@ -52,6 +53,10 @@ ENTRY_POINT_GROUP = "physioex.models"
 
 class PluginAmbiguityError(LookupError):
     """A bare model name is provided by more than one plugin."""
+
+
+class PluginNotFoundError(LookupError):
+    """A ``"<plugin>/<model>"`` name whose plugin is not installed."""
 
 
 @dataclass(frozen=True)
@@ -147,7 +152,8 @@ def plugins() -> Dict[str, Dict[str, ModelEntry]]:
 def resolve(name: str) -> Optional[Tuple[str, ModelEntry]]:
     """``(plugin_name, entry)`` for ``name``, or None when no plugin has it.
 
-    ``"<plugin>/<model>"`` addresses one plugin; a bare name is looked up in every
+    ``"<plugin>/<model>"`` addresses one plugin and raises :class:`PluginNotFoundError` when
+    that plugin is not installed (4rooms names have no slash); a bare name is looked up in every
     plugin and raises :class:`PluginAmbiguityError` when more than one has it.
     """
     found = plugins()
@@ -160,7 +166,10 @@ def resolve(name: str) -> Optional[Tuple[str, ModelEntry]]:
                     f"{sorted(found[plugin])}"
                 )
             return plugin, found[plugin][model]
-        return None
+        raise PluginNotFoundError(
+            f"{name!r}: no physioex.models plugin named {plugin!r} is installed "
+            f"(installed: {sorted(found) or 'none'}); install the package that provides it"
+        )
     hits = [(p, models[name]) for p, models in found.items() if name in models]
     if len(hits) > 1:
         raise PluginAmbiguityError(

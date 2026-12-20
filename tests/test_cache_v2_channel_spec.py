@@ -181,3 +181,33 @@ def test_check_cache_compat(built, tmp_path):
         CacheNotIndexedError, match="physioex.data.cache_v2.reindex --root"
     ):
         check_cache_compat(cfg, old)
+
+
+def test_append_merges_channel_spec(tmp_path):
+    from tests.test_cache_v2_writer import NIGHTS, FakeSource, _fake_plan
+
+    src = FakeSource(NIGHTS)
+    p1 = _fake_plan(NIGHTS, ids=["s1", "wake1"])
+    p1.provenance["channel_spec"] = {"EEG": "cs1:a", "EMG": "cs1:m", "labels": "cs1:l"}
+    root = write_dataset(p1, tmp_path, src, n_workers=1)
+    p2 = _fake_plan(NIGHTS, ids=["s1", "wake1", "s2"])
+    p2.provenance["channel_spec"] = {"EEG": "cs1:a", "ECG": "cs1:e", "labels": "cs1:l"}
+    write_dataset(p2, tmp_path, src, n_workers=1, append=True)
+    spec = json.loads((root / "index.json").read_text())["provenance"]["channel_spec"]
+    assert spec == {"EEG": "cs1:a", "EMG": "cs1:m", "ECG": "cs1:e", "labels": "cs1:l"}
+    assert verify_manifest(root) == []
+
+
+def test_merge_on_append_pre22_index():
+    from physioex.data.cache_v2.channel_spec import merge_on_append
+
+    old = {"provenance": {}, "subjects": [{"channels": {"EEG": {}, "EMG": {}}}]}
+    assert (
+        merge_on_append(old, {"EEG": "x", "labels": "l"}) is None
+    )  # partial: left out
+    assert merge_on_append(old, {"EEG": "x", "EMG": "y", "labels": "l"}) == {
+        "EEG": "x",
+        "EMG": "y",
+        "labels": "l",
+    }
+    assert merge_on_append(old, None) is None

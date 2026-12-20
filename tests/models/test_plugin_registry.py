@@ -115,15 +115,17 @@ def fake_plugin(tmp_path, monkeypatch):
     _reset()
 
 
-def test_no_plugin_installed_means_no_plugin_entries():
+def test_no_plugin_installed_means_no_plugin_entries(monkeypatch):
     _reset()
+    monkeypatch.setattr(registry, "entry_points", lambda group: [])
     assert registry.plugins() == {}
     assert registry.resolve("seqsleepnet-huy") is None
     names = {
         e["name"]
         for e in __import__("physioex.models", fromlist=["x"]).list_pretrained()
     }
-    assert "seqsleepnet-huy" in names and not any(n.startswith("fake/") for n in names)
+    assert "seqsleepnet-huy" in names and not any("/" in n for n in names)
+    registry.refresh()
 
 
 def test_discovery_and_resolve(fake_plugin):
@@ -133,9 +135,8 @@ def test_discovery_and_resolve(fake_plugin):
     plugin, entry = registry.resolve("fake/tiny")
     assert plugin == "fake" and entry.name == "tiny"
     assert registry.resolve("tiny")[1] is entry
-    assert (
-        registry.resolve("other/tiny") is None
-    )  # unknown plugin: falls through to the HF path
+    with pytest.raises(registry.PluginNotFoundError, match="'other'"):
+        registry.resolve("other/tiny")
     with pytest.raises(KeyError, match="no model 'nope'"):
         registry.resolve("fake/nope")
 

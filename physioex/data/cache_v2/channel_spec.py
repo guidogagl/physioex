@@ -193,3 +193,22 @@ def plan_channel_spec(
     return compute_channel_spec(
         dataset, chans, provenance, cleaner_params=params, pipe_specs=pipe_specs
     )
+
+
+def merge_on_append(
+    old_index: Mapping[str, Any], new_spec: Optional[Mapping[str, str]]
+) -> Optional[Dict[str, str]]:
+    """``channel_spec`` of a profile after an append (None = leave the field out).
+
+    The old entries stay and the new plan's are added (an append that changes a recipe is refused
+    earlier by the provenance check). An old index without the field keeps none unless the new
+    plan covers every channel it stores: a partial ``channel_spec`` would misreport channels.
+    """
+    old_spec = (old_index.get("provenance") or {}).get("channel_spec")
+    if new_spec is None:
+        return None if old_spec is None else dict(old_spec)
+    if old_spec is not None:
+        return {**old_spec, **new_spec}
+    if stored_channels(old_index) <= set(new_spec):
+        return dict(new_spec)
+    return None
