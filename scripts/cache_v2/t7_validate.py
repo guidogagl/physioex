@@ -168,6 +168,9 @@ def cmd_ref(a) -> None:
             "splits_v1": splits, "subjects": {},
         }
         trim = collections.Counter()
+        from physioex.data.cache_v2.layout import provenance_row_origin, provenance_row_sec, window_rows
+
+        row_sec, row_origin = provenance_row_sec(idx["provenance"]), provenance_row_origin(idx["provenance"])
         trim_fail: List[str] = []
         outside = 0
         unscored_inside = 0
@@ -212,16 +215,27 @@ def cmd_ref(a) -> None:
                 trim_fail.append(f"{sid}:no_sleep")
                 continue
             first, last = int(sl[0]), int(sl[-1])
-            if lo == max(0, first - M):
-                c0 = "margin" if first - M >= 0 else "rec_edge"
-            elif lo == max(0, math.floor(w[0] / ep)) and w[0] > (first - M) * ep:
+            # §5.1 general rule (row origin / padded rows); plain rows reduce to floor/ceil
+            lo_w, hi_w = window_rows(w, ep, row_sec, row_origin)
+            first_t = row_origin + first * ep  # start of the first sleep epoch, s
+            tgt_t = row_origin + (last + 1) * ep + M * ep  # end of the last sleep epoch + margin
+            if lo != max(0, lo_w):
+                c0 = "FAIL"
+            elif lo_w <= 0 and first_t - M * ep <= 0:
+                c0 = "rec_edge"
+            elif abs(w[0] - (first_t - M * ep)) < ep:
+                c0 = "margin"
+            elif w[0] > first_t - M * ep:
                 c0 = "lights"
             else:
                 c0 = "FAIL"
-            tgt = last + 1 + M
-            if hi == min(tgt, cap):
-                c1 = "margin" if tgt <= cap else "rec_edge"
-            elif hi == min(math.ceil(w[1] / ep), cap) and w[1] < tgt * ep:
+            if hi != min(hi_w, cap):
+                c1 = "FAIL"
+            elif hi_w >= cap and tgt_t >= cap * ep + row_origin:
+                c1 = "rec_edge"
+            elif abs(w[1] - tgt_t) < ep:
+                c1 = "margin"
+            elif w[1] < tgt_t:
                 c1 = "lights"
             else:
                 c1 = "FAIL"
@@ -229,7 +243,7 @@ def cmd_ref(a) -> None:
             trim[f"end_{c1}"] += 1
             if "FAIL" in (c0, c1):
                 trim_fail.append(f"{sid}:lo={lo},hi={hi},first={first},last={last},w={w},cap={cap}")
-            if lo * ep < w[0] - ep or hi * ep > w[1] + ep:
+            if lo < max(0, lo_w) or hi > hi_w:
                 outside += 1
             unscored_inside += int((full_cur[lo:hi] < 0).sum())
         # 200 random (subject, channel, epoch) from plain np.load of the v1 files
