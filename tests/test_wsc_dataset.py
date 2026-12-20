@@ -552,3 +552,14 @@ def test_allscore_without_start_recording_uses_the_edf_start(tmp_path):
     start = 23 * 3600 + 48 * 60
     labels = WSCDataset._parse_allscore(_write_allscore(tmp_path, rows), start)
     assert list(labels) == [0] * 4 + [2] * 20 + [4] * 4
+
+
+def test_allscore_events_without_start_recording_use_the_edf_start(tmp_path):
+    rows = [
+        "23:48:00.00\tNEW MONTAGE - NPSG STANDARD",
+        "23:49:00.00\tAROUSAL 3.0 DUR: 4 SEC",
+    ]
+    p = _write_allscore(tmp_path, rows)
+    assert WSCDataset._parse_allscore_events(p) == []
+    ev = WSCDataset._parse_allscore_events(p, 23 * 3600 + 48 * 60)
+    assert [e.onset_sec for e in ev] == [60.0]

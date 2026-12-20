@@ -523,7 +523,14 @@ class WSCDataset(_NSRRBaseDataset):
 
     def _read_subject_events_unfiltered(self, spec, label):
         if label.endswith(".allscore.txt"):
-            return self._parse_allscore_events(spec.label_path)
+            import pyedflib
+
+            with pyedflib.EdfReader(str(spec.edf_path)) as f:
+                dt = f.getStartdatetime()
+            start_clock = (
+                dt.hour * 3600 + dt.minute * 60 + dt.second + dt.microsecond / 1e6
+            )
+            return self._parse_allscore_events(spec.label_path, start_clock)
         if label.endswith(".stg.txt"):
             # Gamma-system nights (2000-2009): events are in the ``.sco.txt`` next to the ``.stg.txt``
             sco = Path(label[: -len(".stg.txt")] + ".sco.txt")
@@ -640,7 +647,7 @@ class WSCDataset(_NSRRBaseDataset):
         return events
 
     @staticmethod
-    def _parse_allscore_events(path: Path):
+    def _parse_allscore_events(path: Path, start_clock: Optional[float] = None):
         """Parse event lines from a WSC ``.allscore.txt`` file.
 
         Extracts AROUSAL, RESPIRATORY EVENT, LM (limb movement),
@@ -653,7 +660,7 @@ class WSCDataset(_NSRRBaseDataset):
         with open(path, encoding="latin1") as f:
             lines = f.readlines()
 
-        offsets = WSCDataset._allscore_offsets(lines)
+        offsets = WSCDataset._allscore_offsets(lines, start_clock)
         if offsets is None:
             return []
 
