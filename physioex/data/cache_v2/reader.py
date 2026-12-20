@@ -348,7 +348,11 @@ class CacheV2:
         return [dict(d) for d in lines[i]]
 
     def events(self, subject: str) -> List[Dict[str, Any]]:
-        """Event dicts with ``onset_sec`` relative to the window start (``rec_first_epoch * 30``).
+        """Event dicts with ``onset_sec`` relative to ``rec_first_epoch * epoch_sec`` (v1 convention).
+
+        ``row_origin_sec`` is not added: v1 maps events to rows from t=0 on the stride, and the
+        cache-only path reproduces v1. On padded-row datasets (MASS 20-s) that attaches an event one
+        row before the row holding its scoring epoch (a v1 property, reported by T7, not changed).
 
         Events entirely outside the window are kept (negative onsets, or onsets past the window
         end), as in ``events.jsonl``; ``map_events_to_epochs`` drops them per epoch.

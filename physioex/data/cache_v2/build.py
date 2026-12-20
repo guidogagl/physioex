@@ -1,6 +1,7 @@
 """Build a cache v2 profile from a dataset.
 
     python -m physioex.data.cache_v2.build --dataset hmc [--profile clean] [--out ROOT] [--workers N]
+        [--with-cardioresp]
 
 physioex has no ``physioex`` console script (only ``train``/``finetune``/``test_model``), so this module
 entry stands in for ``physioex cache build --v2``. The dataset is read through its v1 cache when one
@@ -58,6 +59,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         help="comma-separated stored names (default: the 6 NightCleaner channels)",
     )
     ap.add_argument(
+        "--with-cardioresp",
+        action="store_true",
+        help="also store ECG / PPG / THX / ABD (T3 recipe from the raw), as convert --with-cardioresp",
+    )
+    ap.add_argument(
         "--dataset-kwargs", default="{}", help="JSON kwargs for the dataset constructor"
     )
     ap.add_argument(
@@ -82,7 +88,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
-    from physioex.data.cache_v2.layout import CHANNEL_TO_REQUEST, NIGHT_CLEANER_CHANNELS
+    from physioex.data.cache_v2.layout import (
+        CARDIORESP_CHANNELS,
+        CHANNEL_TO_REQUEST,
+        NIGHT_CLEANER_CHANNELS,
+    )
     from physioex.data.cache_v2.writer import (
         Limits,
         plan_dataset,
@@ -94,6 +104,13 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     names = args.channels.split(",") if args.channels else list(NIGHT_CLEANER_CHANNELS)
     requests = [CHANNEL_TO_REQUEST[c] for c in names]
+    # the dataset is built with the brain requests only; cardio requests go to the plan, whose
+    # DatasetSource computes them with the T3 hook (``cardioresp_clean_outputs``)
+    ds_requests = [r for r in requests if r[: -len("_clean")] not in CARDIORESP_CHANNELS]
+    if args.with_cardioresp:
+        requests += [
+            CHANNEL_TO_REQUEST[c] for c in CARDIORESP_CHANNELS if CHANNEL_TO_REQUEST[c] not in requests
+        ]
     root = args.root
     t0 = time.time()
     with readonly_v1_cache():
@@ -114,8 +131,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             cls._list_subjects = _list
         ds = cls(
             root=root,
-            channels=requests,
-            pipelines={r: p for r, p in clean_pipelines().items() if r in requests},
+            channels=ds_requests,
+            pipelines={r: p for r, p in clean_pipelines().items() if r in ds_requests},
             sequence_length=1,
             cache_dir=args.cache_dir,
             cache_enabled=not args.no_v1_cache,

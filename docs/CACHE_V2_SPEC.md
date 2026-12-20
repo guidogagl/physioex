@@ -106,6 +106,11 @@ Rules:
   without raw.
 - `raw_fingerprint` = size in bytes of every raw file the subject was built from (audit Q2: size only, no
   hashing). Used only to report staleness when the raw is present; ignored in cache-only mode.
+- `row_sec` and `row_origin_sec` (T7 amendment) are written only when they differ from the plain case
+  (`row_sec = epoch_sec`, `row_origin_sec = 0`), so existing indexes are unchanged. Padded-row datasets
+  (MASS SS2/SS4/SS5: 20-s scoring epochs, 30-s rows) store `epoch_sec: 20.0` (the stride),
+  `row_sec: 30.0` (samples per row = `row_sec * fs`) and `row_origin_sec: 20.0` (start of the scoring
+  epoch of row 0, seconds from recording start). Both keys are part of the append-provenance check.
 - `labels_revision` is part of the provenance of **signals and labels**: the window depends on the labels.
   If the dataset class has a higher `LABELS_REVISION` than the index, the whole profile is stale.
 - `events_source` = whether the event annotation source (file) existed at build time; `false` with an
@@ -120,16 +125,31 @@ Rules:
 
 - `window_s = BaseDataset._night_window(spec)` (unchanged v1 definition, including lights markers).
 - Epoch range kept: `rec_first_epoch = floor(window_s[0] / 30)`,
-  `rec_end_epoch = ceil(window_s[1] / 30)`, then clipped to `[0, min(n_signal_epochs, n_label_epochs))`
+  `rec_end_epoch = ceil(window_s[1] / 30)` (general form below), then clipped to `[0, min(n_signal_epochs, n_label_epochs))`
   of **that** subject (signal and labels share the same range; the extra signal epoch of WSC/MASS is
   dropped). `n_epochs = rec_end_epoch - rec_first_epoch`.
+- General form (T7 amendment, `layout.window_rows`): with stride `ep = epoch_sec`, origin
+  `o = row_origin_sec` and pad `p = (row_sec - ep) / 2`, row `r` holds scoring epoch
+  `[o + r*ep, o + (r+1)*ep)` and spans `[o + r*ep - p, o + (r+1)*ep + p]`. Kept rows are those whose
+  span overlaps the window: `rec_first_epoch = floor((w0 - o - ep - p) / ep) + 1`,
+  `rec_end_epoch = ceil((w1 - o + p) / ep)`. With `o = p = 0` this is the floor/ceil rule above.
+  MASS 20-s cohorts (`o = 20, ep = 20, p = 5`; windows `range(1, n-1)`, labels `labels[1:-1]`, so row
+  `r` = scoring epoch `r+1`): the kept rows are exactly the v1 rows that are not entirely the outside
+  constant (measured on all 85 v1 nights of SS2/SS4/SS5), i.e. the rows the zoo loader keeps after
+  trimming fully flat rows; the one or two rows that straddle each window edge stay partly flat.
 - If `_night_window` is None or the subject has no sleep epoch (`labels > 0`): `excluded = "no_sleep"`.
 - Labels stored = `_load_or_compute_labels(spec)` (the on-disk labels at the current `LABELS_REVISION`,
   no runtime transform) sliced to the same range. The runtime label options `trim_mode`
   (`excess_wake` / `main_period`) and `trim_excess_wake` stay runtime: the reader applies them after
   loading, exactly as `_get_labels` does today; they are not part of the profile hash.
+  T7 amendment: each subject entry stores `nonwake_span = [first, last]`, the recording epochs of the
+  first / last label > 0 of the whole night. `trim_excess_wake` is anchored on them in cache-only mode,
+  because they can lie outside the window (Sleep-EDF: sleep before lights-off, 7/153 nights); without
+  the key the window alone is trimmed. `trim_mode="main_period"` is still computed on the window only.
 - Events keep their **original times** (seconds from recording start); the reader converts with
-  `rec_first_epoch * 30`. Events entirely outside the window are kept in `events.jsonl` (they are few and
+  `rec_first_epoch * epoch_sec` (`rec_first_epoch * 30` for plain rows), as v1 does. `row_origin_sec`
+  is not added: v1 maps events to rows from t=0 on the stride, so on padded-row datasets an event
+  lands one row before the row of its scoring epoch; v2 reproduces this v1 behaviour (open point). Events entirely outside the window are kept in `events.jsonl` (they are few and
   needed for whole-record statistics).
 
 ### 5.2 Scale: compute on the whole night, then slice

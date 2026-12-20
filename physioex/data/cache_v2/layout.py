@@ -125,6 +125,59 @@ def samples_per_epoch(fs: float, epoch_sec: float = EPOCH_SEC) -> int:
     return int(round(float(epoch_sec) * float(fs)))
 
 
+def dataset_row_sec(ds) -> float:
+    """Seconds of signal in one stored row of ``ds``.
+
+    Equals ``epoch_length_sec`` except for datasets that pad shorter scoring epochs to a longer
+    output window (MASS SS2/SS4/SS5: 20-s epochs, 30-s rows on a 20-s stride, ``OUTPUT_EPOCH_SEC``).
+    The epoch stride used by the window arithmetic stays ``epoch_length_sec``.
+    """
+    ep = float(ds.epoch_length_sec)
+    out = getattr(ds, "OUTPUT_EPOCH_SEC", None)
+    return float(out) if out else ep
+
+
+def provenance_row_sec(provenance: dict) -> float:
+    """Row length of a profile: ``row_sec`` when stored (only when it differs), else ``epoch_sec``."""
+    return float(provenance.get("row_sec") or provenance.get("epoch_sec", EPOCH_SEC))
+
+
+def dataset_row_origin(ds) -> float:
+    """Seconds from recording start to the scored epoch of row 0 (§5.1).
+
+    0 for plain datasets. Padded-row datasets (MASS SS2/SS4/SS5) skip the first scoring epoch
+    (``range(1, n-1)`` windows, ``labels[1:-1]``), so row ``r`` holds scoring epoch ``r+1``: the
+    origin is one ``epoch_length_sec`` (20 s). Measured on all 85 v1 MASS 20-s nights (T7).
+    """
+    ep = float(ds.epoch_length_sec)
+    return ep if dataset_row_sec(ds) != ep else 0.0
+
+
+def provenance_row_origin(provenance: dict) -> float:
+    """``row_origin_sec`` of a profile (stored only when non-zero)."""
+    return float(provenance.get("row_origin_sec") or 0.0)
+
+
+def window_rows(
+    window_s, epoch_sec: float, row_sec: Optional[float] = None, origin: float = 0.0
+) -> Tuple[int, int]:
+    """Unclipped row range ``[lo, hi)`` whose signal span overlaps ``window_s`` (§5.1).
+
+    Row ``r`` holds scoring epoch ``[o + r*ep, o + (r+1)*ep)`` padded by ``p = (row - ep)/2`` on
+    each side. ``lo`` = first row ending after ``w0``, ``hi`` = one past the last row starting
+    before ``w1``. With ``o = p = 0`` this is ``floor(w0/ep)``, ``ceil(w1/ep)``.
+    """
+    ep = float(epoch_sec)
+    row = float(row_sec) if row_sec else ep
+    w0, w1 = float(window_s[0]), float(window_s[1])
+    if origin == 0.0 and row == ep:
+        return int(math.floor(w0 / ep)), int(math.ceil(w1 / ep))
+    pad = (row - ep) / 2.0
+    lo = int(math.floor((w0 - origin - ep - pad) / ep)) + 1
+    hi = int(math.ceil((w1 - origin + pad) / ep))
+    return lo, hi
+
+
 def shard_name(channel: str, fs: float, shard: int = 0) -> str:
     """``("EMG", 200, 0) -> "EMG@200.f16.npy"``, ``("EMG", 200, 1) -> "EMG@200.f16.001.npy"``."""
     if channel not in CHANNELS:

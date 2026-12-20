@@ -1,6 +1,7 @@
 """v1 -> v2 converter (``physioex/data/cache_v2/convert.py``) on a synthetic v1 tree."""
 
 import json
+import math
 
 import numpy as np
 import pytest
@@ -359,3 +360,220 @@ def test_window_check_rule():
     assert window_check(y, w, 2, 8, 30.0, clip=20.0) is None
     assert pipe_clip(["NanToZero()", "RobustScale(clip=20,eps=1e-06,k=1.349)"]) == 20.0
     assert pipe_clip(["NanToZero()"]) is None
+
+
+def test_convert_20s_epochs_30s_rows(tmp_path, monkeypatch):
+    """MASS SS2/SS4/SS5 layout: 20-s scoring epochs, 30-s rows (Phan padding) on a 20-s stride.
+
+    The row width is ``OUTPUT_EPOCH_SEC`` (30 s), the window arithmetic uses the 20-s stride; before
+    the fix every such night was refused as ``rebuild:shape=[n, 3000]``. Row ``r`` holds scoring
+    epoch ``r+1`` padded by 5 s (``range(1, n-1)`` windows, ``labels[1:-1]``): row ``r`` spans
+    ``[20r+15, 20r+45]`` s, measured on all 85 v1 MASS 20-s nights. Rows that straddle the window
+    edge are kept (partly flat), as the zoo loader keeps them.
+    """
+    import tests.test_cache_v2_writer as W
+    from physioex.data.cache_v2.layout import (
+        dataset_row_origin,
+        dataset_row_sec,
+        provenance_row_origin,
+        provenance_row_sec,
+    )
+
+    monkeypatch.setattr(W, "SYN", {"b": (190, 190, 100.0, True)})
+
+    class Syn20(SynDataset):
+        OUTPUT_EPOCH_SEC = 30.0
+
+    (tmp_path / "raw").mkdir()
+    ds = Syn20(
+        root=str(tmp_path / "raw"),
+        channels=list(CLEAN_CHANNELS),
+        pipelines=clean_pipelines(),
+        sequence_length=1,
+        cache_dir=str(tmp_path / "v1"),
+        cache_enabled=True,
+        epoch_length_sec=20.0,
+    )
+    assert float(ds.epoch_length_sec) == 20.0 and dataset_row_sec(ds) == 30.0
+    assert dataset_row_origin(ds) == 20.0
+    tag = _tag(ds)
+    w = [400.0, 3000.0]  # rows 18 (spans 375-405 s) .. 149 (spans 2995-3025 s)
+    night = ds.cache.signal_meta_path(ds.DATASET_NAME, "b", f"NIGHT_{tag}", "night")
+    night.parent.mkdir(parents=True)
+    outs = {"EEG_clean": 100.0, "EOG_clean": 100.0, "EMG_clean": 100.0, "EMG_ENV_clean": 10.0}
+    night.write_text(
+        json.dumps(
+            {
+                "outputs": outs,
+                "level": "poor",
+                "cleaner": f"NightCleaner:{tag}",
+                "diagnostics": {"window_s": w, "resolved": RESOLVED},
+            }
+        )
+    )
+    rng = np.random.default_rng(1)
+    arrays = {}
+    for req, fs in outs.items():
+        x = _rand_f16(rng, (190, int(fs * 30)))  # 30-s rows
+        x[:18] = OUTSIDE
+        x[150:] = OUTSIDE
+        k = int(fs)
+        x[18, : 25 * k] = OUTSIDE  # 375-400 s outside the window
+        x[19, : 5 * k] = OUTSIDE
+        x[149, 5 * k :] = OUTSIDE  # 3000-3025 s
+        _write_channel(ds, "b", req, x)
+        arrays[req.replace("_clean", "")] = x
+    with readonly_v1_cache():
+        root, rep = convert_dataset(ds, tmp_path / "v2", n_workers=1)
+    assert rep["n_converted"] == 1 and rep["n_rebuild_needed"] == 0, rep["rebuild_reasons"]
+    idx = load_index(root)
+    validate_index(idx, root)
+    assert idx["provenance"]["epoch_sec"] == 20.0 and idx["provenance"]["row_sec"] == 30.0
+    assert provenance_row_sec(idx["provenance"]) == 30.0
+    assert idx["provenance"]["row_origin_sec"] == 20.0
+    e = idx["subjects"][0]
+    assert (e["window"]["rec_first_epoch"], e["window"]["n_epochs"]) == (18, 132)
+    for ch, ce in e["channels"].items():
+        got = np.load(root / ce["file"], mmap_mode="r")[ce["offset"] : ce["offset"] + 132]
+        assert got.shape[1] == arrays[ch].shape[1]
+        np.testing.assert_array_equal(got.view(np.uint16), arrays[ch][18:150].view(np.uint16))
+    # a 30-s dataset keeps no row_sec / row_origin_sec key (existing indexes unchanged)
+    assert provenance_row_sec({"epoch_sec": 30.0}) == 30.0
+    assert provenance_row_origin({"epoch_sec": 30.0}) == 0.0
+
+
+def test_window_rows_rule():
+    """§5.1 row range: plain rows reduce to floor/ceil; padded 20-s rows match the v1 MASS layout."""
+    from physioex.data.cache_v2.layout import window_rows
+
+    rng = np.random.default_rng(0)
+    for w0, w1 in rng.uniform(0, 40000, (500, 2)):
+        w0, w1 = sorted((round(w0, 1), round(w1, 1)))
+        assert window_rows((w0, w1), 30.0) == (math.floor(w0 / 30), math.ceil(w1 / 30))
+        # padded rule written out with origin 0 / no pad agrees with floor/ceil off the grid too
+        lo, hi = window_rows((w0, w1), 20.0, 30.0, 20.0)
+        assert 20 * lo + 45 > w0 >= 20 * (lo - 1) + 45 and 20 * (hi - 1) + 15 < w1 <= 20 * hi + 15
+    # v1 MASS SS4 01-04-0001: window [2040, 33900] -> first/last non-constant rows 100 / 1694
+    assert window_rows((2040.0, 33900.0), 20.0, 30.0, 20.0) == (100, 1695)
+
+
+def test_events_shift_ignores_row_origin():
+    """Cache-only event onsets follow v1: shifted by ``rec_first_epoch * epoch_sec`` only."""
+    from physioex.data.cache_v2.reader import CacheV2
+
+    c = CacheV2.__new__(CacheV2)
+    c.provenance, c.epoch_sec = {"epoch_sec": 20.0, "row_origin_sec": 20.0}, 20.0
+    c.entry = lambda s: {"window": {"rec_first_epoch": 18}}
+    c.events_original = lambda s: [{"onset_sec": 400.0, "duration_sec": 1.0}]
+    assert c.events("x")[0]["onset_sec"] == 400.0 - 18 * 20
+
+
+def test_cardio_hook_real_t3_signature(tmp_path, syn):
+    """The shipped hook is ``cardioresp_clean_outputs(dataset, spec, requests=None, clip=None)``: no
+    ``absent`` keyword, absent channels come back as ``ChannelSignal(None, fs, absent=...)``.
+    Before the fix every night lost its cardio channels as ``failed:TypeError``."""
+    from physioex.data.cache_v2.writer import ChannelSignal
+
+    ds, _arrays = syn
+    seen = {}
+
+    def t3_hook(dataset, spec, requests=None, clip=None):
+        sid = spec.subject_id
+        seen[sid] = dataset._night_window(spec)
+        x = np.random.default_rng(len(sid)).normal(size=SYN[sid][1] * 200 * 30).astype(np.float32)
+        return {"ECG": ChannelSignal(x, 200.0), "THX": ChannelSignal(None, 25.0, absent="flat_frac=0.63")}
+
+    with readonly_v1_cache():
+        root, rep = convert_dataset(
+            ds, tmp_path / "v2", cardio=True, cardio_hook=t3_hook,
+            cardio_fs=lambda d, s: {"ECG": 200.0, "THX": 25.0},
+        )
+    assert seen["a"] == tuple(STORED["a"])
+    by = {s["id"]: s for s in load_index(root)["subjects"]}
+    for sid in ("a", "b"):
+        assert "ECG" in by[sid]["channels"], by[sid].get("absent")
+        assert by[sid]["absent"] == {"THX": "flat_frac=0.63"}
+
+
+def test_envelope_chin_needs_no_emg(tmp_path, syn):
+    """Sleep-EDF: chin already an envelope -> the cleaner writes EMG_ENV only (note 'envelope at
+    ... Hz, not cleaned'); the converter must not ask for an EMG array."""
+    from physioex.data.cache_v2.convert import read_v1_subject
+
+    ds, _arrays = syn
+    tag = _tag(ds)
+    p = ds.cache.signal_meta_path(ds.DATASET_NAME, "b", f"NIGHT_{tag}", "night")
+    meta = json.loads(p.read_text())
+    emg = ds.cache.signal_path(ds.cache_name, "b", f"EMG_clean_{tag}", V1_PIPE_HASH)
+    for f in emg.parent.iterdir():
+        f.unlink()
+    meta["outputs"] = {}
+    assert read_v1_subject(ds, "b", tag, EP).rebuild == "missing:EMG"
+    meta["diagnostics"]["chin"] = {"note": "envelope at 1.0 Hz, not cleaned"}
+    p.write_text(json.dumps(meta))
+    v = read_v1_subject(ds, "b", tag, EP)
+    assert v.rebuild is None and "EMG" not in v.channels and "EMG_ENV" in v.channels
+
+
+def test_call_cardio_hook_with_shipped_hook(tmp_path):
+    """``call_cardio_hook`` with the real ``cardioresp_clean_outputs`` (no fake): it runs with the
+    stored window, returns the four channels as ``ChannelSignal``, and a missing raw channel is
+    left out rather than failing the call."""
+    from physioex.data.cache_v2.convert import call_cardio_hook
+    from physioex.data.cache_v2.writer import ChannelSignal
+    from physioex.data.cleaning.cardioresp import cardioresp_clean_outputs
+    from tests.test_cache_v2_writer import SynCardioDataset, SynDataset
+
+    (tmp_path / "raw").mkdir()
+    kw = dict(
+        root=str(tmp_path / "raw"),
+        channels=list(CLEAN_CHANNELS),
+        pipelines=clean_pipelines(),
+        sequence_length=1,
+        cache_dir=str(tmp_path / "v1"),
+        cache_enabled=False,
+    )
+    ds = SynCardioDataset(**kw)
+    spec = ds._subjects[0]
+    window = (1500.0, 4800.0)
+    out, absent = call_cardio_hook(cardioresp_clean_outputs, ds, spec, window)
+    assert set(out) == {"ECG", "PPG", "THX", "ABD"} and absent == {}
+    for ch, s in out.items():
+        assert isinstance(s, ChannelSignal) and s.data is not None and s.fs == 100.0
+        x = np.asarray(s.data)
+        # zero (one constant after RobustScale) outside the stored window, signal inside
+        assert np.unique(x[: int(1400 * s.fs)]).size == 1
+        assert np.unique(x[int(4900 * s.fs) :]).size == 1
+        assert np.std(x[int(2000 * s.fs) : int(4000 * s.fs)]) > 0
+    # plain SynDataset: no cardio preference resolves, so nothing comes back and nothing fails
+    out2, absent2 = call_cardio_hook(cardioresp_clean_outputs, SynDataset(**kw), spec, window)
+    assert out2 == {} and absent2 == {}
+
+
+def test_cache_only_trim_matches_whole_night_trim():
+    """Runtime ``trim_excess_wake`` in cache-only mode equals v1's whole-night trim sliced to the
+    window, also when sleep lies before the window (Sleep-EDF lights-off: SC4342F0 and 6 more)."""
+    from types import SimpleNamespace
+
+    from physioex.data.base import BasePhysioDataset as B
+    from physioex.data.cache_v2 import cache_only as co
+
+    rng = np.random.default_rng(3)
+    for _ in range(300):
+        n = int(rng.integers(200, 900))
+        full = np.zeros(n, dtype=np.int16)
+        a, b = sorted(rng.integers(0, n, 2))
+        full[a : b + 1] = rng.integers(0, 5, b - a + 1)
+        if rng.random() < 0.5:  # isolated sleep far from the main block
+            full[int(rng.integers(0, n))] = 2
+        full[rng.random(n) < 0.02] = -1
+        if not (full > 0).any():
+            continue
+        lo, hi = sorted(int(x) for x in rng.integers(0, n, 2))
+        if hi - lo < 2:
+            continue
+        nz = np.flatnonzero(full > 0)
+        entry = {"window": {"rec_first_epoch": lo}, "nonwake_span": [int(nz[0]), int(nz[-1])]}
+        ds = SimpleNamespace(_v2=SimpleNamespace(entry=lambda s, e=entry: e), _trim_excess_wake=B._trim_excess_wake)
+        got = co.trim_excess_wake(ds, SimpleNamespace(subject_id="x"), full[lo:hi])
+        np.testing.assert_array_equal(got, B._trim_excess_wake(full)[lo:hi])

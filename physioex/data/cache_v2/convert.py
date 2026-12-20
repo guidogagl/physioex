@@ -51,7 +51,10 @@ from physioex.data.cache_v2.layout import (
     fs_token,
     profile_dir,
     samples_per_epoch,
+    dataset_row_origin,
+    dataset_row_sec,
     v2_dataset_key,
+    window_rows,
 )
 from physioex.data.cache_v2.writer import (
     ChannelSignal,
@@ -157,7 +160,10 @@ def detect_tag(ds, sids: Sequence[str]) -> str:
 
 
 def read_v1_subject(ds, sid: str, tag: str, epoch_sec: float) -> V1Subject:
-    """Read the NIGHT meta and the six ``702cb909`` channel metas of ``sid`` (known paths, no walk)."""
+    """Read the NIGHT meta and the six ``702cb909`` channel metas of ``sid`` (known paths, no walk).
+
+    ``epoch_sec`` is the stored row length (``dataset_row_sec``: 30 s also for 20-s MASS cohorts).
+    """
     v = V1Subject()
     cache = ds.cache
     meta = None
@@ -180,11 +186,15 @@ def read_v1_subject(ds, sid: str, tag: str, epoch_sec: float) -> V1Subject:
     produced = set((meta.get("outputs") or {}).keys())
     # cleaner derivation -> outputs it yields (NightCleaner v3); base.py stores the resolved labels
     resolved = (meta.get("diagnostics") or {}).get("resolved") or {}
+    chin_note = str(((meta.get("diagnostics") or {}).get("chin") or {}).get("note", ""))
     for key, label in resolved.items():
         if label:
-            produced.update(
-                CHANNEL_TO_REQUEST[c] for c in RESOLVED_TO_CHANNELS.get(key, ())
-            )
+            chs = RESOLVED_TO_CHANNELS.get(key, ())
+            if key == "chin" and chin_note.startswith("envelope"):
+                # chin already an envelope (Sleep-EDF, fs < 25): the cleaner passes it through as
+                # EMG_ENV only and produces no EMG (cleaning/night.py, step 7)
+                chs = ("EMG_ENV",)
+            produced.update(CHANNEL_TO_REQUEST[c] for c in chs)
     for ch in NIGHT_CLEANER_CHANNELS:
         req = CHANNEL_TO_REQUEST[ch]
         phys = f"{req}_{tag}"
@@ -233,18 +243,19 @@ def window_check(
     rec_end: int,
     epoch_sec: float,
     clip: Optional[float] = None,
+    row_sec: Optional[float] = None,
+    row_origin: float = 0.0,
 ) -> Optional[str]:
     """Is the array consistent with the stored window? None if yes, else the reason.
 
     The cleaner writes 0 outside the window it was run with and RobustScale maps those zeros to one
-    constant, so the rows entirely outside the stored window (``floor(w0/ep)-1`` and ``ceil(w1/ep)``,
-    when inside the array) must each hold a single value, the same on both sides; the first and last
+    constant, so the rows entirely outside the stored window (``lo-1`` and ``hi`` of ``window_rows``:
+    ``floor(w0/ep)-1`` and ``ceil(w1/ep)`` for plain rows, when inside the array) must each hold a single value, the same on both sides; the first and last
     kept rows must not be single-valued, unless that value is ``±clip`` (RobustScale saturation, seen
     on 10 Hz EMG envelopes) and not the outside constant. Compared as uint16 bits.
     """
     n = mm.shape[0]
-    lo_full = int(math.floor(float(window_s[0]) / epoch_sec))
-    hi_full = int(math.ceil(float(window_s[1]) / epoch_sec))
+    lo_full, hi_full = window_rows(window_s, epoch_sec, row_sec, row_origin)
     consts = set()
     for r in (lo_full - 1, hi_full):
         if 0 <= r < n:
@@ -357,11 +368,19 @@ def call_cardio_hook(
     """Run the hook with ``window`` as the night window; returns (outputs, absent reasons)."""
     absent: Dict[str, str] = {}
     params = inspect.signature(hook).parameters
+    takes_kw = any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
+    # the T3 hook ``cardioresp_clean_outputs(dataset, spec, requests=None, clip=None)`` reports
+    # absent channels as ``ChannelSignal(None, fs, absent=...)``, not through an ``absent`` dict
+    kw = {"absent": absent} if ("absent" in params or takes_kw) else {}
     if "window" in params:
-        out = hook(ds, spec, absent=absent, window=window)
+        out = hook(ds, spec, window=window, **kw)
     else:
-        out = hook(_StoredWindow(ds, window), spec, absent=absent)
-    return dict(out or {}), absent
+        out = hook(_StoredWindow(ds, window), spec, **kw)
+    out = dict(out or {})
+    for ch, s in out.items():
+        if isinstance(s, ChannelSignal) and s.absent and ch not in absent:
+            absent[ch] = s.absent
+    return out, absent
 
 
 # ----------------------------------------------------------------------------------------------
@@ -524,7 +543,7 @@ def plan_conversion(
             header=_jsonable(header.to_dict()) if header is not None else {},
             raw_fingerprint=_raw_fingerprint(ds.root, spec),
         )
-        v = read_v1_subject(ds, sid, tag, ep)
+        v = read_v1_subject(ds, sid, tag, dataset_row_sec(ds))
         v1[sid] = v
         for ch, dt in v.dtypes.items():
             dtype_counts[ch][dt] += 1
@@ -555,7 +574,10 @@ def plan_conversion(
             )
             continue
         n_sig = min(n for (_, _, n) in v.channels.values())
-        sp = make_subject_plan(sid, labels, v.window_s, n_sig, ch_fs, ep, **common)
+        sp = make_subject_plan(
+            sid, labels, v.window_s, n_sig, ch_fs, ep, dataset_row_sec(ds), dataset_row_origin(ds),
+            **common,
+        )
         if sp.excluded is None:
             for ch, (path, _, _) in v.channels.items():
                 why = window_check(
@@ -565,6 +587,8 @@ def plan_conversion(
                     sp.rec_end_epoch,
                     ep,
                     clip=pipe_clip(v.pipe_spec),
+                    row_sec=dataset_row_sec(ds),
+                    row_origin=dataset_row_origin(ds),
                 )
                 if why:
                     rebuild[sid] = f"window:{ch}:{why}"
@@ -621,6 +645,8 @@ def plan_conversion(
         "dtype": "float16",
         "labels_revision": int(getattr(ds, "LABELS_REVISION", 1)),
         "epoch_sec": ep,
+        **({"row_sec": dataset_row_sec(ds)} if dataset_row_sec(ds) != ep else {}),
+        **({"row_origin_sec": dataset_row_origin(ds)} if dataset_row_origin(ds) else {}),
         "night_margin_sec": float(ds.NIGHT_MARGIN_SEC),
         "cardioresp_spec": (
             None
