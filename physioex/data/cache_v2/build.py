@@ -194,4 +194,8 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # run the importable module, not ``__main__``: classes pickled by a staged write (``--parts``)
+    # must resolve by their package path in the ``stage`` processes
+    from physioex.data.cache_v2.build import main as _main
+
+    sys.exit(_main())
