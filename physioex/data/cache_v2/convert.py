@@ -358,6 +358,7 @@ def default_cardio_fs(ds, spec) -> Dict[str, float]:
         header.channel_fs,
         preferences=ds._channel_preferences_for(spec),
         allow_missing=True,
+        signal_index=header.edf_index(),
     )
     return {ch: float(rc.fs_in) for ch, rc in zip(names, resolved) if rc is not None}
 

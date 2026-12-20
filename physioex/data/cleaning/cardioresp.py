@@ -270,6 +270,7 @@ def _resolve(dataset, spec, names: Sequence[str]):
         header.channel_fs,
         preferences=dataset._channel_preferences_for(spec),
         allow_missing=True,
+        signal_index=header.edf_index(),
     )
     byname = dict(zip(CARDIORESP_REQUESTS, resolved))
     return [(ch, byname[ch]) for ch in names]
