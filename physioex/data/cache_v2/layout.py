@@ -23,6 +23,8 @@ import re
 from pathlib import Path
 from typing import Iterable, Optional, Tuple
 
+import numpy as np
+
 #: Version directory under ``$PHYSIOEX_CACHE_DIR``.
 CACHE_VERSION_DIR = "v2"
 
@@ -158,6 +160,41 @@ def dataset_row_origin(ds) -> float:
 def provenance_row_origin(provenance: dict) -> float:
     """``row_origin_sec`` of a profile (stored only when non-zero)."""
     return float(provenance.get("row_origin_sec") or 0.0)
+
+
+def rows_from_1d(
+    x: np.ndarray,
+    fs: float,
+    epoch_sec: float,
+    row_sec: Optional[float] = None,
+    origin: float = 0.0,
+) -> np.ndarray:
+    """Cut a full-night 1-D signal into stored rows ``(n_rows, fs*row_sec)`` (§5.1).
+
+    Plain rows (``row == ep``, ``origin == 0``): a reshape of consecutive epochs, the tail that does
+    not fill a row dropped. Padded rows (MASS SS2/SS4/SS5): row ``r`` spans
+    ``[o - p + r*ep, o - p + r*ep + row)`` with ``p = (row - ep)/2``, the same rows as the v1
+    padded-window channels; only rows that fit entirely inside the signal are kept.
+    """
+    ep = float(epoch_sec)
+    row = float(row_sec or ep)
+    sps = samples_per_epoch(fs, row)
+    x = np.asarray(x)
+    if row == ep and not origin:
+        return x[: (x.size // sps) * sps].reshape(-1, sps)
+    start0 = float(origin) - (row - ep) / 2.0
+    if start0 < 0:
+        raise ValueError(f"padded rows start before the recording ({start0} s)")
+    step = ep * float(fs)
+    first = start0 * float(fs)
+    if abs(step - round(step)) > 1e-6 or abs(first - round(first)) > 1e-6:
+        raise ValueError(f"row grid not on the sample grid at fs={fs}")
+    step, first = int(round(step)), int(round(first))
+    n = (x.size - first - sps) // step + 1 if x.size >= first + sps else 0
+    if n <= 0:
+        return np.empty((0, sps), dtype=x.dtype)
+    starts = first + step * np.arange(n)
+    return np.lib.stride_tricks.sliding_window_view(x, sps)[starts]
 
 
 def window_rows(

@@ -63,7 +63,9 @@ from physioex.data.cache_v2.layout import (
     samples_per_epoch,
     dataset_row_origin,
     dataset_row_sec,
+    provenance_row_origin,
     provenance_row_sec,
+    rows_from_1d,
     shard_name,
     window_rows,
 )
@@ -665,14 +667,22 @@ def flat_check(
 _W: Dict[str, Any] = {}
 
 
-def _init_worker(subjects, source, epoch_sec, readonly, row_sec=None) -> None:
+def _init_worker(
+    subjects, source, epoch_sec, readonly, row_sec=None, row_origin=0.0
+) -> None:
     """Pool initializer for ``forkserver``/``spawn`` workers (state does not come through fork)."""
     if readonly:
         _apply_readonly()
     for var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
         os.environ.setdefault(var, "1")
     _W.clear()
-    _W.update(subjects=subjects, source=source, epoch_sec=epoch_sec, row_sec=row_sec)
+    _W.update(
+        subjects=subjects,
+        source=source,
+        epoch_sec=epoch_sec,
+        row_sec=row_sec,
+        row_origin=row_origin,
+    )
 
 
 def _as_signal(s: SignalLike) -> ChannelSignal:
@@ -689,6 +699,7 @@ def _write_subject(task) -> Dict[str, Any]:
     source: SubjectSource = _W["source"]
     ep: float = _W["epoch_sec"]
     row: float = _W.get("row_sec") or ep
+    origin: float = float(_W.get("row_origin") or 0.0)
     res: Dict[str, Any] = {"i": i, "written": [], "absent": {}}
     try:
         sig = source.signals(sp.id)
@@ -722,11 +733,7 @@ def _write_subject(task) -> Dict[str, Any]:
             sps = samples_per_epoch(fs, row)
             x = np.asarray(s.data)
             if x.ndim == 1:
-                if row != ep:  # overlapping rows cannot come from a plain reshape
-                    raise ValueError(
-                        f"{ch}: 1-D signal for {row}-s rows on a {ep}-s stride"
-                    )
-                x = x[: (x.size // sps) * sps].reshape(-1, sps)
+                x = rows_from_1d(x, fs, ep, row, origin)
             if x.ndim != 2 or x.shape[1] != sps:
                 raise ValueError(f"{ch}: rows of {x.shape[1:]} samples, expected {sps}")
             if x.shape[0] < sp.rec_end_epoch:
@@ -848,6 +855,7 @@ def write_dataset(
     root = profile_dir(out_root, plan.dataset, plan.profile)
     ep = float(plan.provenance.get("epoch_sec", EPOCH_SEC))
     row = provenance_row_sec(plan.provenance)
+    origin = provenance_row_origin(plan.provenance)
 
     old_idx = None
     if (root / INDEX_FILE).exists():
@@ -965,7 +973,9 @@ def write_dataset(
     # initializer (source pickled once per worker); ``fork`` inherits _W and the class-level patches.
     # Either way each worker reopens the shards by path: no file handle crosses a process boundary.
     _W.clear()
-    _W.update(subjects=todo, source=source, epoch_sec=ep, row_sec=row)
+    _W.update(
+        subjects=todo, source=source, epoch_sec=ep, row_sec=row, row_origin=origin
+    )
     tasks = [(i, task_assign[i]) for i, s in enumerate(todo) if s.excluded is None]
     results: Dict[int, Dict[str, Any]] = {}
     try:
@@ -980,7 +990,7 @@ def write_dataset(
                 # the readonly patch is class state: re-applied in each fresh worker
                 kw = dict(
                     initializer=_init_worker,
-                    initargs=(todo, source, ep, _readonly_active(), row),
+                    initargs=(todo, source, ep, _readonly_active(), row, origin),
                 )
             with ctx.Pool(processes=int(n_workers), maxtasksperchild=50, **kw) as pool:
                 for k, r in enumerate(

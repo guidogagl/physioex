@@ -400,7 +400,12 @@ def test_convert_20s_epochs_30s_rows(tmp_path, monkeypatch):
     w = [400.0, 3000.0]  # rows 18 (spans 375-405 s) .. 149 (spans 2995-3025 s)
     night = ds.cache.signal_meta_path(ds.DATASET_NAME, "b", f"NIGHT_{tag}", "night")
     night.parent.mkdir(parents=True)
-    outs = {"EEG_clean": 100.0, "EOG_clean": 100.0, "EMG_clean": 100.0, "EMG_ENV_clean": 10.0}
+    outs = {
+        "EEG_clean": 100.0,
+        "EOG_clean": 100.0,
+        "EMG_clean": 100.0,
+        "EMG_ENV_clean": 10.0,
+    }
     night.write_text(
         json.dumps(
             {
@@ -423,23 +428,70 @@ def test_convert_20s_epochs_30s_rows(tmp_path, monkeypatch):
         x[149, 5 * k :] = OUTSIDE  # 3000-3025 s
         _write_channel(ds, "b", req, x)
         arrays[req.replace("_clean", "")] = x
+    # cardio hook: 1-D full-night ECG (192 scoring epochs of 20 s) cut into the padded rows
+    ecg = np.random.default_rng(7).normal(size=192 * 20 * 200).astype(np.float32)
+
+    def fake_hook(dataset, spec, absent=None, clip=None, scale=True):  # T3 signature
+        return {"ECG": (ecg, 200.0)}
+
     with readonly_v1_cache():
-        root, rep = convert_dataset(ds, tmp_path / "v2", n_workers=1)
-    assert rep["n_converted"] == 1 and rep["n_rebuild_needed"] == 0, rep["rebuild_reasons"]
+        root, rep = convert_dataset(
+            ds,
+            tmp_path / "v2",
+            n_workers=1,
+            cardio=True,
+            cardio_hook=fake_hook,
+            cardio_fs=lambda dataset, spec: {"ECG": 200.0},
+        )
+    assert rep["n_converted"] == 1 and rep["n_rebuild_needed"] == 0, rep[
+        "rebuild_reasons"
+    ]
+    assert rep["n_failed"] == 0, rep["failed"]
     idx = load_index(root)
     validate_index(idx, root)
-    assert idx["provenance"]["epoch_sec"] == 20.0 and idx["provenance"]["row_sec"] == 30.0
+    assert (
+        idx["provenance"]["epoch_sec"] == 20.0 and idx["provenance"]["row_sec"] == 30.0
+    )
+    ce = idx["subjects"][0]["channels"]["ECG"]
+    got = np.load(root / ce["file"], mmap_mode="r")[ce["offset"] : ce["offset"] + 132]
+    # row r spans [20r+15, 20r+45] s: rows 18..149
+    want = np.stack(
+        [ecg[(20 * r + 15) * 200 : (20 * r + 45) * 200] for r in range(18, 150)]
+    )
+    np.testing.assert_array_equal(
+        got.view(np.uint16), want.astype(np.float16).view(np.uint16)
+    )
     assert provenance_row_sec(idx["provenance"]) == 30.0
     assert idx["provenance"]["row_origin_sec"] == 20.0
     e = idx["subjects"][0]
     assert (e["window"]["rec_first_epoch"], e["window"]["n_epochs"]) == (18, 132)
     for ch, ce in e["channels"].items():
-        got = np.load(root / ce["file"], mmap_mode="r")[ce["offset"] : ce["offset"] + 132]
+        if ch == "ECG":
+            continue
+        got = np.load(root / ce["file"], mmap_mode="r")[
+            ce["offset"] : ce["offset"] + 132
+        ]
         assert got.shape[1] == arrays[ch].shape[1]
-        np.testing.assert_array_equal(got.view(np.uint16), arrays[ch][18:150].view(np.uint16))
+        np.testing.assert_array_equal(
+            got.view(np.uint16), arrays[ch][18:150].view(np.uint16)
+        )
     # a 30-s dataset keeps no row_sec / row_origin_sec key (existing indexes unchanged)
     assert provenance_row_sec({"epoch_sec": 30.0}) == 30.0
     assert provenance_row_origin({"epoch_sec": 30.0}) == 0.0
+
+
+def test_rows_from_1d():
+    from physioex.data.cache_v2.layout import rows_from_1d
+
+    x = np.arange(100 * 95, dtype=np.float32)  # 95 s at 100 Hz
+    np.testing.assert_array_equal(
+        rows_from_1d(x, 100.0, 30.0), x[:9000].reshape(3, 3000)
+    )
+    r = rows_from_1d(x, 100.0, 20.0, 30.0, 20.0)  # rows span [15+20r, 45+20r] s
+    assert r.shape == (3, 3000)  # 15-45, 35-65, 55-85 (75-105 does not fit)
+    np.testing.assert_array_equal(r[1], x[3500:6500])
+    with pytest.raises(ValueError):
+        rows_from_1d(x, 33.3, 20.0, 30.0, 20.0)
 
 
 def test_window_rows_rule():
@@ -452,7 +504,10 @@ def test_window_rows_rule():
         assert window_rows((w0, w1), 30.0) == (math.floor(w0 / 30), math.ceil(w1 / 30))
         # padded rule written out with origin 0 / no pad agrees with floor/ceil off the grid too
         lo, hi = window_rows((w0, w1), 20.0, 30.0, 20.0)
-        assert 20 * lo + 45 > w0 >= 20 * (lo - 1) + 45 and 20 * (hi - 1) + 15 < w1 <= 20 * hi + 15
+        assert (
+            20 * lo + 45 > w0 >= 20 * (lo - 1) + 45
+            and 20 * (hi - 1) + 15 < w1 <= 20 * hi + 15
+        )
     # v1 MASS SS4 01-04-0001: window [2040, 33900] -> first/last non-constant rows 100 / 1694
     assert window_rows((2040.0, 33900.0), 20.0, 30.0, 20.0) == (100, 1695)
 
@@ -480,12 +535,22 @@ def test_cardio_hook_real_t3_signature(tmp_path, syn):
     def t3_hook(dataset, spec, requests=None, clip=None):
         sid = spec.subject_id
         seen[sid] = dataset._night_window(spec)
-        x = np.random.default_rng(len(sid)).normal(size=SYN[sid][1] * 200 * 30).astype(np.float32)
-        return {"ECG": ChannelSignal(x, 200.0), "THX": ChannelSignal(None, 25.0, absent="flat_frac=0.63")}
+        x = (
+            np.random.default_rng(len(sid))
+            .normal(size=SYN[sid][1] * 200 * 30)
+            .astype(np.float32)
+        )
+        return {
+            "ECG": ChannelSignal(x, 200.0),
+            "THX": ChannelSignal(None, 25.0, absent="flat_frac=0.63"),
+        }
 
     with readonly_v1_cache():
         root, rep = convert_dataset(
-            ds, tmp_path / "v2", cardio=True, cardio_hook=t3_hook,
+            ds,
+            tmp_path / "v2",
+            cardio=True,
+            cardio_hook=t3_hook,
             cardio_fs=lambda d, s: {"ECG": 200.0, "THX": 25.0},
         )
     assert seen["a"] == tuple(STORED["a"])
@@ -546,7 +611,9 @@ def test_call_cardio_hook_with_shipped_hook(tmp_path):
         assert np.unique(x[int(4900 * s.fs) :]).size == 1
         assert np.std(x[int(2000 * s.fs) : int(4000 * s.fs)]) > 0
     # plain SynDataset: no cardio preference resolves, so nothing comes back and nothing fails
-    out2, absent2 = call_cardio_hook(cardioresp_clean_outputs, SynDataset(**kw), spec, window)
+    out2, absent2 = call_cardio_hook(
+        cardioresp_clean_outputs, SynDataset(**kw), spec, window
+    )
     assert out2 == {} and absent2 == {}
 
 
@@ -573,7 +640,13 @@ def test_cache_only_trim_matches_whole_night_trim():
         if hi - lo < 2:
             continue
         nz = np.flatnonzero(full > 0)
-        entry = {"window": {"rec_first_epoch": lo}, "nonwake_span": [int(nz[0]), int(nz[-1])]}
-        ds = SimpleNamespace(_v2=SimpleNamespace(entry=lambda s, e=entry: e), _trim_excess_wake=B._trim_excess_wake)
+        entry = {
+            "window": {"rec_first_epoch": lo},
+            "nonwake_span": [int(nz[0]), int(nz[-1])],
+        }
+        ds = SimpleNamespace(
+            _v2=SimpleNamespace(entry=lambda s, e=entry: e),
+            _trim_excess_wake=B._trim_excess_wake,
+        )
         got = co.trim_excess_wake(ds, SimpleNamespace(subject_id="x"), full[lo:hi])
         np.testing.assert_array_equal(got, B._trim_excess_wake(full)[lo:hi])
