@@ -18,7 +18,7 @@ PhysioEx provides a standard, reproducible way to train and evaluate
 state-of-the-art sleep-staging models, so that the effort can go into
 understanding what the models learn rather than into re-implementing them.
 
-- **Data.** Twenty sleep datasets are read directly from the raw recordings;
+- **Data.** Twenty-one sleep datasets are read directly from the raw recordings;
   preprocessing runs lazily, per channel, and is cached on disk.
 - **Models.** Classic sleep-staging architectures, cardiorespiratory models and
   pretrained foundation encoders share one interface; published weights are
@@ -248,6 +248,7 @@ documentation.
 | `mnc` | [Mignot Nature Communications narcolepsy collection](https://sleepdata.org/datasets/mnc) | NSRR | 929 scored recordings in three cohorts |
 | `pats` | [Pediatric Adenotonsillectomy Trial for Snoring](https://sleepdata.org/datasets/pats) | NSRR | 731 recordings at two visits |
 | `chat` | [Childhood Adenotonsillectomy Trial](https://sleepdata.org/datasets/chat) | NSRR | 1,635 recordings in three session groups |
+| `rasp` | [Retrospective Analysis of Sleep in Pediatric populations](https://sleepdata.org/datasets/rasp) | NSRR | 519 recordings at three sites (609 with EEG-only nights) |
 | `hpap` | [HomePAP](https://sleepdata.org/datasets/homepap) | NSRR | three subsets (lab-full, lab-split, home) |
 | `mass` | [Montreal Archive of Sleep Studies](http://ceams-carsm.ca/mass/) | CEAMS | 200 recordings |
 | `alzheimers` | Alzheimer's disease dataset | UZ Leuven | 69 participants |

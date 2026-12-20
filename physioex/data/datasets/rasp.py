@@ -7,19 +7,23 @@ are read:
 =====  ==============  ==========  ==========  ======================
 site   unit name       recordings  children    sampling
 =====  ==============  ==========  ==========  ======================
-nih    ``rasp_nih``    321 (411)   212         200 Hz, pre-referenced
+nih    ``rasp_nih``    320 (410)   156 (212)   200 Hz, pre-referenced
 bch    ``rasp_bch``    150         150         512 / 256 Hz
-nyu    ``rasp_nyu``    50          50          256 Hz, mostly EDF+D
+nyu    ``rasp_nyu``    49          49          256 Hz, mostly EDF+D
 =====  ==============  ==========  ==========  ======================
 
 At NIH most children have several nights (up to 5; 133 of 212 children):
 :meth:`RASPDataset.get_splits` keeps all nights of a child in one split.
 90 NIH recordings are EEG-only (16 channels of the 10-20 system against an
 unstated reference, no EOG, chin or ECG); they are listed only with
-``eeg_only=True`` (the count in brackets above), and their clean night is the
-C4 (else C3) electrode as recorded, with F7-F8 standing in for the horizontal
-EOG, at the ``poor`` level.  4 NIH recordings
-have no stage rows and are never listed.
+``eeg_only=True`` (the counts in brackets above; default off), and their
+clean night is the C4 (else C3) electrode as recorded, with F7-F8 standing in
+for the horizontal EOG (frontal electrodes pick up lateral eye movements, but
+this is not an EOG recording), at the ``poor`` level.  4 NIH recordings have
+no stage rows and are never listed.  Two recordings are excluded by default
+(:attr:`RASPDataset.EXCLUDED_SUBJECTS`; ``exclude_subjects=[]`` keeps them):
+a 0.9 h NIH recording (111 epochs, Wake/N1/N2 only) and an NYU night scored
+Wake / N3 only.
 
 Layout on disk::
 
@@ -51,9 +55,12 @@ Channels (every signal is declared in uV):
 
 Several layouts carry channels that are flat for the whole night although
 their header range is valid (``PPG``, ``Chest.1``, ``Abdomen``, ``SpO2``,
-``Position``, ``Pleth`` on some nights).  The header probe reads 12 one-minute
-windows spread over the night and treats a signal as dead when at least half
-of them have a standard deviation below 1e-3 uV
+``Position``).  The BCH ``Pleth`` signal (98 nights) has its physical minimum
+written as ``-4.3e+09`` and at least 99.9 % of its samples at the digital
+rails on every night: it carries no waveform.  The header probe reads 12
+one-minute windows spread over the night and treats a signal as dead when at
+least half of them have a standard deviation below 1e-3 uV or at least 99 %
+of their digital samples at the rails
 (:func:`~physioex.data.readers.edf.flat_channel_labels`); dead signals are not
 available to channel resolution, so the first *live* candidate wins.
 
@@ -82,6 +89,22 @@ contiguous file whose grid phase exceeds 1 s raise.
 Every EDF read of the pipeline goes through :meth:`RASPDataset._open_edf`, so
 the header, the raw channels, the clean inputs and the cardiorespiratory
 channels all see the same timeline.
+
+Validation (NSRR release read on 20.12.2026).  Raw check: 615 files at the
+three sites, no read errors.  NIH and NYU contiguous files read equal to
+pyedflib on every signal.  Stage alignment: the AUC of EEG delta power for N3
+against N2, per night, scanned over epoch lags -2..2, peaks at lag 0 for the
+population of every site (mean AUC at lag 0: nih 0.96, bch 0.90, nyu 0.91);
+wake chin EMG AUC 0.84 / 0.90 / 0.87.  BCH and NYU stay below 0.95: they are
+mostly children under five, whose N2/N3 delta contrast is lower; the lag peak
+is the alignment evidence.  Median per-epoch EEG amplitude 26 / 40 / 47 uV
+(adult ports 15-30 uV).  BCH heart rate from PWAVE matches ECG within 0.7 bpm
+(median).  At NYU the PPG heart rate agrees with ECG on part of the nights
+only (median difference 10 bpm), independent of the recording gaps: a
+property of the signal, not of the reader.  BCH: PPG from ``PWAVE`` on 133
+nights, none on 17.  Zero-shot SeqSleepNet (adult-trained) scores kappa 0.27
+at NIH (as on CHAT, 0.19-0.22) and near chance at BCH and NYU (0.07, 0.06):
+the youngest children are out of its training population.
 """
 from __future__ import annotations
 
