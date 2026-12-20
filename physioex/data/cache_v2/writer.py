@@ -1018,8 +1018,7 @@ def _work(st, tasks, n_workers: int, start_method: str) -> Dict[int, Dict[str, A
     groups = st["groups"]
     partial = st["partial"]
     task_assign = st["task_assign"]
-    tasks = st["tasks"]
-    # Workers: one task per kept subject. ``forkserver`` (default) gets the state through the pool
+    # Workers: one task per kept subject of ``tasks`` (a part of a staged write, or all of them). ``forkserver`` (default) gets the state through the pool
     # initializer (source pickled once per worker); ``fork`` inherits _W and the class-level patches.
     # Either way each worker reopens the shards by path: no file handle crosses a process boundary.
     _W.clear()
@@ -1312,7 +1311,13 @@ def finalize_dataset(root: os.PathLike) -> Path:
     results: Dict[int, Dict[str, Any]] = {}
     for k in range(st["n_parts"]):
         with open(d / f"results_{k:04d}.pkl", "rb") as f:
-            results.update(pickle.load(f))
+            got = pickle.load(f)
+        own = {i for i, _ in part_tasks(st["tasks"], k, st["n_parts"])}
+        if set(got) != own:
+            raise RuntimeError(
+                f"{root}: part {k} holds {len(got)} results, its slice has {len(own)}"
+            )
+        results.update(got)
     want = {i for i, _ in st["tasks"]}
     if set(results) != want:
         raise RuntimeError(

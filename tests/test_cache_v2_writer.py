@@ -714,8 +714,14 @@ def test_staged_write_matches_single(tmp_path):
         _fake_plan(NIGHTS), tmp_path / "b", FakeSource(NIGHTS), n_parts=3
     )
     assert not (b / "index.json").exists()
-    work_dataset(b, 2, n_workers=2)
-    work_dataset(b, 0)
+    from physioex.data.cache_v2.writer import _stage_state, part_tasks
+
+    tasks = _stage_state(b)["tasks"]
+    sizes = [len(part_tasks(tasks, k, 3)) for k in range(3)]
+    assert sum(sizes) == len(tasks) and max(sizes) < len(tasks)
+    # each part writes its own slice only
+    assert work_dataset(b, 2, n_workers=2) == sizes[2]
+    assert work_dataset(b, 0) == sizes[0]
     with pytest.raises(RuntimeError, match=r"parts \[1\]"):
         finalize_dataset(b)
     work_dataset(b, 1)
