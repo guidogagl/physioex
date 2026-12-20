@@ -14,7 +14,10 @@ The hash covers what turns a raw signal into the stored array, independent of th
 - cardiorespiratory channels (ECG, PPG, THX, ABD): the parts of ``cardioresp.recipe_spec()`` that
   apply to that channel;
 - the stored-rate rule (``100`` for EEG/EOG, ``"env"`` for EMG_ENV, ``"native"`` otherwise), the
-  scaling pipeline spec, ``dtype``, ``epoch_sec``, ``night_margin_sec`` and ``row_sec``;
+  scaling pipeline spec, ``dtype`` and ``night_margin_sec`` (the window, which sets the scaling
+  statistics). The row layout (``epoch_sec``, ``row_sec``, ``row_origin_sec``) is not part of it:
+  it is how the dataset is scored (MASS SS2/SS4/SS5 store 30-s rows at a 20-s stride), not how a
+  channel is processed, and it goes in the ``labels`` hash;
 - ``labels``: ``labels_revision``, ``epoch_sec``, ``row_sec``, ``row_origin_sec`` and the dataset key
   (a revision number only means something within its dataset).
 """
@@ -75,9 +78,7 @@ def channel_recipe(
     cardioresp_recipe: Optional[Mapping[str, Any]] = None,
     pipe_spec: Optional[Sequence[str]] = None,
     dtype: str = "float16",
-    epoch_sec: float = 30.0,
     night_margin_sec: Optional[float] = None,
-    row_sec: Optional[float] = None,
 ) -> Dict[str, Any]:
     """The (unhashed) recipe of one stored channel."""
     if ch not in CHANNELS:
@@ -103,11 +104,9 @@ def channel_recipe(
         "fs": _fs_rule(ch),
         "pipe_spec": list(pipe_spec or []),
         "dtype": str(dtype),
-        "epoch_sec": float(epoch_sec),
         "night_margin_sec": None
         if night_margin_sec is None
         else float(night_margin_sec),
-        "row_sec": float(row_sec if row_sec is not None else epoch_sec),
     }
 
 
@@ -142,7 +141,6 @@ def compute_channel_spec(
         pipe_specs: scaling pipeline spec per channel; channels not listed use
             ``provenance["pipe_spec"]`` when they are NightCleaner channels, none otherwise.
     """
-    ep = float(provenance.get("epoch_sec", 30.0))
     out: Dict[str, str] = {}
     for ch in sorted(set(channels), key=CHANNELS.index):
         if pipe_specs and ch in pipe_specs:
@@ -158,9 +156,7 @@ def compute_channel_spec(
                 cardioresp_recipe=provenance.get("cardioresp_spec"),
                 pipe_spec=pipe,
                 dtype=provenance.get("dtype", "float16"),
-                epoch_sec=ep,
                 night_margin_sec=provenance.get("night_margin_sec"),
-                row_sec=provenance.get("row_sec"),
             )
         )
     out[LABELS_KEY] = _digest(labels_recipe(dataset, provenance))

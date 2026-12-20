@@ -138,10 +138,12 @@ spaces) of the channel recipe (`physioex/data/cache_v2/channel_spec.py`):
 | producer | every NightCleaner parameter **except the montage** | NightCleaner `version` only (`clean_emg` has no cleaner parameter) | the entries of `cardioresp_spec` for that channel (its high-pass, its clip, the ECG notch, order, scaling, outside-window rule) |
 | stored rate rule | `cleaner.fs` (EEG, EOG), envelope rate (EMG_ENV), `native` (EMG) | `native` | `native` |
 | scaling | `pipe_spec` of the channel | idem | none (the scale is in the recipe) |
-| common | `dtype`, `epoch_sec`, `night_margin_sec`, `row_sec` | idem | idem |
+| common | `dtype`, `night_margin_sec` | idem | idem |
 
 `labels` hashes `labels_revision`, `epoch_sec`, `row_sec`, `row_origin_sec` and the dataset key (a
-revision number is meaningful only within its dataset).
+revision number is meaningful only within its dataset). The row layout is part of the labels hash
+only: it says how a dataset is scored (MASS SS2/SS4/SS5 store 30-s rows at a 20-s stride), not how
+a channel is processed, and a model states its own `epoch_sec` in its input spec.
 
 The montage is left out on purpose: it says which electrodes a dataset has, not how they are
 processed, so the same model is compatible with every dataset cleaned by the same recipe, and a
