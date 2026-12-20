@@ -217,8 +217,10 @@ def cmd_ref(a) -> None:
             first, last = int(sl[0]), int(sl[-1])
             # §5.1 general rule (row origin / padded rows); plain rows reduce to floor/ceil
             lo_w, hi_w = window_rows(w, ep, row_sec, row_origin)
-            first_t = row_origin + first * ep  # start of the first sleep epoch, s
-            tgt_t = row_origin + (last + 1) * ep + M * ep  # end of the last sleep epoch + margin
+            # v1 ``_night_window`` times sleep by label index * ep (no row origin): on MASS 20-s
+            # cohorts its margin is one epoch short of the scoring-epoch time. Check v1's convention.
+            first_t = first * ep  # start of the first sleep epoch as v1 times it, s
+            tgt_t = (last + 1) * ep + M * ep  # end of the last sleep epoch + margin (v1 timing)
             if lo != max(0, lo_w):
                 c0 = "FAIL"
             elif lo_w <= 0 and first_t - M * ep <= 0:
@@ -231,7 +233,7 @@ def cmd_ref(a) -> None:
                 c0 = "FAIL"
             if hi != min(hi_w, cap):
                 c1 = "FAIL"
-            elif hi_w >= cap and tgt_t >= cap * ep + row_origin:
+            elif hi_w >= cap and tgt_t >= cap * ep:
                 c1 = "rec_edge"
             elif abs(w[1] - tgt_t) < ep:
                 c1 = "margin"
