@@ -1215,20 +1215,29 @@ def _finalize(st, results: Dict[int, Dict[str, Any]]) -> Path:
     return root
 
 
-def exclude_entries(root: Union[str, Path], reasons: Mapping[str, str]) -> List[str]:
+def exclude_entries(
+    root: Union[str, Path], reasons: Mapping[str, str], replace_excluded: bool = False
+) -> List[str]:
     """Turn kept subjects of an existing profile into excluded ones, with the given reasons.
 
     For nights already written that turn out to carry no usable data (e.g. a kept night whose
     every channel is absent). Their shard and label rows stay in place, unreferenced; their
     events line is removed. ``index.json``, ``events.jsonl`` and ``MANIFEST.sha256`` are
-    rewritten. Returns the ids changed (subjects already excluded or unknown are skipped).
+    rewritten. Returns the ids changed (unknown subjects are skipped; already excluded ones too,
+    unless ``replace_excluded``: then their reason is replaced, e.g. by a ``rebuild:`` reason
+    so that the next append writes them again).
     """
     root = Path(root)
     idx = load_index(root, validate=False)
     lines = [ln for ln in (root / EVENTS_FILE).read_text().splitlines() if ln.strip()]
     drop, changed = set(), []
     for k, e in enumerate(idx["subjects"]):
-        if e["id"] not in reasons or e.get("excluded") is not None:
+        if e["id"] not in reasons:
+            continue
+        if e.get("excluded") is not None:
+            if replace_excluded and e["excluded"] != str(reasons[e["id"]]):
+                e["excluded"] = str(reasons[e["id"]])
+                changed.append(e["id"])
             continue
         drop.add(int(e["events_line"]))
         idx["subjects"][k] = {

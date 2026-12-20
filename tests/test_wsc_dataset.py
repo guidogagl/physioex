@@ -536,3 +536,19 @@ def test_events_past_the_end_of_the_edf_are_dropped():
         ds = WSCDataset(root=str(data_dir), visit=1, channels=["EEG"], pipelines="raw", sequence_length=5, cache_dir=cache_dir)
         ev = ds.get_subject_events(ds._subjects[0].subject_id)
         assert [e.onset_sec for e in ev] == [60.0]
+
+
+def test_allscore_without_start_recording_uses_the_edf_start(tmp_path):
+    # Without a START RECORDING line, the EDF start (seconds of the day) is the origin;
+    # lines timed before it are ignored.
+    rows = [
+        "23:40:00.00\tSTAGE - NO STAGE",
+        "23:48:00.00\tNEW MONTAGE - NPSG STANDARD",
+        "23:48:00.00\tSTAGE - W",
+        "23:50:00.00\tSTAGE - N2",
+        "00:00:00.00\tSTAGE - R",
+        "00:02:00.00\tLIGHTS ON",
+    ]
+    start = 23 * 3600 + 48 * 60
+    labels = WSCDataset._parse_allscore(_write_allscore(tmp_path, rows), start)
+    assert list(labels) == [0] * 4 + [2] * 20 + [4] * 4

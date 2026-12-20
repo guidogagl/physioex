@@ -766,3 +766,21 @@ def test_exclude_entries_keeps_profile_consistent(tmp_path):
             assert ev2[by[sid]["events_line"]] == ev[line_of[sid]]
     assert verify_manifest(root) == []
     assert exclude_entries(root, {"s2": "again"}) == []
+
+
+def test_exclude_entries_reopens_an_excluded_subject_for_append(tmp_path):
+    from physioex.data.cache_v2.writer import exclude_entries, verify_manifest
+
+    root = write_dataset(_fake_plan(NIGHTS), tmp_path, FakeSource(NIGHTS))
+    assert load_index(root)["subjects"][2]["excluded"] == "no_sleep"  # wake1
+    assert exclude_entries(root, {"wake1": "rebuild:test"}) == []
+    assert exclude_entries(root, {"wake1": "rebuild:test"}, replace_excluded=True) == [
+        "wake1"
+    ]
+    by = {s["id"]: s for s in load_index(root)["subjects"]}
+    assert by["wake1"]["excluded"] == "rebuild:test"
+    assert verify_manifest(root) == []
+    # the append writes it again (its labels have no sleep: excluded again, as no_sleep)
+    write_dataset(_fake_plan(NIGHTS), tmp_path, FakeSource(NIGHTS), append=True)
+    by = {s["id"]: s for s in load_index(root)["subjects"]}
+    assert by["wake1"]["excluded"] == "no_sleep"

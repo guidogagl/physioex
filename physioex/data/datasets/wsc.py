@@ -344,17 +344,22 @@ class WSCDataset(_NSRRBaseDataset):
         """Parse WSC annotation file (.allscore.txt or .stg.txt)."""
         path = spec.label_path
         suffix = str(path)
+        import pyedflib
+
+        with pyedflib.EdfReader(str(spec.edf_path)) as f:
+            n_signal = int(f.getFileDuration() // self.epoch_length_sec)
+            dt = f.getStartdatetime()
         if suffix.endswith(".allscore.txt"):
-            labels = self._parse_allscore(path)
+            # one file has no START RECORDING line: its time origin is the EDF start
+            start_clock = (
+                dt.hour * 3600 + dt.minute * 60 + dt.second + dt.microsecond / 1e6
+            )
+            labels = self._parse_allscore(path, start_clock)
         elif suffix.endswith(".stg.txt"):
             labels = self._parse_stg(path)
         else:
             return np.array([], dtype=np.int16)
         # In some nights the scoring runs past the end of the EDF; labels without signal are dropped.
-        import pyedflib
-
-        with pyedflib.EdfReader(str(spec.edf_path)) as f:
-            n_signal = int(f.getFileDuration() // self.epoch_length_sec)
         return labels[:n_signal]
 
     # ------------------------------------------------------------------
@@ -400,7 +405,7 @@ class WSCDataset(_NSRRBaseDataset):
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _allscore_offsets(lines):
+    def _allscore_offsets(lines, start_clock=None):
         """Seconds from "START RECORDING" for every line of an ``.allscore.txt``, ``None`` where unusable.
 
         Only lines from the START RECORDING line on are timed: some files list a
@@ -409,7 +414,9 @@ class WSCDataset(_NSRRBaseDataset):
         Midnight is detected as a large backward jump of the clock, not by the hour of day.
         The time between a PAUSED line and the next RECORDING RESUMED line is removed,
         because the EDF has no samples for it.
-        Returns ``None`` when there is no START RECORDING line.
+        Without a START RECORDING line the time origin is ``start_clock`` (the EDF start as
+        seconds of the day) when given; lines before it are not timed. Returns ``None`` when
+        there is no START RECORDING line and no ``start_clock``.
         """
 
         def _clock(line):
@@ -417,9 +424,12 @@ class WSCDataset(_NSRRBaseDataset):
             return t.hour * 3600 + t.minute * 60 + t.second + t.microsecond / 1e6
 
         start_i = next((i for i, ln in enumerate(lines) if "START RECORDING" in ln), None)
-        if start_i is None:
+        if start_i is not None:
+            start_sec = _clock(lines[start_i])
+        elif start_clock is not None:
+            start_i, start_sec = 0, float(start_clock)
+        else:
             return None
-        start_sec = _clock(lines[start_i])
         offsets = [None] * len(lines)
         day, prev = 0, start_sec
         skipped, pause_start = 0.0, None   # the EDF does not contain the paused stretches
@@ -432,6 +442,8 @@ class WSCDataset(_NSRRBaseDataset):
                 day += 1
             prev = t
             raw = day * 86400 + t - start_sec
+            if raw < 0:  # before the EDF start (origin from start_clock only)
+                continue
             if "RECORDING RESUMED" in lines[i]:
                 if pause_start is not None:
                     skipped += raw - pause_start
@@ -442,7 +454,7 @@ class WSCDataset(_NSRRBaseDataset):
         return offsets
 
     @staticmethod
-    def _parse_allscore(path: Path) -> np.ndarray:
+    def _parse_allscore(path: Path, start_clock: Optional[float] = None) -> np.ndarray:
         """Parse a WSC ``.allscore.txt`` file.
 
         Finds "START RECORDING" to establish base time, then parses
@@ -455,7 +467,7 @@ class WSCDataset(_NSRRBaseDataset):
         with open(path, encoding="latin1") as f:
             lines = f.readlines()
 
-        offsets = WSCDataset._allscore_offsets(lines)
+        offsets = WSCDataset._allscore_offsets(lines, start_clock)
         if offsets is None:
             return np.array([], dtype=np.int16)
 
