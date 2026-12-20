@@ -30,6 +30,7 @@ from pathlib import Path
 
 import torch
 
+from physioex.models import registry
 from physioex.models.foundation_checkpoints import (
     CheckpointSource,
     ensure_checkpoint,
@@ -254,8 +255,9 @@ _4ROOMS_PRETRAINED = (
 def list_pretrained() -> list[dict]:
     """List the pretrained models available through ``load_from_pretrained``.
 
-    Covers the third-party registry (wav2sleep, SleepPPG-Net, Jones ECG) and a
-    static list of the 4rooms/physioex models; no network access.
+    Covers the models of installed ``physioex.models`` plugins (named
+    ``"<plugin>/<model>"``), the third-party registry (wav2sleep, SleepPPG-Net,
+    Jones ECG) and a static list of the 4rooms/physioex models; no network access.
 
     Returns:
         One dict per model with keys ``name``, ``source``, ``license``,
@@ -280,6 +282,18 @@ def list_pretrained() -> list[dict]:
             "n_classes": spec["n_classes"],
             "class_names": list(spec["class_names"]),
         })
+    for plugin, models in registry.plugins().items():
+        for name, entry in models.items():
+            entries.append({
+                "name": f"{plugin}/{name}",
+                "source": entry.source,
+                "license": entry.license,
+                "reference": entry.reference,
+                "n_classes": entry.n_classes,
+                "class_names": None,
+                "card_url": entry.card_url,
+                "plugin": plugin,
+            })
     for name, reference in _4ROOMS_PRETRAINED:
         entries.append({
             "name": name,
@@ -343,6 +357,39 @@ def _load_third_party(
     return model
 
 
+def _load_plugin_entry(plugin: str, entry, device: str, verbose: bool) -> torch.nn.Module:
+    """Build a model offered by a ``physioex.models`` plugin (C3)."""
+    if entry.from_pretrained is not None:
+        model = entry.from_pretrained(device=device)
+    else:
+        model = entry.build()
+        if entry.load_weights is not None:
+            model = entry.load_weights(model) or model
+        else:
+            logger.warning(
+                "%s/%s: the plugin gives no weights; the model is untrained",
+                plugin, entry.name,
+            )
+    if _license_is_restrictive(entry.license):
+        logger.warning("%s/%s: weights under %s", plugin, entry.name, entry.license)
+    model = model.to(device).eval()
+    if verbose:
+        n_params = sum(p.numel() for p in model.parameters())
+        print(f"Model:     {plugin}/{entry.name}")
+        print(f"Class:     {type(model).__module__}.{type(model).__qualname__}")
+        print(f"Params:    {n_params:,}")
+        if entry.reference:
+            print(f"Reference: {entry.reference}")
+        print(f"License:   {entry.license}")
+        if entry.source:
+            print(f"Source:    {entry.source}")
+        if entry.card_url:
+            print(f"Card:      {entry.card_url}")
+        if entry.input_spec is not None:
+            print(f"Input:     {entry.input_spec.to_dict()}")
+    return model
+
+
 # (key in metrics.json, column header, width). A column is printed only if at
 # least one dataset reports it, so a metrics.json without precision/recall does
 # not show made-up zeros.
@@ -382,6 +429,10 @@ def load_from_pretrained(
 ) -> torch.nn.Module:
     """Load a pretrained model, downloading the weights if needed.
 
+    Models of installed ``physioex.models`` plugins (C3, see
+    :mod:`physioex.models.registry`) come first: ``"<plugin>/<model>"``, or a
+    bare name that exactly one plugin offers, is built by that plugin.
+
     If ``name`` is a registered third-party model (see
     :data:`THIRD_PARTY_PRETRAINED` — wav2sleep, wav2sleep-eog,
     sleepppgnet-replica, ``jones-ecg-*``) and ``repo_id`` is not set, the
@@ -412,6 +463,10 @@ def load_from_pretrained(
         model = load_from_pretrained("seqsleepnet-huy", verbose=True)
         model = load_from_pretrained("wav2sleep", verbose=True)
     """
+    if repo_id is None:
+        hit = registry.resolve(name)
+        if hit is not None:
+            return _load_plugin_entry(hit[0], hit[1], device, verbose)
     if name in THIRD_PARTY_PRETRAINED and repo_id is None:
         return _load_third_party(name, device, verbose, repo_id)
 

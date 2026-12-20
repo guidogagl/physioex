@@ -85,11 +85,48 @@ def register_lrp_adapter(cls: type, factory: AdapterFactory) -> None:
 
     Use for custom blocks whose forward contains softmax pooling / attention
     or other non-module ops that plain autograd would attribute as gradient.
+    Model packages call it from a ``physioex.lrp_adapters`` entry point, which
+    physioex runs lazily the first time an adapter is looked up.
     """
     _ADAPTERS_BY_CLASS[cls] = factory
 
 
+#: Entry point group through which model packages register adapters for their blocks.
+LRP_ADAPTER_GROUP = "physioex.lrp_adapters"
+_PLUGIN_ADAPTERS_LOADED = False
+
+
+def _load_plugin_adapters() -> None:
+    """Run the ``physioex.lrp_adapters`` entry points once (lazily, on first use).
+
+    Each entry point resolves to a callable taking no argument. It either calls
+    :func:`register_lrp_adapter` itself or returns a ``{cls: factory}`` mapping
+    that is registered here. A failing plugin is skipped with a warning.
+    """
+    global _PLUGIN_ADAPTERS_LOADED
+    if _PLUGIN_ADAPTERS_LOADED:
+        return
+    _PLUGIN_ADAPTERS_LOADED = True
+    import warnings
+    from importlib.metadata import entry_points
+
+    for ep in entry_points(group=LRP_ADAPTER_GROUP):
+        try:
+            out = ep.load()()
+            if out:
+                for cls, factory in dict(out).items():
+                    register_lrp_adapter(cls, factory)
+        except Exception as exc:  # noqa: BLE001 - a broken plugin must not break explain
+            warnings.warn(
+                f"physioex.lrp_adapters plugin {ep.name!r} ({ep.value}) failed and is "
+                f"skipped: {type(exc).__name__}: {exc}",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+
+
 def _adapter_for(module: nn.Module) -> Optional[AdapterFactory]:
+    _load_plugin_adapters()
     for cls, factory in _ADAPTERS_BY_CLASS.items():
         if isinstance(module, cls):
             return factory

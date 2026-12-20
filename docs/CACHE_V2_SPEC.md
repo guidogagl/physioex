@@ -119,6 +119,45 @@ Rules:
   and no `window`/`labels`/`channels`.
 - A channel absent for a subject has no key in `channels` (never a zero array).
 
+### 4.1 `provenance.channel_spec` (per-channel recipe, physioex >= 2.2)
+
+`cleaner_spec` hashes the whole NightCleaner, montage included, so a change for one channel (for
+example adding the leg derivations) changes it for every channel. A trained model reads only some
+channels; its compatibility with a cache is therefore checked **per channel**
+(`physioex.models.checkpoint.check_cache_compat`) against an additive provenance field:
+
+```json
+"channel_spec": {"EEG": "cs1:<16 hex>", "EOG": "cs1:<16 hex>", "EMG": "cs1:<16 hex>", "labels": "cs1:<16 hex>"}
+```
+
+Each value is `cs1:` + the first 16 hex chars of sha256 over the canonical JSON (sorted keys, no
+spaces) of the channel recipe (`physioex/data/cache_v2/channel_spec.py`):
+
+| part | EEG, EOG, EMG, EMG_ENV | LEG_L, LEG_R | ECG, PPG, THX, ABD |
+|---|---|---|---|
+| producer | every NightCleaner parameter **except the montage** | NightCleaner `version` only (`clean_emg` has no cleaner parameter) | the entries of `cardioresp_spec` for that channel (its high-pass, its clip, the ECG notch, order, scaling, outside-window rule) |
+| stored rate rule | `cleaner.fs` (EEG, EOG), envelope rate (EMG_ENV), `native` (EMG) | `native` | `native` |
+| scaling | `pipe_spec` of the channel | idem | none (the scale is in the recipe) |
+| common | `dtype`, `epoch_sec`, `night_margin_sec`, `row_sec` | idem | idem |
+
+`labels` hashes `labels_revision`, `epoch_sec`, `row_sec`, `row_origin_sec` and the dataset key (a
+revision number is meaningful only within its dataset).
+
+The montage is left out on purpose: it says which electrodes a dataset has, not how they are
+processed, so the same model is compatible with every dataset cleaned by the same recipe, and a
+montage change for one channel does not touch the hash of the others. Montage changes still make a
+profile stale through `cleaner_spec`.
+
+- The writer stores `channel_spec` for every channel requested at build time.
+- An index written before 2.2 has no field. `python -m physioex.data.cache_v2.reindex --root
+  <profile>` adds it without touching shards, labels or events: it rewrites `index.json`
+  atomically and updates its line in `MANIFEST.sha256`. The NightCleaner parameters are not stored
+  in the index, so the command rebuilds the cleaner of the dataset class (found by v2 key, or
+  `--dataset-class module:Class`) and refuses unless its `spec()` equals the stored `cleaner_spec`.
+  Only `clean` profiles can be reindexed; a user profile (`p-<hash12>`) is rebuilt.
+- `check_cache_compat` with an index that has no `channel_spec` raises `CacheNotIndexedError`,
+  whose message gives the reindex command.
+
 ## 5. Contents
 
 ### 5.1 The night window (physical trim)

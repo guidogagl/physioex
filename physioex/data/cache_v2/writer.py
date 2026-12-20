@@ -34,6 +34,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 import numpy as np
 
+from physioex.data.cache_v2.channel_spec import plan_channel_spec
 from physioex.data.cache_v2.index import (
     SCHEMA,
     SCHEMA_VERSION,
@@ -605,6 +606,15 @@ def plan_dataset(
         provenance["row_sec"] = dataset_row_sec(ds)
     if row_origin:
         provenance["row_origin_sec"] = row_origin
+    provenance["channel_spec"] = plan_channel_spec(
+        v2_dataset_key(ds),
+        [REQUEST_TO_CHANNEL[r] for r in requests],
+        provenance,
+        cleaner=cleaner,
+        pipe_specs={
+            REQUEST_TO_CHANNEL[r]: list(pipes[r].spec()) for r in requests if r in pipes
+        },
+    )
     return DatasetPlan(
         dataset=v2_dataset_key(ds),
         profile=profile,

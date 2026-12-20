@@ -1,4 +1,12 @@
-from physioex.models.pretrained import load_from_pretrained
+from physioex.models.pretrained import load_from_pretrained, list_pretrained
+from physioex.models.protocol import InputSpec, SleepStager
+from physioex.models.registry import ModelEntry
+from physioex.models.checkpoint import (
+    CacheCompatError,
+    CacheNotIndexedError,
+    ModelConfig,
+    check_cache_compat,
+)
 from physioex.models.embed import extract_embeddings, load_embeddings, linear_probe
 from physioex.models.jones_ecg import JonesECGNet
 
@@ -20,6 +28,15 @@ from physioex.models.wav2sleep import Wav2Sleep
 
 __all__ = [
     "load_from_pretrained",
+    "list_pretrained",
+    # Contracts for external model packages (C2-C4)
+    "InputSpec",
+    "SleepStager",
+    "ModelEntry",
+    "ModelConfig",
+    "check_cache_compat",
+    "CacheCompatError",
+    "CacheNotIndexedError",
     "extract_embeddings",
     "load_embeddings",
     "linear_probe",
