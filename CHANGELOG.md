@@ -32,6 +32,12 @@ its own. physioex never imports a model package. (The entries under "Unreleased"
   loop, unchanged. `multidevicetrainer.Trainer` runs recipes on one device.
 - Documentation: Models page, "Bring your own model" tutorial.
 
+### Changed
+- `physioex.data.cache_v2.resample_night` is the canonical model-input resampler and now matches the
+  v1 resampler the model zoo was trained with bit for bit: `resample_poly` in float32 with ratio
+  `Fraction(fs_out / fs_in).limit_denominator(4096)` (was `limit_denominator(1000)` in float64, which
+  differed on non-integer rates such as 1023.5 or 256.016 Hz). The cleaner's own resampler is unchanged.
+
 ### Deprecated
 - The eight staging classes behind the `4rooms/physioex` entries (`TinySleepNet`, `TsinalisCNN`,
   `SeqSleepNet`, `SleepTransformer`, `ProtoSleepNet`, `Chambon2018Net`, `CoReSleep`, `LSeqSleepNet`):
