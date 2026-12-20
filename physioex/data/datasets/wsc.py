@@ -424,7 +424,8 @@ class WSCDataset(_NSRRBaseDataset):
             return t.hour * 3600 + t.minute * 60 + t.second + t.microsecond / 1e6
 
         start_i = next((i for i, ln in enumerate(lines) if "START RECORDING" in ln), None)
-        if start_i is not None:
+        from_edf = start_i is None
+        if not from_edf:
             start_sec = _clock(lines[start_i])
         elif start_clock is not None:
             start_i, start_sec = 0, float(start_clock)
@@ -442,7 +443,7 @@ class WSCDataset(_NSRRBaseDataset):
                 day += 1
             prev = t
             raw = day * 86400 + t - start_sec
-            if raw < 0:  # before the EDF start (origin from start_clock only)
+            if from_edf and raw < 0:  # timed before the EDF start
                 continue
             if "RECORDING RESUMED" in lines[i]:
                 if pause_start is not None:

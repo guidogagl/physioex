@@ -74,8 +74,8 @@ CLEAN_CHANNELS = (
     "LEG_R_clean",
 )
 
-#: EEG or EOG input (µV) with a smaller standard deviation over the night window is
-#: constant: the night has no clean channels (level "missing").
+#: EEG and EOG inputs (µV) both with a smaller standard deviation over the night window
+#: are constant: the night has no clean channels (level "missing").
 FLAT_INPUT_STD = 1e-6
 
 
@@ -242,13 +242,13 @@ class NightCleaner:
         diag: Dict[str, Any] = {"spec": self.spec()}
         if "eeg" not in signals or "eog" not in signals:
             return CleanNight({}, "missing", {**diag, "error": "no EEG or EOG"})
-        # a constant recording has nothing to clean (and breaks the decompositions)
+        # a constant recording (EEG and EOG) has nothing to clean and breaks the decompositions
         flat = [
             k
             for k in ("eeg", "eog")
             if len(signals[k][0]) == 0 or float(np.std(signals[k][0])) < FLAT_INPUT_STD
         ]
-        if flat:
+        if len(flat) == 2:
             return CleanNight(
                 {},
                 "missing",

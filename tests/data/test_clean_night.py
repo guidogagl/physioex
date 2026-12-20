@@ -252,7 +252,7 @@ def test_flat_eeg_gives_missing_level():
         {"eeg": z, "eog": z, "chin": z}, {"C3": z}, level="rich"
     )
     assert out.level == "missing" and not out.outputs
-    assert "flat" in out.diagnostics["error"]
+    assert "flat EEG/EOG" in out.diagnostics["error"]
 
 
 def test_failed_source_separation_falls_back(night, monkeypatch):
