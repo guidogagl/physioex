@@ -63,8 +63,7 @@ a normalising pipeline (`ZScore`, spectrogram presets), or without `dataset=`,
 they are shown as "a.u.". Spectrogram-pipeline channels `(L, T, F)` are kept as
 images and drawn by `plot_night` as the pipeline output.
 
-viz never runs a model. Whole-night models expose `predict_night`
-(wav2sleep, SleepPPG-Net, Jones ECG); for a sequence model, run it over the
+viz never runs a model. For a whole-night model, use its own prediction method; for a sequence model, run it over the
 item and apply `softmax` to the logits before calling `plot_hypnodensity`
 (logits are refused).
 

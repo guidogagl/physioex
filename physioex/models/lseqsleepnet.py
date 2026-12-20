@@ -317,3 +317,9 @@ if __name__ == "__main__":
 
     y.sum().backward()
     print("Gradient flow: OK")
+
+
+# Deprecated in physioex 2.2: warns on instantiation, the class itself is unchanged.
+from physioex.models._deprecation import deprecate_init as _deprecate_init  # noqa: E402
+
+_deprecate_init(LSeqSleepNet)

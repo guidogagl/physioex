@@ -236,3 +236,29 @@ def test_input_spec_roundtrip_and_validation():
         InputSpec(channels=("EEG",), fs={"EOG": 100})
     with pytest.raises(ValueError):
         InputSpec.from_dict({**s.to_dict(), "bogus": 1})
+
+
+def test_removed_third_party_names_raise(monkeypatch):
+    from physioex.models import ModelRemovedError, load_from_pretrained
+
+    _reset()
+    monkeypatch.setattr(registry, "entry_points", lambda group: [])
+    for name in ("wav2sleep", "sleepppgnet-replica", "jones-ecg-primary"):
+        with pytest.raises(ModelRemovedError, match="2.1.0") as e:
+            load_from_pretrained(name)
+        assert "bring_your_own_model" in str(e.value)
+    registry.refresh()
+
+
+def test_plugin_can_provide_a_removed_name(fake_plugin):
+    src = FAKE_MODULE.replace(
+        '"tiny": ModelEntry(\n            name="tiny"',
+        '"wav2sleep": ModelEntry(\n            name="wav2sleep"',
+    )
+    assert src != FAKE_MODULE
+    _dist(fake_plugin, "fakezoo3", src, "[physioex.models]\nw2s = fakezoo3:entries\n")
+    _reset()
+    from physioex.models import load_from_pretrained
+
+    m = load_from_pretrained("wav2sleep")
+    assert type(m).__name__ == "Stager"
