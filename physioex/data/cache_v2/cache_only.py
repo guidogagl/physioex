@@ -80,7 +80,9 @@ def resolve_pipelines(pipelines, cache_only: bool):
 
 import contextvars
 
-_NO_RAW: contextvars.ContextVar = contextvars.ContextVar("physioex_cache_only_no_raw", default=False)
+_NO_RAW: contextvars.ContextVar = contextvars.ContextVar(
+    "physioex_cache_only_no_raw", default=False
+)
 
 
 def no_raw_active() -> bool:
@@ -93,7 +95,8 @@ class _NotFoundFilter(logging.Filter):
 
     def filter(self, record):  # noqa: A003
         return not (
-            record.name.startswith("physioex.data") and "not found" in record.getMessage()
+            record.name.startswith("physioex.data")
+            and "not found" in record.getMessage()
         )
 
 
@@ -151,7 +154,9 @@ def variant_is_strict(ds) -> bool:
     Only aliases that just override the ``cache_name`` property (cardioresp ``*_wear``) fall back to
     the default variant."""
     cls = ds if isinstance(ds, type) else type(ds)
-    return bool(getattr(cls, "CACHE_NAME", None) or getattr(cls, "LABELS_CACHE_NAME", None))
+    return bool(
+        getattr(cls, "CACHE_NAME", None) or getattr(cls, "LABELS_CACHE_NAME", None)
+    )
 
 
 def open_for(ds, profile: str = DEFAULT_PROFILE) -> CacheV2:
@@ -242,11 +247,16 @@ def init_headers_and_resolution(ds) -> None:
     cp = clean_pipelines()
     for req, ch in zip(ds.channels, stored):
         probe_rc = ResolvedChannel(
-            request=req, physical=f"{req}_{tag}", modality=_modality(ch), fs_in=100.0,
+            request=req,
+            physical=f"{req}_{tag}",
+            modality=_modality(ch),
+            fs_in=100.0,
             is_differential=False,
         )
         pipe = ds._pipeline_for_channel(probe_rc)
-        want = channel_pipes.get(ch) or (profile_hash if ch not in CARDIORESP_CHANNELS else None)
+        want = channel_pipes.get(ch) or (
+            profile_hash if ch not in CARDIORESP_CHANNELS else None
+        )
         if want is not None and pipe.hash() == want:
             continue
         if want is None and _identity_like(pipe):
@@ -273,7 +283,9 @@ def init_headers_and_resolution(ds) -> None:
         except CacheOnlyError:
             raise
         except Exception as exc:  # noqa: BLE001
-            raise CacheOnlyError(name, sid, "header", f"{type(exc).__name__}: {exc}") from exc
+            raise CacheOnlyError(
+                name, sid, "header", f"{type(exc).__name__}: {exc}"
+            ) from exc
         resolved = []
         for req, ch in zip(ds.channels, stored):
             if not c.has_channel(sid, ch):
@@ -319,7 +331,9 @@ def labels(ds, spec) -> np.ndarray:
     return np.asarray(ds._v2.labels(spec.subject_id)).astype(np.int64)
 
 
-def trim_excess_wake(ds, spec, labels: np.ndarray, keep_minutes: float = 30.0) -> np.ndarray:
+def trim_excess_wake(
+    ds, spec, labels: np.ndarray, keep_minutes: float = 30.0
+) -> np.ndarray:
     """``BasePhysioDataset._trim_excess_wake`` on the stored (window) labels, anchored like v1.
 
     v1 trims the whole-night array around its first / last non-wake epoch, which can lie outside
@@ -368,7 +382,10 @@ def night_window(ds, spec) -> Optional[Tuple[float, float]]:
 
 def clean_diagnostics(ds, subject_id: str) -> Dict[str, Any]:
     c: CacheV2 = ds._v2
-    return {"level": c.clean_level(subject_id), "window_s": list(c.window(subject_id)["window_s"])}
+    return {
+        "level": c.clean_level(subject_id),
+        "window_s": list(c.window(subject_id)["window_s"]),
+    }
 
 
 def get_splits(ds, fold: int = 0):

@@ -69,7 +69,9 @@ def get_data_root() -> Path:
     """
     from physioex.data.cache_v2.cache_only import NO_RAW_ROOT as _NRR, no_raw_active
 
-    if no_raw_active():  # a dataset is being built in cache-only mode: no raw root at all
+    if (
+        no_raw_active()
+    ):  # a dataset is being built in cache-only mode: no raw root at all
         return Path(_NRR)
     env_root = os.environ.get("PHYSIOEX_DATA")
     if env_root is None:
@@ -271,7 +273,9 @@ class BasePhysioDataset(Dataset):
         # and sequence windows whose centre falls outside it leave the index.
         # Meant for recordings with naps or 18-20 h of wake (DCSM).
         if trim_mode not in ("excess_wake", "main_period"):
-            raise ValueError(f"trim_mode must be 'excess_wake' or 'main_period'; got {trim_mode!r}")
+            raise ValueError(
+                f"trim_mode must be 'excess_wake' or 'main_period'; got {trim_mode!r}"
+            )
         self.trim_mode = trim_mode
         self._main_period: Dict[str, Tuple[int, int]] = {}
         self._window_offset: Dict[str, int] = {}
@@ -904,7 +908,10 @@ class BasePhysioDataset(Dataset):
             and resolved.physical in self._pipelines_spec
         ):
             return self._pipelines_spec[resolved.physical]
-        if resolved.request in CLEAN_CHANNELS and resolved.request in self._pipelines_spec:
+        if (
+            resolved.request in CLEAN_CHANNELS
+            and resolved.request in self._pipelines_spec
+        ):
             return self._pipelines_spec[resolved.request]
         if resolved.modality and resolved.modality in self._pipelines_spec:
             return self._pipelines_spec[resolved.modality]
@@ -946,7 +953,11 @@ class BasePhysioDataset(Dataset):
             "EOG_clean": cleaner.fs,
             "EMG_clean": chin_fs if chin_fs and chin_fs >= 25 else None,
             "EMG_ENV_clean": (
-                None if chin_fs is None else cleaner.env_fs if chin_fs >= 25 else chin_fs
+                None
+                if chin_fs is None
+                else cleaner.env_fs
+                if chin_fs >= 25
+                else chin_fs
             ),
             "LEG_L_clean": d["leg_l"].fs if d["leg_l"] is not None else None,
             "LEG_R_clean": d["leg_r"].fs if d["leg_r"] is not None else None,
@@ -1011,7 +1022,10 @@ class BasePhysioDataset(Dataset):
                     for name, fs in meta["outputs"].items():
                         arr, _ = self.cache.load_memmap(
                             self.cache.signal_path(
-                                self.clean_night_cache_name, sid, f"{name}_{tag}", "night"
+                                self.clean_night_cache_name,
+                                sid,
+                                f"{name}_{tag}",
+                                "night",
                             )
                         )
                         outs[name] = (np.asarray(arr, dtype=np.float64), float(fs))
@@ -1022,17 +1036,24 @@ class BasePhysioDataset(Dataset):
             rm = self._clean[sid]
             sig, extra = self._read_clean_inputs(spec, rm)
             # label-free: only the night window (lights-off/on, else scoring bounds) is used
-            night = cleaner.clean(sig, extra, level=rm.level, window=self._night_window(spec))
+            night = cleaner.clean(
+                sig, extra, level=rm.level, window=self._night_window(spec)
+            )
             night.diagnostics["resolved"] = {
                 o: (d.label if d else None) for o, d in rm.derivations.items()
             }
             night.diagnostics["level_reasons"] = rm.reasons
             if self.cache_enabled:
                 try:
-                    for name, (x, fs) in (night.outputs.items() if self.CACHE_CLEAN_NIGHT else ()):
+                    for name, (x, fs) in (
+                        night.outputs.items() if self.CACHE_CLEAN_NIGHT else ()
+                    ):
                         self.cache.atomic_save_array(
                             self.cache.signal_path(
-                                self.clean_night_cache_name, sid, f"{name}_{tag}", "night"
+                                self.clean_night_cache_name,
+                                sid,
+                                f"{name}_{tag}",
+                                "night",
                             ),
                             np.asarray(x, dtype=np.float32),
                             {"fs": fs, "cleaner": cleaner.spec()},
@@ -1040,7 +1061,9 @@ class BasePhysioDataset(Dataset):
                     self.cache.save_json(
                         mpath,
                         {
-                            "outputs": {k: v[1] for k, v in night.outputs.items()} if self.CACHE_CLEAN_NIGHT else {},
+                            "outputs": {k: v[1] for k, v in night.outputs.items()}
+                            if self.CACHE_CLEAN_NIGHT
+                            else {},
                             "level": night.level,
                             "diagnostics": night.diagnostics,
                             "cleaner": cleaner.spec(),
@@ -1615,7 +1638,8 @@ class BasePhysioDataset(Dataset):
             header = self._headers.get(spec.subject_id)
             n_from_header = (
                 int(header.duration_sec // self.epoch_length_sec)
-                if header is not None and not self.cache_only  # cache-only: window = labels
+                if header is not None
+                and not self.cache_only  # cache-only: window = labels
                 else 0
             )
             n_from_labels = int(labels.shape[0])

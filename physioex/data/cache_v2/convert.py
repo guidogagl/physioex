@@ -575,7 +575,14 @@ def plan_conversion(
             continue
         n_sig = min(n for (_, _, n) in v.channels.values())
         sp = make_subject_plan(
-            sid, labels, v.window_s, n_sig, ch_fs, ep, dataset_row_sec(ds), dataset_row_origin(ds),
+            sid,
+            labels,
+            v.window_s,
+            n_sig,
+            ch_fs,
+            ep,
+            dataset_row_sec(ds),
+            dataset_row_origin(ds),
             **common,
         )
         if sp.excluded is None:
@@ -646,7 +653,9 @@ def plan_conversion(
         "labels_revision": int(getattr(ds, "LABELS_REVISION", 1)),
         "epoch_sec": ep,
         **({"row_sec": dataset_row_sec(ds)} if dataset_row_sec(ds) != ep else {}),
-        **({"row_origin_sec": dataset_row_origin(ds)} if dataset_row_origin(ds) else {}),
+        **(
+            {"row_origin_sec": dataset_row_origin(ds)} if dataset_row_origin(ds) else {}
+        ),
         "night_margin_sec": float(ds.NIGHT_MARGIN_SEC),
         "cardioresp_spec": (
             None

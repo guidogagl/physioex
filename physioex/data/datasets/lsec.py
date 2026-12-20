@@ -85,7 +85,9 @@ def parse_lsec_labels(csv_path) -> np.ndarray:
             continue
         parts = [p.strip() for p in line.split("\t")]
         if len(parts) != 2:
-            raise ValueError(f"{csv_path}: expected '<index><TAB><stage>', got {line!r}")
+            raise ValueError(
+                f"{csv_path}: expected '<index><TAB><stage>', got {line!r}"
+            )
         if parts[1] not in LSEC_STAGE_MAP:
             raise ValueError(f"{csv_path}: unknown stage {parts[1]!r}")
         idx.append(int(parts[0]))
@@ -126,7 +128,12 @@ def _edf_header_fields(edf_path) -> Dict[str, Any]:
     Read from the first 256 bytes (the patient field of these files is not EDF+ compliant, so the generic header
     probe does not expose it). Anything missing is ``None``; nothing here is written to disk.
     """
-    out: Dict[str, Any] = {"patient_code": None, "sex": None, "birthdate": None, "age_years": None}
+    out: Dict[str, Any] = {
+        "patient_code": None,
+        "sex": None,
+        "birthdate": None,
+        "age_years": None,
+    }
     try:
         with open(edf_path, "rb") as f:
             h = f.read(256)
@@ -181,15 +188,21 @@ class LeuvenSleepEpilepsyChildrenDataset(BasePhysioDataset):
             subset: (``BasePhysioDataset`` argument) one group: ``"Control"``, ``"WCE"`` or ``"DRE"``.
         """
         if eeg_derivation not in _EEG_PAIRS:
-            raise ValueError(f"eeg_derivation must be one of {sorted(_EEG_PAIRS)}, got {eeg_derivation!r}")
+            raise ValueError(
+                f"eeg_derivation must be one of {sorted(_EEG_PAIRS)}, got {eeg_derivation!r}"
+            )
         if label_offset not in ("index", "audited"):
-            raise ValueError(f"label_offset must be 'index' or 'audited', got {label_offset!r}")
+            raise ValueError(
+                f"label_offset must be 'index' or 'audited', got {label_offset!r}"
+            )
         self.eeg_derivation = eeg_derivation
         self.label_offset = label_offset
         self._offsets: Dict[str, int] = {}
         if label_offset == "audited":
             if label_offsets_path is None:
-                raise ValueError("label_offset='audited' needs label_offsets_path (CSV subject_id,offset_epochs)")
+                raise ValueError(
+                    "label_offset='audited' needs label_offsets_path (CSV subject_id,offset_epochs)"
+                )
             self._offsets = _read_offsets(label_offsets_path)
         self._exclude = frozenset(exclude_subjects or ())
         # the requested derivation goes first; the instance attribute shadows the class default
@@ -220,20 +233,38 @@ class LeuvenSleepEpilepsyChildrenDataset(BasePhysioDataset):
                     continue
                 stem = m.group("stem")
                 csv_path = next(
-                    (gdir / f"{stem}{suf}" for suf in _ANNOTATION_SUFFIXES if (gdir / f"{stem}{suf}").exists()), None
+                    (
+                        gdir / f"{stem}{suf}"
+                        for suf in _ANNOTATION_SUFFIXES
+                        if (gdir / f"{stem}{suf}").exists()
+                    ),
+                    None,
                 )
                 if csv_path is None or stem in self._exclude:
                     continue
                 meta = {"group": group, **_edf_header_fields(edf)}
-                specs.append(SubjectSpec(subject_id=stem, edf_path=edf, label_path=csv_path, external_meta=meta))
+                specs.append(
+                    SubjectSpec(
+                        subject_id=stem,
+                        edf_path=edf,
+                        label_path=csv_path,
+                        external_meta=meta,
+                    )
+                )
         if self.label_offset == "audited":
             # fail here: a label-read error in ``_build_index`` would only drop the subject with a warning
-            missing = sorted(s.subject_id for s in specs if s.subject_id not in self._offsets)
+            missing = sorted(
+                s.subject_id for s in specs if s.subject_id not in self._offsets
+            )
             if missing:
-                raise KeyError(f"no offset in label_offsets_path for {len(missing)} recording(s): {missing[:10]}")
+                raise KeyError(
+                    f"no offset in label_offsets_path for {len(missing)} recording(s): {missing[:10]}"
+                )
         return specs
 
-    def _filter_subset(self, subjects: List[SubjectSpec], subset: str) -> List[SubjectSpec]:
+    def _filter_subset(
+        self, subjects: List[SubjectSpec], subset: str
+    ) -> List[SubjectSpec]:
         groups = set(LSEC_GROUPS.values())
         if subset not in groups:
             raise ValueError(f"subset must be one of {sorted(groups)}, got {subset!r}")
@@ -252,7 +283,9 @@ class LeuvenSleepEpilepsyChildrenDataset(BasePhysioDataset):
         offset = 0
         if self.label_offset == "audited":
             if sid not in self._offsets:
-                raise KeyError(f"{sid}: no offset in label_offsets_path (label_offset='audited')")
+                raise KeyError(
+                    f"{sid}: no offset in label_offsets_path (label_offset='audited')"
+                )
             offset = self._offsets[sid]
         header = self._headers.get(sid)
         if header is not None:
@@ -260,7 +293,12 @@ class LeuvenSleepEpilepsyChildrenDataset(BasePhysioDataset):
             labels = shift_and_cut(raw, offset, n_sig)
             n_in, n_out = int((raw >= 0).sum()), int((labels >= 0).sum())
             if n_out != n_in:
-                logger.info("[lsec] %s: %d of %d scored epochs fall outside the signal and are dropped", sid, n_in - n_out, n_in)
+                logger.info(
+                    "[lsec] %s: %d of %d scored epochs fall outside the signal and are dropped",
+                    sid,
+                    n_in - n_out,
+                    n_in,
+                )
         else:
             labels = np.asarray(raw, dtype=np.int16)
         if self.trim_excess_wake:

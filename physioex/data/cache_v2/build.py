@@ -106,10 +106,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     requests = [CHANNEL_TO_REQUEST[c] for c in names]
     # the dataset is built with the brain requests only; cardio requests go to the plan, whose
     # DatasetSource computes them with the T3 hook (``cardioresp_clean_outputs``)
-    ds_requests = [r for r in requests if r[: -len("_clean")] not in CARDIORESP_CHANNELS]
+    ds_requests = [
+        r for r in requests if r[: -len("_clean")] not in CARDIORESP_CHANNELS
+    ]
     if args.with_cardioresp:
         requests += [
-            CHANNEL_TO_REQUEST[c] for c in CARDIORESP_CHANNELS if CHANNEL_TO_REQUEST[c] not in requests
+            CHANNEL_TO_REQUEST[c]
+            for c in CARDIORESP_CHANNELS
+            if CHANNEL_TO_REQUEST[c] not in requests
         ]
     root = args.root
     t0 = time.time()

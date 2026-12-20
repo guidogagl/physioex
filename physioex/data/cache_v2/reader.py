@@ -131,9 +131,7 @@ class CacheV2:
                 f"(stale: rebuild it)",
             )
 
-        self._entries: Dict[str, Dict[str, Any]] = {
-            s["id"]: s for s in idx["subjects"]
-        }
+        self._entries: Dict[str, Dict[str, Any]] = {s["id"]: s for s in idx["subjects"]}
         kept = {sid for sid, s in self._entries.items() if s.get("excluded") is None}
         variants = idx.get("variants", {}) or {}
         if variant is None or variant == idx.get("dataset", self.dataset):
@@ -212,8 +210,10 @@ class CacheV2:
                     self.dataset, subject, "subject", f"excluded: {e['excluded']}"
                 )
             raise CacheOnlyError(
-                self.dataset, subject, "subject", "not in the index (variant "
-                f"{self.variant!r})"
+                self.dataset,
+                subject,
+                "subject",
+                "not in the index (variant " f"{self.variant!r})",
             )
         return e
 
@@ -294,7 +294,9 @@ class CacheV2:
         ch = _canonical_channel(channel)
         e = self.entry(subject)["channels"].get(ch)
         if e is None:
-            raise CacheOnlyError(self.dataset, subject, f"channel {ch}", self._absent_why(subject, ch))
+            raise CacheOnlyError(
+                self.dataset, subject, f"channel {ch}", self._absent_why(subject, ch)
+            )
         return float(e["fs"])
 
     def _absent_why(self, subject: str, ch: str) -> str:

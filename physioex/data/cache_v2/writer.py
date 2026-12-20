@@ -544,7 +544,15 @@ def plan_dataset(
         # flag it when the current labels would move a bound by more than one epoch.
         window = stored if stored is not None else window_now
         sp = make_subject_plan(
-            sid, labels, window, n_sig, ch_fs, ep, dataset_row_sec(ds), row_origin, **common
+            sid,
+            labels,
+            window,
+            n_sig,
+            ch_fs,
+            ep,
+            dataset_row_sec(ds),
+            row_origin,
+            **common,
         )
         if stored is not None and (
             window_now is None
@@ -715,7 +723,9 @@ def _write_subject(task) -> Dict[str, Any]:
             x = np.asarray(s.data)
             if x.ndim == 1:
                 if row != ep:  # overlapping rows cannot come from a plain reshape
-                    raise ValueError(f"{ch}: 1-D signal for {row}-s rows on a {ep}-s stride")
+                    raise ValueError(
+                        f"{ch}: 1-D signal for {row}-s rows on a {ep}-s stride"
+                    )
                 x = x[: (x.size // sps) * sps].reshape(-1, sps)
             if x.ndim != 2 or x.shape[1] != sps:
                 raise ValueError(f"{ch}: rows of {x.shape[1:]} samples, expected {sps}")
@@ -905,7 +915,9 @@ def write_dataset(
         assign.append(a)
 
     # §6.5 pre-check.
-    est = sum(rows * samples_per_epoch(fs, row) * 2 for (ch, fs), rows in groups.items())
+    est = sum(
+        rows * samples_per_epoch(fs, row) * 2 for (ch, fs), rows in groups.items()
+    )
     est += n_lab
     n_files_after = len(groups) + 4
     if old_idx:

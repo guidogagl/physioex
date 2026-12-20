@@ -20,7 +20,13 @@ import numpy as np
 from physioex.data.steps.interp import FixedLength, InterpResample
 from physioex.data.steps.normalize import ZScore
 
-WAV2SLEEP_SAMPLES_PER_EPOCH: Dict[str, int] = {"ECG": 1024, "PPG": 1024, "THX": 256, "ABD": 256, "RESP": 256}
+WAV2SLEEP_SAMPLES_PER_EPOCH: Dict[str, int] = {
+    "ECG": 1024,
+    "PPG": 1024,
+    "THX": 256,
+    "ABD": 256,
+    "RESP": 256,
+}
 WAV2SLEEP_SECONDS = 36000.0
 EPOCH_SEC = 30.0
 

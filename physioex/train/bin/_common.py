@@ -150,6 +150,10 @@ def inject_in_chan(model_kwargs: dict, n_channels: int) -> dict:
     Accepts either ``in_chan`` or ``in_channels`` as already-provided; the
     canonical injected key is ``in_chan`` (matches the model zoo constructors).
     """
-    if n_channels and "in_chan" not in model_kwargs and "in_channels" not in model_kwargs:
+    if (
+        n_channels
+        and "in_chan" not in model_kwargs
+        and "in_channels" not in model_kwargs
+    ):
         model_kwargs["in_chan"] = n_channels
     return model_kwargs

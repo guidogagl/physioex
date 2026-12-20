@@ -82,7 +82,9 @@ def v2_dataset_key(dataset) -> str:
     ``*_wear``) map to the base folder and its default variant. Objects that are not physioex datasets
     (no ``CACHE_NAME`` attribute) fall back to their ``labels_cache_name``.
     """
-    key = getattr(dataset, "LABELS_CACHE_NAME", None) or getattr(dataset, "CACHE_NAME", None)
+    key = getattr(dataset, "LABELS_CACHE_NAME", None) or getattr(
+        dataset, "CACHE_NAME", None
+    )
     if key:
         return str(key)
     cls = dataset if isinstance(dataset, type) else type(dataset)
