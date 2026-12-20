@@ -548,3 +548,32 @@ def test_call_cardio_hook_with_shipped_hook(tmp_path):
     # plain SynDataset: no cardio preference resolves, so nothing comes back and nothing fails
     out2, absent2 = call_cardio_hook(cardioresp_clean_outputs, SynDataset(**kw), spec, window)
     assert out2 == {} and absent2 == {}
+
+
+def test_cache_only_trim_matches_whole_night_trim():
+    """Runtime ``trim_excess_wake`` in cache-only mode equals v1's whole-night trim sliced to the
+    window, also when sleep lies before the window (Sleep-EDF lights-off: SC4342F0 and 6 more)."""
+    from types import SimpleNamespace
+
+    from physioex.data.base import BasePhysioDataset as B
+    from physioex.data.cache_v2 import cache_only as co
+
+    rng = np.random.default_rng(3)
+    for _ in range(300):
+        n = int(rng.integers(200, 900))
+        full = np.zeros(n, dtype=np.int16)
+        a, b = sorted(rng.integers(0, n, 2))
+        full[a : b + 1] = rng.integers(0, 5, b - a + 1)
+        if rng.random() < 0.5:  # isolated sleep far from the main block
+            full[int(rng.integers(0, n))] = 2
+        full[rng.random(n) < 0.02] = -1
+        if not (full > 0).any():
+            continue
+        lo, hi = sorted(int(x) for x in rng.integers(0, n, 2))
+        if hi - lo < 2:
+            continue
+        nz = np.flatnonzero(full > 0)
+        entry = {"window": {"rec_first_epoch": lo}, "nonwake_span": [int(nz[0]), int(nz[-1])]}
+        ds = SimpleNamespace(_v2=SimpleNamespace(entry=lambda s, e=entry: e), _trim_excess_wake=B._trim_excess_wake)
+        got = co.trim_excess_wake(ds, SimpleNamespace(subject_id="x"), full[lo:hi])
+        np.testing.assert_array_equal(got, B._trim_excess_wake(full)[lo:hi])

@@ -759,7 +759,12 @@ class BasePhysioDataset(Dataset):
             labels[:lo] = -1
             labels[hi:] = -1
         if self.trim_excess_wake:
-            labels = self._trim_excess_wake(labels)
+            if self.cache_only:  # anchored on the whole-night non-wake span, as v1
+                from physioex.data.cache_v2 import cache_only as _v2co
+
+                labels = _v2co.trim_excess_wake(self, spec, labels)
+            else:
+                labels = self._trim_excess_wake(labels)
         self._labels_cache[spec.subject_id] = labels
         return labels
 

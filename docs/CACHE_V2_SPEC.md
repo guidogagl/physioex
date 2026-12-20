@@ -142,6 +142,10 @@ Rules:
   no runtime transform) sliced to the same range. The runtime label options `trim_mode`
   (`excess_wake` / `main_period`) and `trim_excess_wake` stay runtime: the reader applies them after
   loading, exactly as `_get_labels` does today; they are not part of the profile hash.
+  T7 amendment: each subject entry stores `nonwake_span = [first, last]`, the recording epochs of the
+  first / last label > 0 of the whole night. `trim_excess_wake` is anchored on them in cache-only mode,
+  because they can lie outside the window (Sleep-EDF: sleep before lights-off, 7/153 nights); without
+  the key the window alone is trimmed. `trim_mode="main_period"` is still computed on the window only.
 - Events keep their **original times** (seconds from recording start); the reader converts with
   `rec_first_epoch * epoch_sec` (`rec_first_epoch * 30` for plain rows), as v1 does. `row_origin_sec`
   is not added: v1 maps events to rows from t=0 on the stride, so on padded-row datasets an event

@@ -407,6 +407,11 @@ def make_subject_plan(
     sp.window_s = (float(window_s[0]), float(window_s[1]))
     sp.rec_first_epoch, sp.n_epochs = lo, hi - lo
     sp.labels = labels[lo:hi].astype(np.int8)
+    # first / last non-wake (label > 0) epoch of the whole recording: the runtime
+    # ``trim_excess_wake`` is anchored on them, and they can lie outside the window
+    # (Sleep-EDF sleep before lights-off); cache-only trimming needs them to reproduce v1.
+    nz = np.flatnonzero(labels > 0)
+    sp.extra["nonwake_span"] = [int(nz[0]), int(nz[-1])]
     sp.channels = {c: float(f) for c, f in channels.items()}
     return sp
 

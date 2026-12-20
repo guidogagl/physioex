@@ -319,6 +319,30 @@ def labels(ds, spec) -> np.ndarray:
     return np.asarray(ds._v2.labels(spec.subject_id)).astype(np.int64)
 
 
+def trim_excess_wake(ds, spec, labels: np.ndarray, keep_minutes: float = 30.0) -> np.ndarray:
+    """``BasePhysioDataset._trim_excess_wake`` on the stored (window) labels, anchored like v1.
+
+    v1 trims the whole-night array around its first / last non-wake epoch, which can lie outside
+    the stored window (Sleep-EDF: sleep before lights-off). The index keeps that span
+    (``nonwake_span``, recording epochs); without it this falls back to trimming the window alone.
+    Same defaults as v1 (``epoch_sec`` 30 in the keep count).
+    """
+    e = ds._v2.entry(spec.subject_id)
+    span = e.get("nonwake_span")
+    if span is None:
+        return ds._trim_excess_wake(labels)
+    labels = np.asarray(labels, dtype=np.int16).copy()
+    keep = int(keep_minutes * 60 / 30.0)
+    lo = int(e["window"]["rec_first_epoch"])
+    start = int(span[0]) - keep - lo  # window index of v1's trim_start
+    if int(span[0]) - keep > 0 and start > 0:
+        labels[: min(start, len(labels))] = -1
+    end = int(span[1]) + 1 + keep - lo  # window index of v1's trim_end
+    if end < len(labels):
+        labels[max(end, 0) :] = -1
+    return labels
+
+
 def events(ds, spec) -> list:
     from physioex.data.events import dicts_to_events
 
