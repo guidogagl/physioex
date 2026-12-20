@@ -328,7 +328,7 @@ produced by T3/T7 on the validation datasets and by the final rebuild elsewhere.
    `CacheOnlyError` naming the item.
 4. Zoo: `lstm-gru` and `tf-tf` (MASS, branch `39-zoo` code through a temporary adapter outside physioex)
    give the same test κ on v1 and v2.
-5. Cardioresp: a `cardioresp-experts` ECG and a PPG checkpoint on MESA test, fed through a runtime
+5. Cardioresp: an ECG and a PPG sleep-staging checkpoint (wav2sleep-style U-Net experts) on MESA test, fed through a runtime
    wav2sleep adapter from the v2 clean channels, within 0.01 κ of the same checkpoint on the wav2sleep cache.
 6. Mixed EMG rate (WSC): same samples and same zoo `offset_db` as v1 for 100 Hz and 200 Hz nights.
 7. < 50 files per dataset; DataLoader throughput ≥ v1.

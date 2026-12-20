@@ -344,6 +344,14 @@ def trim_excess_wake(
     e = ds._v2.entry(spec.subject_id)
     span = e.get("nonwake_span")
     if span is None:
+        if not getattr(ds, "_v2_warned_nonwake", False):
+            logger.warning(
+                "[v2] %s: index entries lack 'nonwake_span' (cache written before it existed); "
+                "excess-wake trim falls back to the stored window and can differ from v1 when "
+                "sleep lies outside the window. Rebuild or reconvert the profile.",
+                type(ds).__name__,
+            )
+            ds._v2_warned_nonwake = True
         return ds._trim_excess_wake(labels)
     labels = np.asarray(labels, dtype=np.int16).copy()
     keep = int(keep_minutes * 60 / 30.0)

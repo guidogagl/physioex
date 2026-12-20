@@ -414,7 +414,7 @@ class SynEvSubMissing(SynEv):
 
 
 class SynEvAlias(SynEv):
-    """Property-only alias (cardioresp ``*_wear``, cardioresp-experts 9a6f59d): only ``cache_name`` is
+    """Property-only alias (``*_wear`` aliases): only ``cache_name`` is
     overridden, ``DATASET_NAME`` is inherited."""
 
     @property

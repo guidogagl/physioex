@@ -472,6 +472,11 @@ def test_end_to_end_dataset_source(tmp_path):
     validate_index(idx, root)
     by = {s["id"]: s for s in idx["subjects"]}
     assert by["c"]["excluded"] == "no_sleep"
+    # built path stores the whole-night non-wake span used by the cache-only excess-wake trim
+    for s in idx["subjects"]:
+        if not s.get("excluded"):
+            assert isinstance(s.get("nonwake_span"), list) and len(s["nonwake_span"]) == 2
+            assert s["nonwake_span"][0] <= s["nonwake_span"][1]
     assert (
         by["a"]["channels"]["EMG"]["fs"] == 200.0
         and by["b"]["channels"]["EMG"]["fs"] == 100.0
