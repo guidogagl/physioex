@@ -650,3 +650,29 @@ def test_cache_only_trim_matches_whole_night_trim():
         )
         got = co.trim_excess_wake(ds, SimpleNamespace(subject_id="x"), full[lo:hi])
         np.testing.assert_array_equal(got, B._trim_excess_wake(full)[lo:hi])
+
+
+def test_staged_convert_matches_single(tmp_path, syn):
+    from physioex.data.cache_v2 import stage
+    from tests.test_cache_v2_writer import _profile_bytes
+
+    ds, arrays = syn
+    with readonly_v1_cache():
+        a, rep_a = convert_dataset(ds, tmp_path / "a")
+        b, rep_b = convert_dataset(ds, tmp_path / "b", n_parts=2)
+    assert rep_b is None and not (b / "index.json").exists()
+    assert stage.main(["work", "--root", str(b), "--part", "1"]) == 0
+    assert stage.main(["work", "--root", str(b), "--part", "0", "--workers", "2"]) == 0
+    assert stage.main(["finalize", "--root", str(b)]) == 0
+    assert _profile_bytes(a) == _profile_bytes(b)
+    rep = json.loads(
+        (tmp_path / "b" / b.parent.name / "clean.convert_report.json").read_text()
+    )
+    for k in (
+        "n_listed",
+        "n_converted",
+        "n_rebuild_needed",
+        "n_failed",
+        "channel_groups",
+    ):
+        assert rep[k] == rep_a[k]

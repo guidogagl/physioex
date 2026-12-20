@@ -844,6 +844,13 @@ def write_dataset(
     excluded as ``rebuild:``/``failed:`` (filled in place, canonical order kept), in new ``.<NNN>`` shards;
     ``splits`` are replaced by ``plan.splits`` (recomputed over the full new listing, §5.6).
     """
+    st = _prepare(plan, out_root, source, limits, append)
+    results = _work(st, st["tasks"], n_workers, start_method)
+    return _finalize(st, results)
+
+
+def _prepare(plan, out_root, source, limits, append) -> Dict[str, Any]:
+    """Plan offsets, run the §6.5 pre-check and preallocate the partial shards (no subject written)."""
     source = source or plan.source
     if not plan.subjects:
         raise ValueError(
@@ -969,6 +976,49 @@ def write_dataset(
         {ch: (str(partial[name]), off) for ch, (name, off) in a.items()} for a in assign
     ]
 
+    tasks = [(i, task_assign[i]) for i, s in enumerate(todo) if s.excluded is None]
+    return {
+        "plan": plan,
+        "source": source,
+        "root": root,
+        "ep": ep,
+        "row": row,
+        "origin": origin,
+        "old_idx": old_idx,
+        "is_default": is_default,
+        "todo": todo,
+        "shard": shard,
+        "labels_base": labels_base,
+        "n_lab": n_lab,
+        "label_off": label_off,
+        "assign": assign,
+        "groups": groups,
+        "partial": partial,
+        "task_assign": task_assign,
+        "tasks": tasks,
+    }
+
+
+def _work(st, tasks, n_workers: int, start_method: str) -> Dict[int, Dict[str, Any]]:
+    """Write ``tasks`` (``(i, assign)`` pairs of ``st["tasks"]``) into the preallocated shards."""
+    plan = st["plan"]
+    source = st["source"]
+    root = st["root"]
+    ep = st["ep"]
+    row = st["row"]
+    origin = st["origin"]
+    old_idx = st["old_idx"]
+    is_default = st["is_default"]
+    todo = st["todo"]
+    shard = st["shard"]
+    labels_base = st["labels_base"]
+    n_lab = st["n_lab"]
+    label_off = st["label_off"]
+    assign = st["assign"]
+    groups = st["groups"]
+    partial = st["partial"]
+    task_assign = st["task_assign"]
+    tasks = st["tasks"]
     # Workers: one task per kept subject. ``forkserver`` (default) gets the state through the pool
     # initializer (source pickled once per worker); ``fork`` inherits _W and the class-level patches.
     # Either way each worker reopens the shards by path: no file handle crosses a process boundary.
@@ -976,7 +1026,6 @@ def write_dataset(
     _W.update(
         subjects=todo, source=source, epoch_sec=ep, row_sec=row, row_origin=origin
     )
-    tasks = [(i, task_assign[i]) for i, s in enumerate(todo) if s.excluded is None]
     results: Dict[int, Dict[str, Any]] = {}
     try:
         if n_workers <= 1 or len(tasks) <= 1:
@@ -1007,6 +1056,29 @@ def write_dataset(
     finally:
         _W.clear()
 
+    return results
+
+
+def _finalize(st, results: Dict[int, Dict[str, Any]]) -> Path:
+    """Rename the shards and write labels, events, index and MANIFEST from the subject results."""
+    plan = st["plan"]
+    source = st["source"]
+    root = st["root"]
+    ep = st["ep"]
+    row = st["row"]
+    origin = st["origin"]
+    old_idx = st["old_idx"]
+    is_default = st["is_default"]
+    todo = st["todo"]
+    shard = st["shard"]
+    labels_base = st["labels_base"]
+    n_lab = st["n_lab"]
+    label_off = st["label_off"]
+    assign = st["assign"]
+    groups = st["groups"]
+    partial = st["partial"]
+    task_assign = st["task_assign"]
+    tasks = st["tasks"]
     # Finalize: flush + rename shards.
     for name, p in partial.items():
         _fsync_file(p)
@@ -1132,3 +1204,120 @@ def write_dataset(
         "[v2] %s: done (%d written, %d failed)", root, len(tasks) - n_fail, n_fail
     )
     return root
+
+
+# ----------------------------------------------------------------------
+# Staged write: one plan, subject parts written by separate jobs, one finalize
+# ----------------------------------------------------------------------
+
+#: Folder (inside the profile) holding the state of a staged write; skipped by the MANIFEST and the
+#: reader (dot name), removed by :func:`finalize_dataset`.
+STAGE_DIR = ".stage"
+
+
+def _stage_state(root: Path) -> Dict[str, Any]:
+    import pickle
+
+    p = Path(root) / STAGE_DIR / "state.pkl"
+    if not p.exists():
+        raise FileNotFoundError(
+            f"{root}: no staged write ({p} missing); run prepare first"
+        )
+    with open(p, "rb") as f:
+        return pickle.load(f)
+
+
+def prepare_dataset(
+    plan: DatasetPlan,
+    out_root: Optional[os.PathLike] = None,
+    source: Optional[SubjectSource] = None,
+    limits: Optional[Limits] = None,
+    append: bool = False,
+    n_parts: int = 1,
+) -> Path:
+    """First stage of a staged write: the same plan, offsets and preallocated shards as
+    :func:`write_dataset`, saved under ``<profile>/.stage/`` for :func:`work_dataset` parts.
+
+    The kept subjects are split into ``n_parts`` contiguous parts in canonical order. The result of
+    prepare + every part + finalize is the profile that :func:`write_dataset` writes in one process.
+    """
+    import pickle
+
+    if int(n_parts) < 1:
+        raise ValueError(f"n_parts must be >= 1, got {n_parts}")
+    st = _prepare(plan, out_root, source, limits, append)
+    st["n_parts"] = int(n_parts)
+    d = st["root"] / STAGE_DIR
+    if d.exists():
+        shutil.rmtree(d)
+    d.mkdir()
+    tmp = d / "state.pkl.partial"
+    with open(tmp, "wb") as f:
+        pickle.dump(st, f, protocol=pickle.HIGHEST_PROTOCOL)
+    os.replace(tmp, d / "state.pkl")
+    logger.info(
+        "[v2] %s: staged, %d subjects in %d parts",
+        st["root"],
+        len(st["tasks"]),
+        st["n_parts"],
+    )
+    return st["root"]
+
+
+def part_tasks(tasks: List[Any], part: int, n_parts: int) -> List[Any]:
+    """Contiguous part ``part`` of ``n_parts`` (canonical order) of ``tasks``."""
+    n = len(tasks)
+    return tasks[part * n // n_parts : (part + 1) * n // n_parts]
+
+
+def work_dataset(
+    root: os.PathLike,
+    part: int,
+    n_workers: int = 1,
+    start_method: str = "forkserver",
+) -> int:
+    """Write part ``part`` of a staged profile into its preallocated shards; returns the number of
+    subjects written (failed ones included). Parts touch disjoint rows and may run concurrently on
+    different hosts; a part rerun overwrites its own rows and result only."""
+    import pickle
+
+    root = Path(root)
+    st = _stage_state(root)
+    n_parts = st["n_parts"]
+    if not 0 <= int(part) < n_parts:
+        raise ValueError(f"part {part} not in [0, {n_parts})")
+    tasks = part_tasks(st["tasks"], int(part), n_parts)
+    results = _work(st, tasks, n_workers, start_method)
+    d = root / STAGE_DIR
+    tmp = d / f"results_{int(part):04d}.pkl.partial"
+    with open(tmp, "wb") as f:
+        pickle.dump(results, f, protocol=pickle.HIGHEST_PROTOCOL)
+    os.replace(tmp, d / f"results_{int(part):04d}.pkl")
+    return len(results)
+
+
+def finalize_dataset(root: os.PathLike) -> Path:
+    """Last stage of a staged write: needs the result of every part, then renames the shards and
+    writes labels, events, index and MANIFEST exactly as :func:`write_dataset`."""
+    import pickle
+
+    root = Path(root)
+    st = _stage_state(root)
+    d = root / STAGE_DIR
+    missing = [
+        k for k in range(st["n_parts"]) if not (d / f"results_{k:04d}.pkl").exists()
+    ]
+    if missing:
+        raise RuntimeError(f"{root}: parts {missing} have no result yet")
+    results: Dict[int, Dict[str, Any]] = {}
+    for k in range(st["n_parts"]):
+        with open(d / f"results_{k:04d}.pkl", "rb") as f:
+            results.update(pickle.load(f))
+    want = {i for i, _ in st["tasks"]}
+    if set(results) != want:
+        raise RuntimeError(
+            f"{root}: results cover {len(results)} of {len(want)} subjects"
+        )
+    out = _finalize(st, results)
+    shutil.rmtree(d)
+    return out

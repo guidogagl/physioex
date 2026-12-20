@@ -75,6 +75,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--max-files", type=int, default=None)
     ap.add_argument("--min-free-gb", type=float, default=0.0)
     ap.add_argument(
+        "--parts",
+        type=int,
+        default=None,
+        help="staged write: plan + preallocate only, then `stage work --part k` for k < N and `stage finalize`",
+    )
+    ap.add_argument(
         "--limit-subjects", type=int, default=None, help="first N subjects only (tests)"
     )
     ap.add_argument(
@@ -96,6 +102,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     from physioex.data.cache_v2.writer import (
         Limits,
         plan_dataset,
+        prepare_dataset,
         readonly_v1_cache,
         write_dataset,
     )
@@ -155,14 +162,19 @@ def main(argv: Optional[List[str]] = None) -> int:
             max_files=args.max_files,
             min_free_bytes=int(args.min_free_gb * 1e9),
         )
-        out = write_dataset(
-            plan,
-            args.out,
-            n_workers=args.workers,
-            limits=limits,
-            append=args.append,
-            start_method=args.start_method,
-        )
+        if args.parts:
+            out = prepare_dataset(
+                plan, args.out, limits=limits, append=args.append, n_parts=args.parts
+            )
+        else:
+            out = write_dataset(
+                plan,
+                args.out,
+                n_workers=args.workers,
+                limits=limits,
+                append=args.append,
+                start_method=args.start_method,
+            )
     t3 = time.time()
     n_ex = sum(1 for s in plan.subjects if s.excluded)
     print(

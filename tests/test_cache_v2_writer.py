@@ -1,5 +1,6 @@
 """Cache v2 writer (docs/CACHE_V2_SPEC.md §3-§6): layout, index, trim, scale-then-slice, append, limits."""
 
+import json
 import zlib
 from pathlib import Path
 
@@ -475,7 +476,9 @@ def test_end_to_end_dataset_source(tmp_path):
     # built path stores the whole-night non-wake span used by the cache-only excess-wake trim
     for s in idx["subjects"]:
         if not s.get("excluded"):
-            assert isinstance(s.get("nonwake_span"), list) and len(s["nonwake_span"]) == 2
+            assert (
+                isinstance(s.get("nonwake_span"), list) and len(s["nonwake_span"]) == 2
+            )
             assert s["nonwake_span"][0] <= s["nonwake_span"][1]
     assert (
         by["a"]["channels"]["EMG"]["fs"] == 200.0
@@ -575,7 +578,9 @@ def test_cardioresp_hook_through_writer(tmp_path):
         def signals(self, sid):
             return {"ECG": ChannelSignal(scaled, fs, unscaled=unscaled)}
 
-    sp = make_subject_plan("c1", labels, w, n, {"ECG": fs}, header={"duration_sec": n * EP})
+    sp = make_subject_plan(
+        "c1", labels, w, n, {"ECG": fs}, header={"duration_sec": n * EP}
+    )
     prov = {
         "epoch_sec": EP,
         "dtype": "float16",
@@ -595,7 +600,9 @@ def test_cardioresp_hook_through_writer(tmp_path):
     arr = np.load(root / c["file"], mmap_mode="r")[c["offset"] : c["offset"] + c["n"]]
     sps = int(EP * fs)
     first = sub["window"]["rec_first_epoch"]
-    expect = scaled[: n * sps].reshape(n, sps)[first : first + c["n"]].astype(np.float16)
+    expect = (
+        scaled[: n * sps].reshape(n, sps)[first : first + c["n"]].astype(np.float16)
+    )
     assert np.array_equal(arr.view(np.uint16), expect.view(np.uint16))
     assert np.abs(arr.astype(np.float32)).max() > 20
 
@@ -608,7 +615,11 @@ class SynCardioDataset(SynDataset):
 
     DATASET_NAME = "syn_v2_cardio"
     CHANNEL_PREFERENCES = dict(
-        SynDataset.CHANNEL_PREFERENCES, ECG=["ECG"], PPG=["PPG"], THX=["THX"], ABD=["ABD"]
+        SynDataset.CHANNEL_PREFERENCES,
+        ECG=["ECG"],
+        PPG=["PPG"],
+        THX=["THX"],
+        ABD=["ABD"],
     )
 
     def _read_edf_header(self, spec):
@@ -650,13 +661,70 @@ def test_build_with_cardioresp_dataset_source(tmp_path):
         if sub["excluded"]:
             continue
         assert {"ECG", "PPG", "THX", "ABD"} <= set(sub["channels"]), sub.get("absent")
-        full = cardioresp_clean_outputs(ds, specs[sub["id"]], ["ECG", "PPG", "THX", "ABD"])
+        full = cardioresp_clean_outputs(
+            ds, specs[sub["id"]], ["ECG", "PPG", "THX", "ABD"]
+        )
         first = sub["window"]["rec_first_epoch"]
         for ch in ("ECG", "PPG", "THX", "ABD"):
             c = sub["channels"][ch]
             assert c["fs"] == 100.0
-            arr = np.load(root / c["file"], mmap_mode="r")[c["offset"] : c["offset"] + c["n"]]
+            arr = np.load(root / c["file"], mmap_mode="r")[
+                c["offset"] : c["offset"] + c["n"]
+            ]
             sps = int(EP * c["fs"])
             x = np.asarray(full[ch].data)
             expect = x[: (len(x) // sps) * sps].reshape(-1, sps)[first : first + c["n"]]
-            assert np.array_equal(arr.view(np.uint16), expect.astype(np.float16).view(np.uint16))
+            assert np.array_equal(
+                arr.view(np.uint16), expect.astype(np.float16).view(np.uint16)
+            )
+
+
+def _profile_bytes(root):
+    """All profile files; index without created/updated times, MANIFEST without the index line."""
+    out = {}
+    for p in sorted(root.iterdir()):
+        if not p.is_file():
+            continue
+        if p.name == "index.json":
+            idx = json.loads(p.read_text())
+            idx.pop("created_utc", None)
+            idx.pop("updated_utc", None)
+            out[p.name] = json.dumps(idx, sort_keys=True).encode()
+        elif p.name == "MANIFEST.sha256":
+            out[p.name] = b"".join(
+                ln + b"\n"
+                for ln in p.read_bytes().splitlines()
+                if b"index.json" not in ln
+            )
+        else:
+            out[p.name] = p.read_bytes()
+    return out
+
+
+def test_staged_write_matches_single(tmp_path):
+    from physioex.data.cache_v2.writer import (
+        STAGE_DIR,
+        finalize_dataset,
+        prepare_dataset,
+        work_dataset,
+    )
+
+    a = write_dataset(_fake_plan(NIGHTS), tmp_path / "a", FakeSource(NIGHTS))
+    b = prepare_dataset(
+        _fake_plan(NIGHTS), tmp_path / "b", FakeSource(NIGHTS), n_parts=3
+    )
+    assert not (b / "index.json").exists()
+    work_dataset(b, 2, n_workers=2)
+    work_dataset(b, 0)
+    with pytest.raises(RuntimeError, match=r"parts \[1\]"):
+        finalize_dataset(b)
+    work_dataset(b, 1)
+    work_dataset(b, 1)  # a rerun of a part overwrites its own rows only
+    finalize_dataset(b)
+    assert not (b / STAGE_DIR).exists()
+    assert _profile_bytes(a) == _profile_bytes(b)
+    assert verify_manifest(b) == []
+    with pytest.raises(ValueError):
+        prepare_dataset(
+            _fake_plan(NIGHTS), tmp_path / "c", FakeSource(NIGHTS), n_parts=0
+        )

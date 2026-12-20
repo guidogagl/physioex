@@ -707,14 +707,23 @@ def convert_dataset(
     cardio_fs: Optional[CardioFs] = None,
     extra_report: Optional[Dict[str, Any]] = None,
     append: bool = False,
-) -> Tuple[Path, Dict[str, Any]]:
+    n_parts: Optional[int] = None,
+) -> Tuple[Path, Optional[Dict[str, Any]]]:
     """Plan + write + report, always under ``readonly_v1_cache()``. Returns (profile folder, report).
 
     ``append=True`` adds new subjects and fills the ``rebuild:``/``failed:`` entries of an existing
     profile (e.g. after the v1 arrays of those subjects were rebuilt).
+
+    ``n_parts``: staged write (``writer.prepare_dataset``): only plan + preallocate here, the report
+    inputs are saved in the stage folder and the report is written by ``stage finalize``; returns
+    (profile folder, None).
     """
-    from physioex.data.cache_v2.index import atomic_write_text, load_index
-    from physioex.data.cache_v2.writer import readonly_v1_cache, write_dataset
+    from physioex.data.cache_v2.writer import (
+        STAGE_DIR,
+        prepare_dataset,
+        readonly_v1_cache,
+        write_dataset,
+    )
 
     t0 = time.time()
     with readonly_v1_cache():  # label recomputation must never rewrite stale v1 labels
@@ -726,11 +735,45 @@ def convert_dataset(
             cardio_fs=cardio_fs,
         )
         t1 = time.time()
-        root = write_dataset(
-            cp.plan, out_root, n_workers=n_workers, limits=limits, append=append
-        )
+        if n_parts:
+            root = prepare_dataset(
+                cp.plan, out_root, limits=limits, append=append, n_parts=n_parts
+            )
+        else:
+            root = write_dataset(
+                cp.plan, out_root, n_workers=n_workers, limits=limits, append=append
+            )
     t2 = time.time()
+    meta = {
+        "dataset": cp.plan.dataset,
+        "variant": cp.plan.variant,
+        "profile": cp.plan.profile,
+        "out_root": None if out_root is None else str(out_root),
+        "tag": cp.tag,
+        "cardio": bool(cardio),
+        "n_listed": len(dataset._subjects),
+        "stale": cp.stale,
+        "rebuild": cp.rebuild,
+        "dtype_counts": cp.dtype_counts,
+        "extra_report": extra_report or {},
+        "t_plan": round(t1 - t0, 1),
+        "t_write": round(t2 - t1, 1),
+    }
+    if n_parts:
+        from physioex.data.cache_v2.index import atomic_write_text
 
+        atomic_write_text(
+            root / STAGE_DIR / "convert_meta.json", json.dumps(_jsonable(meta)) + "\n"
+        )
+        return root, None
+    return root, write_report(root, meta)
+
+
+def write_report(root: Path, meta: Dict[str, Any]) -> Dict[str, Any]:
+    """Conversion report of a written profile (``meta``: the plan facts saved by convert_dataset)."""
+    from physioex.data.cache_v2.index import atomic_write_text, load_index
+
+    out_root = meta["out_root"]
     idx = load_index(root)
     kept = [s for s in idx["subjects"] if s.get("excluded") is None]
     excluded: Dict[str, List[str]] = collections.defaultdict(list)
@@ -761,19 +804,19 @@ def convert_dataset(
     }
     files = {p.name: p.stat().st_size for p in sorted(root.iterdir()) if p.is_file()}
     rebuild_by: Dict[str, List[str]] = collections.defaultdict(list)
-    for sid, why in cp.rebuild.items():
+    for sid, why in meta["rebuild"].items():
         rebuild_by[why.split(":")[0]].append(sid)
     report = {
-        "dataset": cp.plan.dataset,
-        "variant": cp.plan.variant,
-        "profile": cp.plan.profile,
+        "dataset": meta["dataset"],
+        "variant": meta["variant"],
+        "profile": meta["profile"],
         "out": str(root),
-        "v1_tag": cp.tag,
+        "v1_tag": meta["tag"],
         "v1_pipe_hash": V1_PIPE_HASH,
-        "with_cardioresp": bool(cardio),
-        "n_listed": len(dataset._subjects),
+        "with_cardioresp": bool(meta["cardio"]),
+        "n_listed": meta["n_listed"],
         "n_converted": len(kept),
-        "n_window_stale": len(cp.stale),
+        "n_window_stale": len(meta["stale"]),
         "n_rebuild_needed": sum(
             1
             for s in idx["subjects"]
@@ -781,12 +824,12 @@ def convert_dataset(
         ),
         "n_excluded": {k: len(v) for k, v in excluded.items()},
         "n_failed": len(failed),
-        "window_stale": cp.stale,
+        "window_stale": meta["stale"],
         "rebuild_needed": {k: sorted(v) for k, v in rebuild_by.items()},
-        "rebuild_reasons": cp.rebuild,
+        "rebuild_reasons": meta["rebuild"],
         "excluded": {k: v for k, v in excluded.items()},
         "failed": failed,
-        "v1_meta_dtypes": cp.dtype_counts,
+        "v1_meta_dtypes": meta["dtype_counts"],
         "channel_groups": dict(sorted(groups.items())),
         "absent": dict(absent),
         "common_channel_set": sorted(common),
@@ -794,21 +837,21 @@ def convert_dataset(
         "files": files,
         "n_files": len(files),
         "bytes": int(sum(files.values())),
-        "time_s": {"plan": round(t1 - t0, 1), "write": round(t2 - t1, 1)},
-        **(extra_report or {}),
+        "time_s": {"plan": meta["t_plan"], "write": meta["t_write"]},
+        **(meta.get("extra_report") or {}),
     }
-    rp = report_path(out_root, cp.plan.dataset, cp.plan.profile)
+    rp = report_path(out_root, meta["dataset"], meta["profile"])
     atomic_write_text(rp, json.dumps(_jsonable(report), indent=1) + "\n")
     logger.info(
         "[v2-convert] %s: %d converted, %d stale, %d rebuild, %d failed; report %s",
-        cp.plan.dataset,
+        meta["dataset"],
         len(kept),
-        len(cp.stale),
-        len(cp.rebuild),
+        len(meta["stale"]),
+        len(meta["rebuild"]),
         len(failed),
         rp,
     )
-    return root, report
+    return report
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -855,6 +898,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--max-gb", type=float, default=None)
     ap.add_argument("--max-files", type=int, default=None)
     ap.add_argument("--min-free-gb", type=float, default=0.0)
+    ap.add_argument(
+        "--parts",
+        type=int,
+        default=None,
+        help="staged write: plan + preallocate only, then `stage work --part k` for k < N and `stage finalize`",
+    )
     ap.add_argument(
         "--census-manifest",
         default=None,
@@ -933,7 +982,11 @@ def _run(args, cls, requests, t0) -> int:
             cardio=args.with_cardioresp,
             append=args.append,
             extra_report={"t_dataset_s": round(t1 - t0, 1)},
+            n_parts=args.parts,
         )
+    if report is None:
+        print(json.dumps({"out": str(root), "staged_parts": args.parts}))
+        return 0
     print(
         json.dumps(
             {
