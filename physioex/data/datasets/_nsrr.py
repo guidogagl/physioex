@@ -292,11 +292,7 @@ class _NSRRBaseDataset(BasePhysioDataset):
             for spec in getattr(self, "_subjects", []):
                 if spec.subject_id != subject_id:
                     continue
-                import pyedflib
-
-                from physioex.data.readers.edf import edf_open_path
-
-                with pyedflib.EdfReader(str(edf_open_path(spec.edf_path))) as f:
+                with self._open_edf(spec) as f:
                     dt = f.getStartdatetime()
                 if dt is None:
                     return None
@@ -318,13 +314,11 @@ class _NSRRBaseDataset(BasePhysioDataset):
         """Probe the EDF header and remember the startdatetime as seconds-of-day
         (so ``subject_metadata()`` can report ``recording_start`` without
         re-reading the file)."""
-        from physioex.data.readers.edf import edf_open_path, probe_edf_header
+        from physioex.data.readers.edf import probe_edf_header
 
-        header = probe_edf_header(spec.edf_path)
+        header = probe_edf_header(spec.edf_path, opener=lambda: self._open_edf(spec))
         try:
-            import pyedflib
-
-            with pyedflib.EdfReader(str(edf_open_path(spec.edf_path))) as f:
+            with self._open_edf(spec) as f:
                 dt = f.getStartdatetime()
             if dt is not None:
                 header.start_sec = float(dt.hour * 3600 + dt.minute * 60 + dt.second)

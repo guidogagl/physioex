@@ -114,6 +114,16 @@ _PARKINSONS_CHANNEL_MAP = {
 #: CHAT EEG pairs, plus the pre-referenced labels of one recording (baseline-300927).
 _CHAT_CHANNEL_MAP = {"C3__M2": "C3", "C4__M1": "C4", "C3-A2": "C3", "C4-A1": "C4"}
 
+#: RASP EEG: pairs (BCH/NYU, common reference) and the pre-referenced NIH labels.
+_RASP_CHANNEL_MAP = {
+    "C3__M2": "C3",
+    "C4__M1": "C4",
+    "C3__A2": "C3",
+    "C4__A1": "C4",
+    "C3_A2": "C3",
+    "C4_A1": "C4",
+}
+
 DATASET_CONFIGS: Dict[str, DatasetConfig] = {
     # ── Core datasets ───────────────────────────────────────────────
     "hmc": DatasetConfig(
@@ -362,6 +372,30 @@ DATASET_CONFIGS: Dict[str, DatasetConfig] = {
         class_name="PATSDataset",
         extra_kwargs={"visit": "followup"},
         channel_map={"C3_M2": "C3", "C4_M1": "C4"},
+    ),
+    "rasp_nih": DatasetConfig(
+        channels=["EEG", "EEG"],
+        default_root="rasp",
+        module_path="physioex.data.datasets.rasp",
+        class_name="RASPDataset",
+        extra_kwargs={"site": "nih"},
+        channel_map=_RASP_CHANNEL_MAP,
+    ),
+    "rasp_bch": DatasetConfig(
+        channels=["EEG", "EEG"],
+        default_root="rasp",
+        module_path="physioex.data.datasets.rasp",
+        class_name="RASPDataset",
+        extra_kwargs={"site": "bch"},
+        channel_map=_RASP_CHANNEL_MAP,
+    ),
+    "rasp_nyu": DatasetConfig(
+        channels=["EEG", "EEG"],
+        default_root="rasp",
+        module_path="physioex.data.datasets.rasp",
+        class_name="RASPDataset",
+        extra_kwargs={"site": "nyu"},
+        channel_map=_RASP_CHANNEL_MAP,
     ),
     "abc_baseline": DatasetConfig(
         channels=["EEG", "EEG"],

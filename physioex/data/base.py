@@ -364,14 +364,24 @@ class BasePhysioDataset(Dataset):
         metadata."""
         return probe_edf_header(spec.edf_path)
 
+    def _open_edf(self, spec: SubjectSpec):
+        """Open the subject's EDF (pyedflib on :func:`edf_open_path`).
+
+        Every EDF read of the pipeline (header, channels, clean inputs,
+        cardiorespiratory channels) goes through here, so a dataset whose files
+        need another reader (e.g. :class:`~physioex.data.readers.edf.GapAwareEdfReader`
+        for ``EDF+D``) overrides this one method.
+        """
+        import pyedflib
+
+        return pyedflib.EdfReader(str(edf_open_path(spec.edf_path)))
+
     def _read_subject_channel(
         self, spec: SubjectSpec, resolved: ResolvedChannel
     ) -> Tuple[np.ndarray, float]:
         """Default: open EDF via pyedflib and read the channel.  Override for
         non-EDF formats."""
-        import pyedflib
-
-        with pyedflib.EdfReader(str(edf_open_path(spec.edf_path))) as f:
+        with self._open_edf(spec) as f:
             return read_channel(f, resolved)
 
     def _channel_header(self, spec: SubjectSpec, resolved: ResolvedChannel) -> Dict:
@@ -385,13 +395,11 @@ class BasePhysioDataset(Dataset):
         header-aware steps (``PhysicalScale``) degrade to passthrough with
         a warning.
         """
-        import pyedflib
-
         indices = resolved._indices
         if not indices:
             return {}
         try:
-            with pyedflib.EdfReader(str(edf_open_path(spec.edf_path))) as f:
+            with self._open_edf(spec) as f:
                 if resolved.is_differential:
                     if len(indices) != 2:
                         return {}

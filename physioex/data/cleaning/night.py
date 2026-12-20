@@ -159,12 +159,17 @@ class NightCleaner:
 
     # ------------------------------------------------------------------ reading
     def read(
-        self, edf_path
+        self, edf_path, opener=None
     ) -> Tuple[Dict[str, Signal], Dict[str, Signal], ResolvedMontage]:
-        """Resolve the recipe on an EDF and read every derivation (µV, native rate)."""
+        """Resolve the recipe on an EDF and read every derivation (µV, native rate).
+
+        ``opener`` (optional, no arguments) returns the open reader to use
+        instead of pyedflib, e.g. ``lambda: dataset._open_edf(spec)`` for a
+        dataset with ``EDF+D`` files.
+        """
         import pyedflib
 
-        with pyedflib.EdfReader(str(edf_path)) as f:
+        with (opener() if opener is not None else pyedflib.EdfReader(str(edf_path))) as f:
             labels = [s.strip() for s in f.getSignalLabels()]
             fs = {lab: float(f.getSampleFrequency(i)) for i, lab in enumerate(labels)}
             r = resolve_montage(self.montage, labels, fs)
@@ -176,8 +181,10 @@ class NightCleaner:
             extra = {k: read_derivation(f, d) for k, d in r.extra.items()}
         return sig, extra, r
 
-    def clean_edf(self, edf_path, window: Optional[Tuple[float, float]] = None) -> CleanNight:
-        sig, extra, r = self.read(edf_path)
+    def clean_edf(
+        self, edf_path, window: Optional[Tuple[float, float]] = None, opener=None
+    ) -> CleanNight:
+        sig, extra, r = self.read(edf_path, opener=opener)
         night = self.clean(sig, extra, level=r.level, window=window)
         night.diagnostics["resolved"] = {
             o: (d.label if d else None) for o, d in r.derivations.items()
