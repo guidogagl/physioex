@@ -171,7 +171,19 @@ class RASPDataset(_NSRRBaseDataset):
 
     #: Recordings left out by default (EDF stems).  None so far: the nights
     #: whose scoring has no NREM substage (infants, ``NR``) are kept with -1.
-    EXCLUDED_SUBJECTS: frozenset = frozenset()
+    #: Recordings left out by default (subject ids are EDF stems); pass
+    #: ``exclude_subjects=[]`` to keep them.  Found by the raw check of the
+    #: NSRR release (615 nights at the three sites):
+    #:
+    #: - a 0.9 h recording with 111 scored epochs (Wake, N1 and N2 only);
+    #: - a night scored Wake / N3 only (no N1, N2 or REM): not a usable
+    #:   five-class scoring.
+    EXCLUDED_SUBJECTS: frozenset = frozenset(
+        {
+            "Record209_EDF",  # nih: 0.9 h recording, W / N1 / N2 only
+            "patient17",  # nyu: scored W / N3 only
+        }
+    )
 
     #: Clean-channel recipe (physioex.data.cleaning).  US sites, 60 Hz.  NIH is
     #: pre-referenced (``C4_A1``), BCH/NYU use a common reference.
@@ -433,6 +445,10 @@ class RASPDataset(_NSRRBaseDataset):
         positions in that list; the reader needs the signal's position in the
         file.  The labels are unique in every RASP file.
         """
+        if not resolved._indices:
+            # Virtual channels (clean montage, cardio-respiratory) carry no
+            # EDF index: the base class routes them to their own reader.
+            return resolved
         header = self._header_for(spec)
         full = [c.upper().strip() for c in header.channel_fs]
         phys = (

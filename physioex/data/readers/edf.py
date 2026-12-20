@@ -929,6 +929,7 @@ def flat_channel_labels(
     window_sec: float = 60.0,
     flat_std_uv: float = 1e-3,
     min_flat_fraction: float = 0.5,
+    rail_fraction: float = 0.99,
 ) -> List[str]:
     """Labels of the signals that are flat although their header range is valid.
 
@@ -936,8 +937,11 @@ def flat_channel_labels(
     recording (centred at ``(k + 0.5) / n_windows`` of its length).  A window
     is flat when its standard deviation, in µV for voltage dimensions
     (physical units otherwise), is below ``flat_std_uv``; a signal is flat
-    when at least ``min_flat_fraction`` of its windows are.  ``reader`` is an
-    open pyedflib-like reader.
+    when at least ``min_flat_fraction`` of its windows are.  A window is also
+    flat when at least ``rail_fraction`` of its digital samples sit at the
+    digital minimum or maximum (a saturated signal that only jumps between
+    the rails, whatever its physical range says).  ``reader`` is an open
+    pyedflib-like reader.
     """
     out = []
     dur = float(reader.getFileDuration())
@@ -947,11 +951,16 @@ def flat_channel_labels(
         n = max(1, int(window_sec * fs))
         total = int(dur * fs)
         scale = _unit_scale_to_uv(reader.getPhysicalDimension(i))
+        rails = (reader.getDigitalMinimum(i), reader.getDigitalMaximum(i))
         flat = 0
         for k in range(n_windows):
             start = max(0, min(total - n, int((k + 0.5) / n_windows * total) - n // 2))
+            d = np.asarray(reader.readSignal(i, start, n, digital=True))
+            if d.size == 0 or np.isin(d, rails).mean() >= rail_fraction:
+                flat += 1
+                continue
             x = np.asarray(reader.readSignal(i, start, n), dtype=np.float64) * scale
-            flat += (x.size == 0) or float(np.std(x)) < flat_std_uv
+            flat += float(np.std(x)) < flat_std_uv
         if flat >= min_flat_fraction * n_windows:
             out.append(lab.strip())
     return out

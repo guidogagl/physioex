@@ -531,3 +531,92 @@ def test_nyu_grid_before_first_record_pads(tmp_path, monkeypatch):
     # slots 1-7 carry W N1 N2 N3 R W N1; epoch 0 overlaps the padding, epochs
     # 2-4 the pause [67.3, 131.3)
     assert y.tolist() == [-1, 0, -1, -1, -1, 4, 0, 1]
+
+
+def test_bch_rail_saturated_pleth_with_exponent_header(tmp_path, monkeypatch):
+    """BCH Pleth: physical minimum written as ``-4.3e+09`` and samples pinned
+    at the digital rails.  The header parses, and the channel is dead, so PPG
+    falls back to PWAVE."""
+    monkeypatch.setenv("PHYSIOEX_CACHE_DIR", str(tmp_path / "cache"))
+    root = tmp_path / "rasp"
+    _csv(root)
+    _bch(root)
+    edf = root / "original" / "bch" / "BCH900-z.edf"
+    raw = bytearray(edf.read_bytes())
+    ns = int(raw[252:256])
+    labels = [raw[256 + 16 * i : 272 + 16 * i].decode().strip() for i in range(ns)]
+    i = labels.index("Pleth")
+    o_pmin = 256 + ns * (16 + 80 + 8) + 8 * i
+    o_pmax = o_pmin + 8 * ns
+    raw[o_pmin : o_pmin + 8] = b"-4.3e+09"
+    raw[o_pmax : o_pmax + 8] = b"-32767  "
+    # samples: digital minimum, with a spike to the maximum every 37 s
+    spr = [
+        int(raw[256 + ns * 216 + 8 * k : 256 + ns * 216 + 8 * k + 8]) for k in range(ns)
+    ]
+    body = (
+        np.frombuffer(bytes(raw[256 + 256 * ns :]), "<i2").reshape(-1, sum(spr)).copy()
+    )
+    off = sum(spr[:i])
+    pl = np.full(body[:, off : off + spr[i]].shape, -32768, "<i2")
+    pl.reshape(-1)[:: 37 * 20] = 32767
+    body[:, off : off + spr[i]] = pl
+    edf.write_bytes(bytes(raw[: 256 + 256 * ns]) + body.tobytes())
+
+    bch = _ds(root, "bch")
+    spec = bch._subjects[0]
+    with pyedflib.EdfReader(str(edf_open_path(spec.edf_path))) as f:
+        assert f.getPhysicalMinimum(i) == pytest.approx(-4.3e9)
+        assert np.isfinite(f.readSignal(i)).all()
+    h = bch._header_for(spec)
+    assert "Pleth" in h.dead_channels and "Pleth" not in h.available_channels
+    rc = resolve_channels(
+        ["PPG"],
+        h.available_channels,
+        h.channel_fs,
+        preferences=bch._channel_preferences_for(spec),
+        allow_missing=True,
+    )[0]
+    assert rc.physical == "PWAVE"
+
+
+def test_bch_clean_channels_build(tmp_path, monkeypatch):
+    """Virtual clean channels carry no EDF index: the by-label remap must let
+    them through to the clean-night reader (cache v2 build path)."""
+    from physioex.data.cache_v2 import plan_dataset, readonly_v1_cache, write_dataset
+    from physioex.data.cleaning.night import CLEAN_CHANNELS
+    from physioex.data.steps.normalize import clean_pipelines
+
+    monkeypatch.setenv("PHYSIOEX_CACHE_DIR", str(tmp_path / "cache"))
+    root = tmp_path / "rasp"
+    _csv(root)
+    _bch(root)
+    kw = dict(
+        root=str(root),
+        site="bch",
+        channels=list(CLEAN_CHANNELS),
+        pipelines=clean_pipelines(),
+        sequence_length=1,
+        cache_enabled=False,
+    )
+    ds = RASPDataset(**kw)
+    spec = ds._subjects[0]
+    live = [rc for rc in ds._resolved[spec.subject_id] if rc is not None]
+    assert live
+    for rc in live:
+        assert not rc._indices  # virtual clean channels
+        assert isinstance(ds._channel_header(spec, rc), dict)
+    with readonly_v1_cache():
+        out = write_dataset(plan_dataset(ds), tmp_path / "cache" / "v2", n_workers=1)
+    # 20 Hz fixture: no EMG band, so the night is built without EMG.
+    co = RASPDataset(
+        root=str(tmp_path / "nope"),
+        site="bch",
+        channels=["EEG_clean", "EOG_clean", "EMG_ENV_clean"],
+        pipelines=clean_pipelines(),
+        sequence_length=1,
+        cache_dir=str(tmp_path / "cache"),
+        cache_only=True,
+    )
+    assert len(co) == 7 and out is not None  # 8 epochs, the NR one unscored
+    assert co[0] is not None
