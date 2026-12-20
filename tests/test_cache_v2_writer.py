@@ -734,3 +734,53 @@ def test_staged_write_matches_single(tmp_path):
         prepare_dataset(
             _fake_plan(NIGHTS), tmp_path / "c", FakeSource(NIGHTS), n_parts=0
         )
+
+
+def test_night_without_any_channel_is_excluded(tmp_path):
+    # Every planned channel of s3 comes out flat: no kept night without data.
+    src = FakeSource(NIGHTS, flat={("s3", "EEG"), ("s3", "EMG")})
+    root = write_dataset(_fake_plan(NIGHTS), tmp_path, src)
+    by = {s["id"]: s for s in load_index(root)["subjects"]}
+    assert by["s3"]["excluded"].startswith("no_signal:")
+    assert "EEG flat_night" in by["s3"]["excluded"] and "channels" not in by["s3"]
+    assert by["s1"]["excluded"] is None
+
+
+def test_exclude_entries_keeps_profile_consistent(tmp_path):
+    from physioex.data.cache_v2.writer import exclude_entries, verify_manifest
+
+    root = write_dataset(_fake_plan(NIGHTS), tmp_path, FakeSource(NIGHTS))
+    before = load_index(root)
+    ev = (root / "events.jsonl").read_text().splitlines()
+    line_of = {
+        s["id"]: s["events_line"] for s in before["subjects"] if not s["excluded"]
+    }
+    assert exclude_entries(root, {"s2": "no_signal: test", "nope": "x"}) == ["s2"]
+    after = load_index(root)
+    by = {s["id"]: s for s in after["subjects"]}
+    assert by["s2"]["excluded"] == "no_signal: test" and "window" not in by["s2"]
+    ev2 = (root / "events.jsonl").read_text().splitlines()
+    assert len(ev2) == len(ev) - 1
+    for sid in ("s1", "wake1", "s3"):
+        if by[sid]["excluded"] is None:
+            assert ev2[by[sid]["events_line"]] == ev[line_of[sid]]
+    assert verify_manifest(root) == []
+    assert exclude_entries(root, {"s2": "again"}) == []
+
+
+def test_exclude_entries_reopens_an_excluded_subject_for_append(tmp_path):
+    from physioex.data.cache_v2.writer import exclude_entries, verify_manifest
+
+    root = write_dataset(_fake_plan(NIGHTS), tmp_path, FakeSource(NIGHTS))
+    assert load_index(root)["subjects"][2]["excluded"] == "no_sleep"  # wake1
+    assert exclude_entries(root, {"wake1": "rebuild:test"}) == []
+    assert exclude_entries(root, {"wake1": "rebuild:test"}, replace_excluded=True) == [
+        "wake1"
+    ]
+    by = {s["id"]: s for s in load_index(root)["subjects"]}
+    assert by["wake1"]["excluded"] == "rebuild:test"
+    assert verify_manifest(root) == []
+    # the append writes it again (its labels have no sleep: excluded again, as no_sleep)
+    write_dataset(_fake_plan(NIGHTS), tmp_path, FakeSource(NIGHTS), append=True)
+    by = {s["id"]: s for s in load_index(root)["subjects"]}
+    assert by["wake1"]["excluded"] == "no_sleep"

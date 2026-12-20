@@ -242,3 +242,30 @@ def test_cardiac_window_covers_pulse_wave():
     for b in fast:
         y += 10 * np.exp(-0.5 * ((t - b) / 0.012) ** 2)
     assert cardiac_residual(subtract_cardiac(y, FS, fast, post=0.7), FS, fast) < 0.05 * cardiac_residual(y, FS, fast)
+
+
+def test_flat_eeg_gives_missing_level():
+    # A constant recording has nothing to clean: no exception, no outputs.
+    m = CleanMontage(eeg=["x"], eog=["y"], extra_eeg=["C3"], level="rich")
+    z = (np.zeros(60000), 100.0)
+    out = NightCleaner(m).clean(
+        {"eeg": z, "eog": z, "chin": z}, {"C3": z}, level="rich"
+    )
+    assert out.level == "missing" and not out.outputs
+    assert "flat EEG/EOG" in out.diagnostics["error"]
+
+
+def test_failed_source_separation_falls_back(night, monkeypatch):
+    # A source separation that cannot run leaves the night on the poor path, noted.
+    import physioex.data.cleaning.night as night_mod
+
+    def boom(*a, **k):
+        raise np.linalg.LinAlgError("Eigenvalues did not converge")
+
+    monkeypatch.setattr(night_mod, "sobi", boom)
+    sig, extra, _ = night
+    m = CleanMontage(eeg=["x"], eog=["x"], extra_eeg=["C3", "F3", "O1"], level="rich")
+    out = NightCleaner(m).clean(sig, extra, level="rich")
+    assert "EEG_clean" in out.outputs
+    assert "separation not applied" in out.diagnostics["sobi_note"]
+    assert "sobi" not in out.diagnostics

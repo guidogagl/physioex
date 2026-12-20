@@ -74,6 +74,10 @@ CLEAN_CHANNELS = (
     "LEG_R_clean",
 )
 
+#: EEG and EOG inputs (µV) both with a smaller standard deviation over the night window
+#: are constant: the night has no clean channels (level "missing").
+FLAT_INPUT_STD = 1e-6
+
 
 def resample(x: np.ndarray, fs_in: float, fs_out: float) -> np.ndarray:
     if fs_in == fs_out:
@@ -238,6 +242,18 @@ class NightCleaner:
         diag: Dict[str, Any] = {"spec": self.spec()}
         if "eeg" not in signals or "eog" not in signals:
             return CleanNight({}, "missing", {**diag, "error": "no EEG or EOG"})
+        # a constant recording (EEG and EOG) has nothing to clean and breaks the decompositions
+        flat = [
+            k
+            for k in ("eeg", "eog")
+            if len(signals[k][0]) == 0 or float(np.std(signals[k][0])) < FLAT_INPUT_STD
+        ]
+        if len(flat) == 2:
+            return CleanNight(
+                {},
+                "missing",
+                {**diag, "error": f"flat {'/'.join(flat).upper()} in the night window"},
+            )
 
         # 1. R peaks: ECG first, chin as surrogate in the blocks where the ECG has no clean beat
         peaks, src, cover = None, [], {}
@@ -279,12 +295,20 @@ class NightCleaner:
 
         # 3. source separation (rich)
         eog_c, eeg_c = ocu_x["eog"], dict(eeg_x)
+        U = None
         if level == "rich":
             keys = list(ocu_x) + list(eeg_x)
             X = np.stack([ocu_x[k] if k in ocu_x else eeg_x[k] for k in keys])
             X = X - X.mean(1, keepdims=True)
             idx = np.where(scored)[0][:: self.sobi_subsample]
-            U, A = sobi(X[:, idx], lags=self.sobi_lags)
+            if len(idx) < self.min_fit_s * self.fs / self.sobi_subsample:
+                diag["sobi_note"] = f"{len(idx)} usable samples: separation not applied"
+            else:
+                try:
+                    U, A = sobi(X[:, idx], lags=self.sobi_lags)
+                except np.linalg.LinAlgError as exc:
+                    diag["sobi_note"] = f"SOBI failed ({exc}): separation not applied"
+        if level == "rich" and U is not None:
             S = U @ X
             ocu, crit = classify_ocular(
                 S,

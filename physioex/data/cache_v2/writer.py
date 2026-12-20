@@ -77,6 +77,14 @@ FLAT_STD = 1e-3
 FLAT_EPOCH_FRAC = 0.20
 #: ``excluded`` prefixes of entries that ``write_dataset(append=True)`` fills in place.
 FILLABLE_PREFIXES = ("rebuild:", "failed:")
+#: ``excluded`` prefix of a night whose every planned channel came out absent (flat or not produced).
+NO_SIGNAL = "no_signal"
+
+
+def no_signal_reason(absent: Mapping[str, str]) -> str:
+    """``excluded`` value of a night with no written channel, from its absent reasons."""
+    why = ", ".join(f"{ch} {r}" for ch, r in sorted(absent.items()))
+    return f"{NO_SIGNAL}: {why or 'no channel'}"[:300]
 
 
 class LimitExceededError(RuntimeError):
@@ -1115,6 +1123,8 @@ def _finalize(st, results: Dict[int, Dict[str, Any]]) -> Path:
         r = results.get(i)
         if s.excluded is None and r is not None and "failed" in r:
             e["excluded"] = r["failed"]
+        elif s.excluded is None and r is not None and s.channels and not r["written"]:
+            e["excluded"] = no_signal_reason(r["absent"])
         if e["excluded"] is None:
             e["window"] = {
                 "rec_first_epoch": int(s.rec_first_epoch),
@@ -1203,6 +1213,66 @@ def _finalize(st, results: Dict[int, Dict[str, Any]]) -> Path:
         "[v2] %s: done (%d written, %d failed)", root, len(tasks) - n_fail, n_fail
     )
     return root
+
+
+def exclude_entries(
+    root: Union[str, Path], reasons: Mapping[str, str], replace_excluded: bool = False
+) -> List[str]:
+    """Turn kept subjects of an existing profile into excluded ones, with the given reasons.
+
+    For nights already written that turn out to carry no usable data (e.g. a kept night whose
+    every channel is absent). Their shard and label rows stay in place, unreferenced; their
+    events line is removed. ``index.json``, ``events.jsonl`` and ``MANIFEST.sha256`` are
+    rewritten. Returns the ids changed (unknown subjects are skipped; already excluded ones too,
+    unless ``replace_excluded``: then their reason is replaced, e.g. by a ``rebuild:`` reason
+    so that the next append writes them again).
+    """
+    root = Path(root)
+    idx = load_index(root, validate=False)
+    lines = [ln for ln in (root / EVENTS_FILE).read_text().splitlines() if ln.strip()]
+    drop, changed = set(), []
+    for k, e in enumerate(idx["subjects"]):
+        if e["id"] not in reasons:
+            continue
+        if e.get("excluded") is not None:
+            if replace_excluded and e["excluded"] != str(reasons[e["id"]]):
+                e["excluded"] = str(reasons[e["id"]])
+                changed.append(e["id"])
+            continue
+        drop.add(int(e["events_line"]))
+        idx["subjects"][k] = {
+            "id": e["id"],
+            "excluded": str(reasons[e["id"]]),
+            "external_meta": e.get("external_meta", {}),
+            "header": e.get("header", {}),
+        }
+        changed.append(e["id"])
+    if not changed:
+        return []
+    new_line = {}
+    for i in range(len(lines)):
+        if i not in drop:
+            new_line[i] = len(new_line)
+    for e in idx["subjects"]:
+        if e.get("excluded") is None:
+            e["events_line"] = new_line[int(e["events_line"])]
+    idx["updated_utc"] = datetime.now(timezone.utc).isoformat()
+    validate_index(idx, root)
+    atomic_write_text(
+        root / EVENTS_FILE,
+        "".join(ln + "\n" for i, ln in enumerate(lines) if i not in drop),
+    )
+    save_index(root, idx)
+    old_man = _read_manifest(root)
+    man = []
+    for p in sorted(root.iterdir()):
+        if not p.is_file() or p.name.startswith(".") or p.name == MANIFEST_FILE:
+            continue
+        h = old_man.get(p.name) if p.name not in (EVENTS_FILE, INDEX_FILE) else None
+        man.append(f"{h or _sha256(p)}  {p.name}")
+    atomic_write_text(root / MANIFEST_FILE, "".join(ln + "\n" for ln in man))
+    _fsync_dir(root)
+    return changed
 
 
 # ----------------------------------------------------------------------

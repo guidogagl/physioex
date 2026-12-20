@@ -165,7 +165,10 @@ def _worse(a: str, b: str) -> str:
 
 
 def resolve_montage(
-    montage: CleanMontage, available: Sequence[str], fs_map: Mapping[str, float]
+    montage: CleanMontage,
+    available: Sequence[str],
+    fs_map: Mapping[str, float],
+    signal_index: Optional[Mapping[str, int]] = None,
 ) -> ResolvedMontage:
     """Pick, for every output and extra, the first candidate present in the recording.
 
@@ -175,6 +178,10 @@ def resolve_montage(
     in this recording becomes "poor". Extras identical to the canonical EEG
     (same terms) are dropped, so a recipe can list C3 both as fallback EEG and
     as extra.
+
+    ``signal_index`` (label -> signal index in the file, ``EDFHeader.edf_index()``)
+    makes the term indices file signal indices; without it they are positions in
+    ``available``. Pass it whenever ``available`` leaves signals out (dead channels).
     """
     upper = _UpperIndex(available)
     level, reasons = montage.level, []
@@ -199,6 +206,16 @@ def resolve_montage(
         reasons.append(
             f"{n_eeg} EEG derivations < {MIN_EEG_RICH}: no source separation"
         )
+    if signal_index is not None:
+
+        def _to_file(d):
+            if d is None:
+                return None
+            terms = tuple((l, w, int(signal_index[l])) for l, w, _ in d.terms)
+            return ResolvedDerivation(d.name, d.candidate_index, terms, d.fs, d.level)
+
+        der = {o: _to_file(d) for o, d in der.items()}
+        extra = {k: _to_file(d) for k, d in extra.items()}
     return ResolvedMontage(der, extra, level, reasons)
 
 
