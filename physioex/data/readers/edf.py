@@ -118,6 +118,12 @@ class EDFHeader:
         )
 
 
+def header_signal_index(header) -> Optional[Dict[str, int]]:
+    """``header.edf_index()`` for an :class:`EDFHeader`; None for header-like objects without it."""
+    f = getattr(header, "edf_index", None)
+    return f() if callable(f) else None
+
+
 @dataclass
 class ResolvedChannel:
     request: Union[str, Tuple[str, str]]  # user input (modality name or specific)

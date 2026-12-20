@@ -29,6 +29,7 @@ from physioex.data.readers.edf import (
     ChannelNotAvailableError,
     DEFAULT_PREFERENCES,
     edf_open_path,
+    header_signal_index,
     probe_edf_header,
     resolve_channels,
     read_channel,
@@ -553,7 +554,7 @@ class BasePhysioDataset(Dataset):
                     header.channel_fs,
                     preferences=self._channel_preferences_for(spec),
                     allow_missing=True,
-                    signal_index=header.edf_index(),
+                    signal_index=header_signal_index(header),
                 )
         else:
             requests = list(channels)
@@ -563,7 +564,7 @@ class BasePhysioDataset(Dataset):
                 header.channel_fs,
                 preferences=self._channel_preferences_for(spec),
                 allow_missing=True,
-                signal_index=header.edf_index(),
+                signal_index=header_signal_index(header),
             )
         out: Dict[str, RawChannel] = OrderedDict()
         for req, rc in zip(requests, resolved):
@@ -946,7 +947,7 @@ class BasePhysioDataset(Dataset):
                 self.CLEAN_MONTAGE,
                 header.available_channels,
                 header.channel_fs,
-                signal_index=header.edf_index(),
+                signal_index=header_signal_index(header),
             )
             self._clean[spec.subject_id] = rm
         if rm.level == "missing":
@@ -1271,7 +1272,7 @@ class BasePhysioDataset(Dataset):
                     header.channel_fs,
                     preferences=self._channel_preferences_for(spec),
                     allow_missing=True,
-                    signal_index=header.edf_index(),
+                    signal_index=header_signal_index(header),
                 )
                 if others or not any(is_clean)
                 else []
