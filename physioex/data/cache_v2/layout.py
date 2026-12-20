@@ -174,7 +174,8 @@ def rows_from_1d(
     Plain rows (``row == ep``, ``origin == 0``): a reshape of consecutive epochs, the tail that does
     not fill a row dropped. Padded rows (MASS SS2/SS4/SS5): row ``r`` spans
     ``[o - p + r*ep, o - p + r*ep + row)`` with ``p = (row - ep)/2``, the same rows as the v1
-    padded-window channels; only rows that fit entirely inside the signal are kept.
+    padded-window channels; row starts are rounded to the nearest sample and only rows that fit
+    entirely inside the signal are kept.
     """
     ep = float(epoch_sec)
     row = float(row_sec or ep)
@@ -185,15 +186,14 @@ def rows_from_1d(
     start0 = float(origin) - (row - ep) / 2.0
     if start0 < 0:
         raise ValueError(f"padded rows start before the recording ({start0} s)")
-    step = ep * float(fs)
-    first = start0 * float(fs)
-    if abs(step - round(step)) > 1e-6 or abs(first - round(first)) > 1e-6:
-        raise ValueError(f"row grid not on the sample grid at fs={fs}")
-    step, first = int(round(step)), int(round(first))
-    n = (x.size - first - sps) // step + 1 if x.size >= first + sps else 0
-    if n <= 0:
+    # row starts rounded to the nearest sample (non-integer native rates, e.g. 256.016 Hz)
+    n_max = int((x.size / float(fs) - start0) // ep) + 2
+    starts = np.rint((start0 + ep * np.arange(max(n_max, 0))) * float(fs)).astype(
+        np.int64
+    )
+    starts = starts[starts + sps <= x.size]
+    if starts.size == 0:
         return np.empty((0, sps), dtype=x.dtype)
-    starts = first + step * np.arange(n)
     return np.lib.stride_tricks.sliding_window_view(x, sps)[starts]
 
 

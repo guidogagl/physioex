@@ -490,8 +490,14 @@ def test_rows_from_1d():
     r = rows_from_1d(x, 100.0, 20.0, 30.0, 20.0)  # rows span [15+20r, 45+20r] s
     assert r.shape == (3, 3000)  # 15-45, 35-65, 55-85 (75-105 does not fit)
     np.testing.assert_array_equal(r[1], x[3500:6500])
-    with pytest.raises(ValueError):
-        rows_from_1d(x, 33.3, 20.0, 30.0, 20.0)
+    fs = 256.0163850486431  # MASS native ECG rate: starts rounded to the nearest sample
+    y = np.arange(int(fs * 95), dtype=np.float32)
+    r = rows_from_1d(y, fs, 20.0, 30.0, 20.0)
+    sps = int(round(fs * 30))
+    assert r.shape == (3, sps)
+    np.testing.assert_array_equal(
+        r[2], y[int(round(55 * fs)) : int(round(55 * fs)) + sps]
+    )
 
 
 def test_window_rows_rule():
