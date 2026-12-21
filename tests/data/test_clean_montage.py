@@ -261,3 +261,45 @@ def test_fallback_level():
     )
     r = resolve_montage(m, ["C4", "E", "env"], {"C4": 1, "E": 1, "env": 1})
     assert r.level == "envelope"
+
+
+def test_mros_visit1_recipe_spec_is_unchanged():
+    # The visit-1 clean caches are keyed on these strings: they must never move.
+    from physioex.data.cleaning.night import NightCleaner
+
+    assert MrOSDataset.CLEAN_MONTAGE.spec() == "CleanMontage:489f713358e8"
+    assert NightCleaner(MrOSDataset.CLEAN_MONTAGE).spec() == "NightCleaner:24d08aa23753"
+
+
+_MROS_V2 = "C3 C4 M1 M2 E1 E2 LChin RChin LegL LegR ECGL ECGR ABD Chest SpO2".split()
+
+
+def test_mros_visit2_recipe_resolves_visit2_labels():
+    m = MrOSDataset.CLEAN_MONTAGE_VISIT2
+    r = resolve_montage(m, _MROS_V2, {lab: 256.0 for lab in _MROS_V2})
+    assert r.level == "poor", r.reasons
+    assert r.derivations["eeg"].label == "C4 - M1"
+    assert r.derivations["eog"].label == "E1 - E2"
+    assert r.derivations["chin"].label == "LChin - RChin"
+    assert r.derivations["leg_l"].label == "LegL"
+    assert r.derivations["leg_r"].label == "LegR"
+    assert r.derivations["ecg"].label == "ECGL - ECGR"
+    assert r.extra["C3"].label == "C3 - M2"
+    # the visit-1 recipe finds no EEG on these labels
+    assert (
+        resolve_montage(
+            MrOSDataset.CLEAN_MONTAGE, _MROS_V2, {lab: 256.0 for lab in _MROS_V2}
+        ).level
+        == "missing"
+    )
+    assert m.spec() != MrOSDataset.CLEAN_MONTAGE.spec()
+
+
+def test_mros_visit2_dataset_uses_its_recipe(tmp_path):
+    kw = dict(channels=["EEG"], pipelines="raw", sequence_length=1)
+    v1 = MrOSDataset(root=str(tmp_path), cache_dir=str(tmp_path / "c1"), **kw)
+    v2 = MrOSDataset(root=str(tmp_path), visit=2, cache_dir=str(tmp_path / "c2"), **kw)
+    assert v1.CLEAN_MONTAGE is MrOSDataset.CLEAN_MONTAGE
+    assert v2.CLEAN_MONTAGE is MrOSDataset.CLEAN_MONTAGE_VISIT2
+    assert v2.night_cleaner.montage is MrOSDataset.CLEAN_MONTAGE_VISIT2
+    assert v1.night_cleaner.spec() == "NightCleaner:24d08aa23753"
