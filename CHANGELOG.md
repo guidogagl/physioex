@@ -4,12 +4,11 @@ All notable changes to PhysioEx are documented here. Versions follow the
 `physioex.__version__` string (read dynamically by the build) and the `v*` git tags
 that publish to PyPI.
 
-## [2.2.0] - unreleased
+## [2.2.0] - 2026-12-21
 
 physioex owns the signal, model packages own the models: physioex 2.2 defines the contracts through
 which packages such as the physioex model zoo (`physioex_zoo`) plug in, and stops shipping models of
-its own. physioex never imports a model package. (The entries under "Unreleased" below also ship in
-2.2.0.)
+its own. physioex never imports a model package.
 
 ### Added
 - C2 `physioex.models.protocol`: `InputSpec` (channels, rate per channel, epoch length, sequence length,
@@ -95,9 +94,9 @@ its own. physioex never imports a model package. (The entries under "Unreleased"
   re-hosted in the physioex-zoo documentation. `physioex.explain.foundational` (CSD, specificity
   strategies, sleep bands) stays: it works on any encoder and imports no foundation model.
 
-## Unreleased
+### Cache v2, datasets and fixes
 
-### Added
+#### Added
 - `RASPDataset(site=...)` (`rasp`): NSRR Retrospective Analysis of Sleep in Pediatric populations, the three
   sites with a hypnogram as separate units (`site="nih" | "bch" | "nyu"` -> `rasp_nih`, `rasp_bch`,
   `rasp_nyu`). Metadata from the dataset CSV (rows joined on the EDF stem with the known spelling
@@ -162,13 +161,13 @@ its own. physioex never imports a model package. (The entries under "Unreleased"
   concepts raise, length from the recording duration), shared by CCSHS, CFS and ABC.
 - `scripts/validate_dataset_port.py`: zero-shot `seqsleepnet-phan` check of a ported dataset.
 
-### Changed
+#### Changed
 - NSRR readers open the EDF header through `edf_open_path` when reading the recording start and duration;
   `_read_csv_rows` and `_int_key` moved from `pats.py` to `_nsrr.py`.
 - `CFSDataset` default EOG and EMG are the AASM derivations LOC-M2 and EMG1-EMG2 (they were the single
   electrodes LOC and EMG1, still available by name).
 
-### Fixed
+#### Fixed
 - `CFSDataset` on the NSRR 0.7.0 distribution: the metadata CSV is now found
   (`cfs-visit5-harmonized-dataset-*.csv`; the old name still matches), EEG resolves to C3-M2 / C4-M1
   (it raised `ChannelNotAvailableError`: the EDFs have no `EEG` channel), labels use the strict parser
