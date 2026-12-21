@@ -4,6 +4,18 @@ All notable changes to PhysioEx are documented here. Versions follow the
 `physioex.__version__` string (read dynamically by the build) and the `v*` git tags
 that publish to PyPI.
 
+## [2.2.2] - 2026-12-21
+
+### Fixed
+
+- `cache_v2` conversion from v1 (`python -m physioex.data.cache_v2.convert`) now writes the same
+  contract-C4 provenance as a build: `flat_rule` and `channel_spec`. Before, a converted index had
+  neither, so `check_cache_compat` refused it as a pre-2.2 cache. The channel spec is computed by
+  the reindex path at report time, for both the single-process and the staged write; a failure is
+  logged and recorded as `channel_spec_error` in the conversion report.
+- `channel_spec`: an opaque cardio recipe (a converter's custom cardio hook, recorded as
+  `"custom-hook"`) is hashed as-is instead of raising.
+
 ## [2.2.1] - 2026-12-21
 
 ### Fixed

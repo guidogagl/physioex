@@ -60,7 +60,11 @@ def _fs_rule(ch: str) -> Any:
     return "native"
 
 
-def _cardioresp_part(ch: str, recipe: Mapping[str, Any]) -> Dict[str, Any]:
+def _cardioresp_part(ch: str, recipe: Any) -> Dict[str, Any]:
+    if not isinstance(recipe, Mapping):
+        # An opaque recipe (e.g. "custom-hook" from a converter cardio hook) is hashed as-is:
+        # the channel still gets a spec, which changes whenever that label changes.
+        return {"recipe": recipe}
     part = {
         k: v for k, v in recipe.items() if k not in ("highpass_hz", "clip", "ecg_notch")
     }
@@ -104,9 +108,9 @@ def channel_recipe(
         "fs": _fs_rule(ch),
         "pipe_spec": list(pipe_spec or []),
         "dtype": str(dtype),
-        "night_margin_sec": None
-        if night_margin_sec is None
-        else float(night_margin_sec),
+        "night_margin_sec": (
+            None if night_margin_sec is None else float(night_margin_sec)
+        ),
     }
 
 
