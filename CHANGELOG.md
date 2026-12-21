@@ -32,6 +32,14 @@ its own. physioex never imports a model package. (The entries under "Unreleased"
   loop, unchanged. `multidevicetrainer.Trainer` runs recipes on one device.
 - Documentation: Models page, "Bring your own model" tutorial.
 
+- Cache v2 profile `eeg_multi` (`v2/<key>/eeg_multi/`, `docs/CACHE_V2_SPEC.md` §4.2): every EEG
+  derivation of the recording under its 10-20 name (`C4-M1`), raw µV at native rate capped at 256 Hz
+  (`resample_night` above it), with the subjects, windows, labels and splits of the `clean` profile of
+  the same key. Built per dataset with `python -m physioex.data.cache_v2.build --profile eeg_multi`;
+  `--dry-run` prints the size estimate. Provenance has a profile spec hash and a `channel_spec` hash
+  per derivation. The derivation table moved from `physioex.models.foundation_datasets` (which
+  re-exports it) to `physioex.data.cache_v2.profiles.eeg_multi_channels`.
+
 ### Changed
 - `physioex.data.cache_v2.resample_night` is the canonical model-input resampler and now matches the
   v1 resampler the model zoo was trained with bit for bit: `resample_poly` in float32 with ratio

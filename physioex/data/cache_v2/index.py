@@ -9,8 +9,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, TypedDict
 
 from physioex.data.cache_v2.layout import (
-    CHANNELS,
     INDEX_FILE,
+    is_stored_channel,
     parse_shard_name,
 )
 
@@ -117,7 +117,8 @@ def validate_index(idx: Dict[str, Any], root: Optional[Path] = None) -> None:
     cs = (idx.get("provenance") or {}).get("channel_spec")
     if cs is not None:
         if not isinstance(cs, dict) or not all(
-            isinstance(v, str) and (k in CHANNELS or k == "labels")
+            isinstance(v, str)
+            and (is_stored_channel(k, idx.get("profile")) or k == "labels")
             for k, v in cs.items()
         ):
             _fail(
@@ -157,7 +158,7 @@ def validate_index(idx: Dict[str, Any], root: Optional[Path] = None) -> None:
             _fail(f"{sid}: duplicate events_line {s['events_line']}")
         lines.add(s["events_line"])
         for ch, e in s["channels"].items():
-            if ch not in CHANNELS:
+            if not is_stored_channel(ch, idx.get("profile")):
                 _fail(f"{sid}: unknown channel {ch!r}")
             parsed = parse_shard_name(e["file"])
             if parsed is None or parsed[0] != ch or parsed[1] != float(e["fs"]):

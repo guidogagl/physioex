@@ -68,8 +68,41 @@ NIGHT_CLEANER_CHANNELS: Tuple[str, ...] = (
 #: Channels produced by ``cleaning/cardioresp.py`` (subject to the flat rule of §5.5).
 CARDIORESP_CHANNELS: Tuple[str, ...] = ("ECG", "PPG", "THX", "ABD")
 
+#: Profile of every EEG derivation at native rate for foundation models (§4.2).
+EEG_MULTI_PROFILE = "eeg_multi"
+
+#: 10-20 / 10-10 electrode (``Fp1``, ``Fpz``, ``AF3``, ``C4``, ``Cz``, ``M1``, ``A2``, ``TP9``).
+ELECTRODE_RE = r"(?:Fp|AF|FC|FT|CP|TP|PO|F|C|T|P|O|I|A|M|N)(?:[0-9]{1,2}|z)"
+#: Stored name of an ``eeg_multi`` derivation: electrode, optionally ``-<reference>``, the
+#: reference an electrode or a declared reference token (``"C4-M1"``, ``"Fpz-Cz"``, ``"C3-CLE"``,
+#: ``"Cz"``).
+DERIVATION_RE = re.compile(rf"^{ELECTRODE_RE}(?:-[A-Z][A-Za-z0-9]*)?$")
+
+
+def is_derivation_name(name: str) -> bool:
+    """True for an ``eeg_multi`` derivation name (never one of :data:`CHANNELS`)."""
+    return (
+        isinstance(name, str)
+        and name not in CHANNELS
+        and DERIVATION_RE.match(name) is not None
+    )
+
+
+def is_stored_channel(name: str, profile: Optional[str] = None) -> bool:
+    """Valid stored channel name of ``profile``.
+
+    ``eeg_multi`` stores derivation names only; every other profile the fixed :data:`CHANNELS`.
+    ``profile=None`` accepts both (shard file names, which carry no profile).
+    """
+    if profile == EEG_MULTI_PROFILE:
+        return is_derivation_name(name)
+    if profile is None:
+        return name in CHANNELS or is_derivation_name(name)
+    return name in CHANNELS
+
+
 _SHARD_RE = re.compile(
-    r"^(?P<ch>[A-Z_]+)@(?P<fs>[0-9]+(?:p[0-9]+)?)\.f16(?:\.(?P<shard>[0-9]{3}))?\.npy$"
+    r"^(?P<ch>[A-Za-z0-9_-]+)@(?P<fs>[0-9]+(?:p[0-9]+)?)\.f16(?:\.(?P<shard>[0-9]{3}))?\.npy$"
 )
 
 
@@ -219,8 +252,10 @@ def window_rows(
 
 def shard_name(channel: str, fs: float, shard: int = 0) -> str:
     """``("EMG", 200, 0) -> "EMG@200.f16.npy"``, ``("EMG", 200, 1) -> "EMG@200.f16.001.npy"``."""
-    if channel not in CHANNELS:
-        raise ValueError(f"unknown v2 channel {channel!r}; expected one of {CHANNELS}")
+    if not is_stored_channel(channel):
+        raise ValueError(
+            f"unknown v2 channel {channel!r}; expected one of {CHANNELS} or a derivation name"
+        )
     base = f"{channel}@{fs_token(fs)}.f16"
     if shard == 0:
         return base + ".npy"
@@ -232,7 +267,7 @@ def shard_name(channel: str, fs: float, shard: int = 0) -> str:
 def parse_shard_name(name: str) -> Optional[Tuple[str, float, int]]:
     """Inverse of :func:`shard_name`; None when ``name`` is not a shard file."""
     m = _SHARD_RE.match(name)
-    if m is None or m.group("ch") not in CHANNELS:
+    if m is None or not is_stored_channel(m.group("ch")):
         return None
     return m.group("ch"), parse_fs_token(m.group("fs")), int(m.group("shard") or 0)
 

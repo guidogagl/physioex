@@ -2,6 +2,12 @@
 
     python -m physioex.data.cache_v2.build --dataset hmc [--profile clean] [--out ROOT] [--workers N]
         [--with-cardioresp]
+    python -m physioex.data.cache_v2.build --dataset dcsm --profile eeg_multi [--dry-run]
+
+``--profile eeg_multi`` stores every EEG derivation of the ``eeg_multi`` table at native rate
+(capped at 256 Hz), with the subjects, windows, labels and splits of the dataset's ``clean``
+profile, which must exist (``profiles/eeg_multi.py``). ``--dry-run`` plans and prints the size
+estimate (nights x channels x fs x seconds x 2 bytes) without writing.
 
 physioex has no ``physioex`` console script (only ``train``/``finetune``/``test_model``), so this module
 entry stands in for ``physioex cache build --v2``. The dataset is read through its v1 cache when one
@@ -31,8 +37,18 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument(
         "--profile",
         default="clean",
-        choices=["clean"],
-        help="only 'clean' from the CLI",
+        choices=["clean", "eeg_multi"],
+        help="'clean' (default) or 'eeg_multi' (every EEG derivation, needs the clean profile)",
+    )
+    ap.add_argument(
+        "--eeg-multi-config",
+        default=None,
+        help="eeg_multi table entry (default: --dataset), e.g. mass_ss02",
+    )
+    ap.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="plan only: print the size estimate and exit without writing",
     )
     ap.add_argument(
         "--out", default=None, help="v2 root (default $PHYSIOEX_CACHE_DIR/v2)"
@@ -124,6 +140,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         ]
     root = args.root
     t0 = time.time()
+    if args.profile == "eeg_multi":
+        return _eeg_multi(args, t0)
     with readonly_v1_cache():
         cls = get_dataset(args.dataset)
         keep = set(args.subjects.split(",")) if args.subjects else None
@@ -157,6 +175,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         t1 = time.time()
         plan = plan_dataset(ds, profile=args.profile, channels=requests)
         t2 = time.time()
+        if args.dry_run:
+            from physioex.data.cache_v2.profiles.eeg_multi import size_report
+
+            print(json.dumps(size_report(plan)))
+            return 0
         limits = Limits(
             max_bytes=int(args.max_gb * 1e9) if args.max_gb else None,
             max_files=args.max_files,
@@ -190,6 +213,90 @@ def main(argv: Optional[List[str]] = None) -> int:
             }
         )
     )
+    return 0
+
+
+def _eeg_multi(args, t0: float) -> int:
+    """``--profile eeg_multi``: plan from the clean profile, then write (or print the estimate)."""
+    from physioex.data.cache_v2.profiles.eeg_multi import (
+        build_dataset_for,
+        plan_eeg_multi,
+        size_report,
+    )
+    from physioex.data.cache_v2.profiles.eeg_multi_channels import get_dataset_config
+    from physioex.data.cache_v2.writer import (
+        Limits,
+        prepare_dataset,
+        readonly_v1_cache,
+        write_dataset,
+    )
+
+    name = args.eeg_multi_config or args.dataset
+    config = get_dataset_config(name)
+    mod = __import__(config.module_path, fromlist=[config.class_name])
+    cls = getattr(mod, config.class_name)
+    keep = set(args.subjects.split(",")) if args.subjects else None
+    with readonly_v1_cache():
+        orig = cls.__dict__.get("_list_subjects")
+        if args.limit_subjects or keep:
+            base_list = cls._list_subjects
+
+            def _list(self):
+                subs = base_list(self)
+                if keep:
+                    subs = [s for s in subs if s.subject_id in keep]
+                return subs[: args.limit_subjects] if args.limit_subjects else subs
+
+            cls._list_subjects = _list
+        try:
+            kw = dict(json.loads(args.dataset_kwargs))
+            if args.root is not None:
+                kw["root"] = args.root
+            ds, cmap = build_dataset_for(
+                name,
+                cache_dir=args.cache_dir,
+                cache_enabled=not args.no_v1_cache,
+                **kw,
+            )
+        finally:
+            if args.limit_subjects or keep:
+                if orig is None:
+                    del cls._list_subjects
+                else:
+                    cls._list_subjects = orig
+        t1 = time.time()
+        plan = plan_eeg_multi(ds, cmap, v2_root=args.out)
+        t2 = time.time()
+        report = size_report(plan)
+        if args.dry_run:
+            print(json.dumps(report))
+            return 0
+        limits = Limits(
+            max_bytes=int(args.max_gb * 1e9) if args.max_gb else None,
+            max_files=args.max_files,
+            min_free_bytes=int(args.min_free_gb * 1e9),
+        )
+        if args.parts:
+            out = prepare_dataset(
+                plan, args.out, limits=limits, append=args.append, n_parts=args.parts
+            )
+        else:
+            out = write_dataset(
+                plan,
+                args.out,
+                n_workers=args.workers,
+                limits=limits,
+                append=args.append,
+                start_method=args.start_method,
+            )
+    t3 = time.time()
+    report.update(
+        out=str(out),
+        t_dataset_s=round(t1 - t0, 1),
+        t_plan_s=round(t2 - t1, 1),
+        t_write_s=round(t3 - t2, 1),
+    )
+    print(json.dumps(report))
     return 0
 
 
