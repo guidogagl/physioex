@@ -81,6 +81,21 @@ def recipe_spec() -> Dict[str, object]:
     }
 
 
+def signal_quantum(x: np.ndarray) -> Optional[float]:
+    """Quantisation step of a recorded signal: the median gap between its distinct values.
+
+    EDF stores integers, so the distinct physical values sit on a grid of one recorder step. The
+    median gap is that step for any signal that visits neighbouring levels (tails with wider gaps
+    are rare). None when the signal has fewer than two distinct values.
+    """
+    v = np.unique(np.asarray(x, dtype=np.float64)[np.isfinite(x)])
+    if v.size < 2:
+        return None
+    d = np.diff(v)
+    d = d[d > 1e-9 * max(float(np.abs(v).max()), 1.0)]
+    return float(np.median(d)) if d.size else None
+
+
 def highpass(
     x: np.ndarray, fs: float, cutoff: float, order: int = _HP_ORDER
 ) -> np.ndarray:
@@ -349,9 +364,13 @@ def cardioresp_clean_outputs(
         except Exception:  # noqa: BLE001
             hdr = {}
         y = clean_cardioresp(raw, fs, ch, window, mains, scale=False)
+        gain = physical_gain(ch, hdr)
+        a, b = window_bounds(len(raw), fs, window)
+        q = signal_quantum(np.asarray(raw)[a:b])
         out[ch] = ChannelSignal(
             robust_scale(y, clip[ch]),
             fs,
-            unscaled=(y * physical_gain(ch, hdr)).astype(np.float32),
+            unscaled=(y * gain).astype(np.float32),
+            quantum=q * abs(gain) if q is not None else None,
         )
     return out
