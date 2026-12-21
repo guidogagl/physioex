@@ -18,6 +18,29 @@ from __future__ import annotations
 
 from typing import List
 
+#: ``eps`` given to a BatchNorm after merging. Zennit sets it to 0 so that the layer computes the
+#: identity (running_var = 1, mean = 0, weight = 1, bias = 0), but torch >= 2.11 refuses
+#: ``eps <= 0`` in ``F.batch_norm``. 1e-30 is far below float32 and float64 resolution next to
+#: ``running_var = 1``, so ``sqrt(1 + 1e-30) == 1`` and the merged layer stays an exact identity.
+MERGED_BN_EPS = 1e-30
+
+
+def merge_batchnorm_canonizer():
+    """Return a zennit ``SequentialMergeBatchNorm`` that leaves the merged BatchNorm with a positive ``eps``.
+
+    Same merge as zennit's, which zeroes the merged BatchNorm's ``eps``; torch 2.11 rejects that. ``remove()``
+    still restores the original parameters, ``eps`` included.
+    """
+    from zennit.canonizers import SequentialMergeBatchNorm
+
+    class _PositiveEpsMergeBatchNorm(SequentialMergeBatchNorm):
+        @staticmethod
+        def merge_batch_norm(modules, batch_norm):
+            SequentialMergeBatchNorm.merge_batch_norm(modules, batch_norm)
+            object.__setattr__(batch_norm, "eps", MERGED_BN_EPS)
+
+    return _PositiveEpsMergeBatchNorm()
+
 
 def default_canonizers(model=None) -> List:
     """Return the default canonizer list for a PhysioEx model.
@@ -32,6 +55,4 @@ def default_canonizers(model=None) -> List:
             can later dispatch model-specific canonizers (e.g. GroupNorm layers
             or the ``protosleepnet`` prototype head).
     """
-    from zennit.canonizers import SequentialMergeBatchNorm
-
-    return [SequentialMergeBatchNorm()]
+    return [merge_batchnorm_canonizer()]
