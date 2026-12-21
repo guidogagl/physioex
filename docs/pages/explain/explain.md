@@ -1,7 +1,8 @@
 # Explain Module
 
-PhysioEx ships an explainability (XAI) toolkit for sleep-staging and
-foundation models, organized under `physioex.explain`: three core families
+PhysioEx ships an explainability (XAI) toolkit for sleep-staging models and
+embedding encoders (such as the foundation encoders of
+[physioex-zoo](https://xmai-lab.github.io/physioex-model-zoo/foundation.html)), organized under `physioex.explain`: three core families
 (post-hoc gradients, foundational/concept, prototypes) plus an optional
 Layer-wise Relevance Propagation family (`explain` extra). For
 the full class diagram see the
@@ -31,7 +32,8 @@ call signatures of each attributor before use.
 
 ## Foundational explainability — `physioex.explain.foundational`
 
-Concept-level analysis of foundation-model embeddings:
+Concept-level analysis of the embeddings of any encoder with `encode` (the
+foundation encoders are in physioex-zoo; physioex does not import it):
 
 - **Conceptual Spectral Decomposition**: `ConceptualSpectralDecomposition`
   (`csd.py`) decomposes embeddings over interpretable spectral concepts and

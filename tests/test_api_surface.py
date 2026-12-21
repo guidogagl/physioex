@@ -41,13 +41,12 @@ def test_data_key_symbols_present():
         assert hasattr(d, name)
 
 
-def test_models_encoders_present():
+def test_models_surface_present():
     import physioex.models as m
 
     for name in (
-        "FoundationEncoder", "CBraModEncoder", "BENDREncoder", "LaBraMEncoder",
-        "BIOTEncoder", "SleepFMEncoder", "TFCEncoder", "REVEEncoder",
-        "SJEEncoder", "NeuroLMEncoder", "load_from_pretrained",
+        "load_from_pretrained", "list_pretrained", "ModelRemovedError", "InputSpec",
+        "SleepStager", "ModelEntry", "ModelConfig", "check_cache_compat",
     ):
         assert hasattr(m, name)
 

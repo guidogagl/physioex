@@ -399,7 +399,8 @@ def size_report(plan: DatasetPlan) -> Dict[str, Any]:
 def build_dataset_for(name: str, **kwargs):
     """Dataset of the table entry ``name``, built with its derivation requests (raw path).
 
-    The construction of ``FoundationEncoder.get_dataset`` without a model pipeline, with one
+    The construction of the physioex 2.1 ``FoundationEncoder.get_dataset`` (the encoders now
+    live in ``physioex_zoo``) without a model pipeline, with one
     difference: the raw root is the dataset class's own (as for the ``clean`` profile, so both
     profiles read the same recordings), not the table's ``default_root``, which follows the
     EEGBenchmarks layout. Pass ``root=`` to override.

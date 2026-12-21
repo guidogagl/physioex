@@ -20,13 +20,14 @@ understanding what the models learn rather than into re-implementing them.
 
 - **Data.** Twenty-one sleep datasets are read directly from the raw recordings;
   preprocessing runs lazily, per channel, and is cached on disk.
-- **Models.** Classic sleep-staging architectures, cardiorespiratory models and
-  pretrained foundation encoders share one interface; published weights are
-  loaded with `load_from_pretrained`.
+- **Models.** Classic sleep-staging architectures share one interface;
+  published weights are loaded with `load_from_pretrained`. External model
+  packages, such as [physioex-zoo](https://xmai-lab.github.io/physioex-model-zoo),
+  plug into the same interface.
 - **Training.** A PyTorch training and evaluation loop, also available from the
   command line (`train`, `finetune`, `test_model`).
-- **Foundation encoders.** Embedding extraction and linear probing on top of
-  pretrained EEG and biosignal backbones.
+- **Embeddings.** Embedding extraction and linear probing on top of any
+  pretrained encoder.
 - **Explainability.** Gradient-based attribution (Saliency, Input×Gradient,
   Integrated and Expected Gradients, and their DFT/STFT variants), concept and
   prototype methods, and Layer-wise Relevance Propagation for CNN, recurrent
@@ -55,7 +56,6 @@ Optional extras add dependencies that only some features need:
 
 | Extra | Enables |
 |---|---|
-| `foundation` | the REVE encoder (`transformers`) |
 | `datasets` | the HomePAP EDF fallback reader (`mne`) |
 | `mne` | export of a night to MNE (`viz.to_mne`) |
 | `hsp` | the HSP I0003 reader (`zarr`) |
@@ -121,14 +121,14 @@ in the documentation.
 
 ```python
 from physioex.models import load_from_pretrained, extract_embeddings, linear_probe
-from physioex.models import CBraModEncoder
 
 model = load_from_pretrained("protosleepnet-gagliardi")  # list_pretrained() lists all names
-encoder = CBraModEncoder()
-ds = encoder.get_dataset("hmc")                          # matched preprocessing
-emb = extract_embeddings(encoder, ds)
+emb = extract_embeddings(encoder, ds)  # any encoder with encode(); ds: its matched dataset
 scores = linear_probe(emb)
 ```
+
+Foundation encoders (CBraMod, BENDR, LaBraM, BIOT, SleepFM, TF-C, REVE, S-JEPA,
+NeuroLM) are in [physioex-zoo](https://xmai-lab.github.io/physioex-model-zoo/foundation.html).
 
 ### Stage whole nights from cardiorespiratory signals
 
@@ -207,20 +207,12 @@ tutorial) or pin `physioex==2.1.0`.
 
 ### Foundation encoders
 
-Pretrained backbones behind a uniform `encode: (B, L, C, T) -> (B, L, D)`
-interface, for embedding extraction and linear probing.
-
-| Encoder | Class |
-|---|---|
-| CBraMod | `CBraModEncoder` |
-| BENDR | `BENDREncoder` |
-| LaBraM | `LaBraMEncoder` |
-| BIOT | `BIOTEncoder` |
-| SleepFM | `SleepFMEncoder` |
-| TF-C | `TFCEncoder` |
-| REVE | `REVEEncoder` |
-| S-JEPA | `SJEEncoder` |
-| NeuroLM | `NeuroLMEncoder` |
+CBraMod, BENDR, LaBraM, BIOT, SleepFM, TF-C, REVE, S-JEPA and NeuroLM were
+served by physioex up to 2.1.0 and moved to
+[physioex-zoo](https://xmai-lab.github.io/physioex-model-zoo/foundation.html)
+(`physioex_zoo.foundation`, same class names) in 2.2.0. Their old names in
+`physioex.models` raise `ModelRemovedError` with a pointer. Their input, every EEG
+derivation of a night, is the cache v2 profile `eeg_multi` built by physioex.
 
 ## Datasets
 

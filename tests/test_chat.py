@@ -9,7 +9,7 @@ import pytest
 from physioex.data.datasets import REGISTRY
 from physioex.data.datasets.chat import CHAT_VISITS, CHATDataset
 from physioex.data.readers.edf import edf_open_path
-from physioex.models.foundation_datasets import DATASET_CONFIGS
+from physioex.data.cache_v2.profiles.eeg_multi_channels import DATASET_CONFIGS
 
 STAGES = ["Wake|0", "Stage 1 sleep|1", "Stage 2 sleep|2", "Stage 3 sleep|3"] + [
     "REM sleep|5"

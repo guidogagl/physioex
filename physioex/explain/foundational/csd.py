@@ -18,10 +18,10 @@ Usage::
 
     from physioex.explain.foundational import ConceptualSpectralDecomposition
     from physioex.explain.foundational import MarginSpecificity
-    from physioex.models.embed import load_probe
 
-    # Load encoder + trained probe
-    model, probe_weights = load_probe("cbramod", "hmc", probe_path="...")
+    # Any embedding encoder (e.g. a physioex_zoo.foundation encoder) and its trained
+    # linear probe: {"ln": LayerNorm state, "W": Linear weights}
+    model, probe_weights = ..., ...
 
     csd = ConceptualSpectralDecomposition(
         model=model, probe_weights=probe_weights,
@@ -138,7 +138,7 @@ class ConceptualSpectralDecomposition(nn.Module):
     attribution map. The class-level map is the weighted sum of all concept maps.
 
     Args:
-        model: FoundationEncoder (pure encoder without head).
+        model: Embedding encoder without head (e.g. a ``physioex_zoo`` foundation encoder).
         probe_weights: Dictionary containing 'ln' (LayerNorm) and 'W' (Linear weights)
             from the trained linear probe.
         fs: Sampling rate of the preprocessed signal (Hz).

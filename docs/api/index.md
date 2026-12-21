@@ -66,25 +66,16 @@ Datasets are resolved by name from the registry:
 
 ## `physioex.models`
 
-Foundation encoders (a uniform `(B, L, C, T) -> (B, L, D)` wrapper around
-heterogeneous pretrained backbones), embedding/pretrained helpers, and the
-classic sleep-staging architectures.
+Embedding/pretrained helpers and the classic sleep-staging architectures. The
+foundation encoders moved to
+[physioex-zoo](https://xmai-lab.github.io/physioex-model-zoo/foundation.html) in
+2.2.0; their old names raise `ModelRemovedError`.
 
 ```{eval-rst}
 .. autosummary::
    :toctree: _generated
    :nosignatures:
 
-   physioex.models.FoundationEncoder
-   physioex.models.CBraModEncoder
-   physioex.models.BENDREncoder
-   physioex.models.LaBraMEncoder
-   physioex.models.BIOTEncoder
-   physioex.models.SleepFMEncoder
-   physioex.models.TFCEncoder
-   physioex.models.REVEEncoder
-   physioex.models.SJEEncoder
-   physioex.models.NeuroLMEncoder
    physioex.models.load_from_pretrained
    physioex.models.pretrained.list_pretrained
    physioex.models.extract_embeddings

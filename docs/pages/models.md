@@ -19,8 +19,16 @@ What is still in `physioex.models`:
   entries (TinySleepNet, Tsinalis CNN, SeqSleepNet, SleepTransformer,
   ProtoSleepNet, Chambon 2018, CoRe-Sleep, L-SeqSleepNet). They are **deprecated**
   and frozen for the whole 2.x line: same module paths, same weights; creating
-  one emits a `DeprecationWarning`;
-- the foundation encoders, which are moving to the model zoo.
+  one emits a `DeprecationWarning`.
+
+The foundation encoders (CBraMod, BENDR, LaBraM, BIOT, SleepFM, TF-C, REVE,
+S-JEPA, NeuroLM) moved to the zoo in 2.2.0:
+[physioex-zoo foundation encoders](https://xmai-lab.github.io/physioex-model-zoo/foundation.html)
+(`physioex_zoo.foundation`, same class names, weights loaded from their original
+sources). Their old names, `from physioex.models import CBraModEncoder` or
+`import physioex.models.cbramod`, raise `ModelRemovedError` with that pointer.
+physioex keeps their input: the cache v2 profile `eeg_multi` (every EEG
+derivation of a night, see `physioex.data.cache_v2.profiles.eeg_multi_channels`).
 
 The third-party cardiorespiratory models served up to physioex 2.1.0
 (wav2sleep, SleepPPG-Net, Jones ECG) and the research modules (MSAE, MSVQ, VQ

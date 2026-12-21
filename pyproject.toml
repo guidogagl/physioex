@@ -30,7 +30,6 @@ dependencies = [
     "pyedflib>=0.1.42",
     "braindecode>=1.0.0",
     "ml_dtypes>=0.5.0",
-    "einops>=0.7.0",
     "tqdm>=4.65.0",
 
     "rich>=13.0.0",
@@ -42,10 +41,6 @@ dependencies = [
 gpu-monitor = ["nvitop>=1.0.0"]
 tracking = ["tensorboard>=2.14", "wandb>=0.16"]
 # Heavyweight, feature-specific deps imported lazily; install only if needed.
-# REVE encoder (physioex.models.reve). Upper bound: the reve-base / reve-positions
-# remote code works with transformers 4.56.2 (the version stored in its config.json);
-# newer releases fail loading the position bank with StopIteration in `kernelize`.
-foundation = ["transformers>=4.40.0,<4.57"]
 mne = ["mne>=1.6.0"]                   # MNE export (viz.to_mne) and the HOMEPAP EDF fallback reader
 datasets = ["physioex[mne]"]           # HOMEPAP EDF fallback reader (data.datasets.hpap)
 hsp = ["zarr>=3"]                      # HSP I0003 Zarr v3 per-night zips (data.datasets.hsp_pediatric)
@@ -119,24 +114,10 @@ omit = [
     # ── Not exercisable in CPU-only CI (covered by gated/manual runs) ──
     "physioex/train/multidevicetrainer.py",   # DDP, needs multi-GPU
     "physioex/train/bin/*",                    # CLI entry points (gated cli_workflows)
-    # Foundation-encoder internals need HuggingFace weights (@hf, run on bio-gpu).
-    # Their contract (class attrs, PIPELINE_PRESET, wrapper) is covered CPU-side.
-    "physioex/models/bendr.py",
-    "physioex/models/biot.py",
-    "physioex/models/cbramod.py",
-    "physioex/models/labram.py",
-    "physioex/models/neurolm.py",
-    "physioex/models/reve.py",
-    "physioex/models/sjepa.py",
-    "physioex/models/sleepfm.py",
-    "physioex/models/tfc.py",
     "physioex/models/coresleep.py",            # multimodal, no CPU forward path tested
     "physioex/models/protosleepnet.py",        # composite encoder, gated
     "physioex/models/embed.py",                # extract/probe pipelines need HF + disk
     "physioex/models/pretrained.py",           # checkpoint loading (gated)
-    "physioex/models/foundation_checkpoints.py",  # downloads checkpoints
-    "physioex/models/foundation_datasets.py",     # dataset registry, needs real roots
-    "physioex/models/foundation_channel_mapping.py",  # exercised via @hf encoder builds
 ]
 
 [tool.coverage.report]

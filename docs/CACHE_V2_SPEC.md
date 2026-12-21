@@ -166,7 +166,7 @@ profile stale through `cleaner_spec`.
 
 ### 4.2 Profile `eeg_multi` (every EEG derivation, physioex >= 2.2)
 
-The input of the foundation models: all EEG derivations of the recording, under 10-20 names, at
+The input of the foundation models (in physioex-zoo since physioex 2.2): all EEG derivations of the recording, under 10-20 names, at
 native rate. Built on demand, one dataset at a time, never for the whole corpus:
 
 ```bash
@@ -178,7 +178,7 @@ python -m physioex.data.cache_v2.build --dataset dcsm --profile eeg_multi --work
   of the same key must exist.
 - **Channels**: the derivations listed for the dataset in
   `physioex/data/cache_v2/profiles/eeg_multi_channels.py` (the table that was
-  `physioex.models.foundation_datasets`), resolved per recording through the dataset class. Each
+  `physioex.models.foundation_datasets` up to physioex 2.1), resolved per recording through the dataset class. Each
   is stored as `<electrode>-<reference>` (`C4-M1`, `Fpz-Cz`, `C3-CLE`; the electrode alone when the
   label declares no reference). The names match `^[A-Z][A-Za-z0-9]*(-[A-Z][A-Za-z0-9]*)?$` and are
   valid only in this profile; the `clean` channels of §3 are refused here, and derivation names are
