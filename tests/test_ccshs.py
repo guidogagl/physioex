@@ -8,7 +8,7 @@ import pytest
 from physioex.data.datasets import REGISTRY
 from physioex.data.datasets.ccshs import CCSHSDataset, parse_ccshs_xml
 from physioex.data.readers.edf import resolve_channels
-from physioex.models.foundation_datasets import DATASET_CONFIGS
+from physioex.data.cache_v2.profiles.eeg_multi_channels import DATASET_CONFIGS
 
 
 def _ev(concept, start, dur, etype="Stages|Stages"):

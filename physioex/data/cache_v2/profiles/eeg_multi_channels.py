@@ -10,8 +10,8 @@ A data-layer table (no model imports). Each dataset declares:
 
 The ``eeg_multi`` builder (:mod:`physioex.data.cache_v2.profiles.eeg_multi`) stores each
 resolved derivation as ``<electrode>-<reference>`` (e.g. ``"C4-M1"``). The table was
-``physioex.models.foundation_datasets`` up to physioex 2.1; that module re-exports it until
-the foundation encoders leave physioex.
+``physioex.models.foundation_datasets`` up to physioex 2.1; that module was removed in 2.2.0
+together with the foundation encoders, which moved to the model package ``physioex_zoo``.
 
 Channel maps match EEGBenchmarks' adapter CHANNEL_MAP dicts exactly,
 ensuring that backbone models receive standard 10-20 channel names.

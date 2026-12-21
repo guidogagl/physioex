@@ -18,7 +18,7 @@ from physioex.data.readers.edf import (
     open_edf,
     resolve_channels,
 )
-from physioex.models.foundation_datasets import DATASET_CONFIGS
+from physioex.data.cache_v2.profiles.eeg_multi_channels import DATASET_CONFIGS
 
 HEADER = "class\tinstance\tchannel\tstart\tstop\tmeta\n"
 _CLASS = {0: "W", 1: "N1", 2: "N2", 3: "N3", 4: "R", -1: "?"}

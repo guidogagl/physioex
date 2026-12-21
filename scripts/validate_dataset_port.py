@@ -5,7 +5,7 @@ every night of each unit, with the sliding-window voting of ``Trainer.voting_eva
 reads the wrong channel, shifts the labels or maps the stages wrongly shows up as a collapsed class, a
 lag-scan peak away from 0, or a kappa far below the other NSRR units under the same model.
 
-Units are names of ``physioex.models.foundation_datasets.DATASET_CONFIGS``.
+Units are names of ``physioex.data.cache_v2.profiles.eeg_multi_channels.DATASET_CONFIGS``.
 
     # fill the EEG cache of the new units on CPU (shard k of n, idempotent)
     python scripts/validate_dataset_port.py fill --units cfs abc_baseline --shard 0/16
@@ -60,7 +60,7 @@ def channel_request(eeg):
 
 
 def make_dataset(unit: str, eeg=None, keep_excluded=False):
-    from physioex.models.foundation_datasets import get_dataset_config
+    from physioex.data.cache_v2.profiles.eeg_multi_channels import get_dataset_config
 
     cfg = get_dataset_config(unit)
     cls = getattr(importlib.import_module(cfg.module_path), cfg.class_name)

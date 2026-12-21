@@ -13,17 +13,19 @@ from physioex.models.checkpoint import (
 )
 from physioex.models.embed import extract_embeddings, load_embeddings, linear_probe
 
-# Foundation encoders
-from physioex.models.cbramod import CBraModEncoder
-from physioex.models.bendr import BENDREncoder
-from physioex.models.labram import LaBraMEncoder
-from physioex.models.biot import BIOTEncoder
-from physioex.models.sleepfm import SleepFMEncoder
-from physioex.models.tfc import TFCEncoder
-from physioex.models.reve import REVEEncoder
-from physioex.models.sjepa import SJEEncoder
-from physioex.models.neurolm import NeuroLMEncoder
-from physioex.models.foundation_base import FoundationEncoder
+# The foundation-model encoders moved to physioex_zoo in 2.2.0: their old names raise
+# ModelRemovedError with a pointer (physioex never imports the zoo).
+from physioex.models import _removed
+
+_removed.install_finder()
+
+
+def __getattr__(name):
+    err = _removed.class_removed(name)
+    if err is not None:
+        raise err
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 __all__ = [
     "load_from_pretrained",
@@ -40,15 +42,4 @@ __all__ = [
     "extract_embeddings",
     "load_embeddings",
     "linear_probe",
-    # Foundation encoders
-    "FoundationEncoder",
-    "CBraModEncoder",
-    "BENDREncoder",
-    "LaBraMEncoder",
-    "BIOTEncoder",
-    "SleepFMEncoder",
-    "TFCEncoder",
-    "REVEEncoder",
-    "SJEEncoder",
-    "NeuroLMEncoder",
 ]

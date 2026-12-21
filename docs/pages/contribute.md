@@ -104,7 +104,7 @@ pytest -m "not real_data and not gpu and not hf" --cov=physioex --cov-report=ter
 
 # A single subpackage or file:
 pytest tests/data
-pytest tests/models/test_foundation_preproc.py -q
+pytest tests/models/test_fm_removed.py -q
 ```
 
 ### Markers
@@ -115,7 +115,7 @@ environment is present, so the default run stays hermetic:
 | Marker        | Runs only when…                          | What it covers |
 |---------------|------------------------------------------|----------------|
 | `real_data`   | `PHYSIOEX_TEST_REAL_DATA=1`              | real PSG datasets on disk (e.g. MASS SS02) |
-| `hf`          | `PHYSIOEX_TEST_HF=1`                     | building foundation encoders from HuggingFace weights |
+| `hf`          | `PHYSIOEX_TEST_HF=1`                     | downloads from HuggingFace (pretrained weights, embeddings) |
 | `gpu`         | `torch.cuda.is_available()`              | CUDA-specific code paths |
 | `slow`        | always (opt-out with `-m "not slow"`)    | long-running builds |
 | `unit`, `integration` | always                           | plain classification of scope |
@@ -148,7 +148,7 @@ structured. These are internal references, not needed to *use* PhysioEx.
 
 - [Overview](architecture/library/overview.md): subsystem map and cross-cutting types
 - [Data](architecture/library/data.md): datasets, pipeline, cache, readers, events
-- [Models](architecture/library/models.md): foundation encoders, classic architectures
+- [Models](architecture/library/models.md): classic architectures, embeddings, contracts
 - [Train](architecture/library/train.md): training/eval loop, metrics, logging, CLIs
 - [Explain](architecture/library/explain.md): post-hoc, foundational (CSD), prototypes
 

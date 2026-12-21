@@ -9,18 +9,15 @@ existing code, and emit a `DeprecationWarning` when created.
 ```
 
 Models in PhysioEx are plain `torch.nn.Module` architectures. There is no
-Lightning `SleepModule` base class. They fall into two families, both living
-under `physioex.models`:
-
-- **Classic sleep-staging architectures**: self-contained networks for supervised
-  sleep staging.
-- **Foundation encoders**: pretrained backbones adapted to a uniform interface
-  (the `FoundationEncoder` family).
+Lightning `SleepModule` base class. `physioex.models` keeps the classic
+sleep-staging architectures: self-contained networks for supervised sleep
+staging. The foundation encoders live in
+[physioex-zoo](https://xmai-lab.github.io/physioex-model-zoo/foundation.html)
+since 2.2.0.
 
 All architectures take epoch sequences of 30-second sleep epochs as input. The
 preprocessing they expect is expressed through a matching pipeline preset (see
-the [Preprocessing](../preprocess.md) page); for foundation encoders this is
-declared on the class as `PIPELINE_PRESET`.
+the [Preprocessing](../preprocess.md) page).
 
 For the full class diagram and per-model contract see the
 [models architecture](../architecture/library/models.md) page.
@@ -59,13 +56,12 @@ models are packaged as shown in the
 
 ## Foundation encoders
 
-The `FoundationEncoder` family wraps heterogeneous pretrained backbones behind a
-uniform `encode: (B, L, C, T) -> (B, L, D)` interface, each declaring its
-`MODEL_NAME`, `PIPELINE_PRESET` and `CHANNEL_STRATEGY`. The encoders are
-re-exported from `physioex.models`: `BENDREncoder`, `BIOTEncoder`,
-`CBraModEncoder`, `LaBraMEncoder`, `NeuroLMEncoder`, `REVEEncoder`,
-`SJEEncoder`, `SleepFMEncoder`, `TFCEncoder`. Some require the optional
-`physioex[foundation]` extra.
+CBraMod, BENDR, LaBraM, BIOT, SleepFM, TF-C, REVE, S-JEPA and NeuroLM were
+served by `physioex.models` up to 2.1.0. In 2.2.0 they moved to
+[physioex-zoo](https://xmai-lab.github.io/physioex-model-zoo/foundation.html)
+(`physioex_zoo.foundation`, same class names); the old names raise
+`ModelRemovedError`, and the `physioex[foundation]` extra is gone. Their input
+is the cache v2 profile `eeg_multi`.
 
 ## Loading a model
 

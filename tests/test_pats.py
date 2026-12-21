@@ -8,7 +8,7 @@ import pytest
 from physioex.data.datasets import REGISTRY
 from physioex.data.datasets.pats import PATS_VISITS, PATSDataset
 from physioex.data.readers.annotations import parse_luna_annot
-from physioex.models.foundation_datasets import DATASET_CONFIGS
+from physioex.data.cache_v2.profiles.eeg_multi_channels import DATASET_CONFIGS
 
 STAGES = [0, 1, 2, 3, 4, 2, 0, 4]
 _CLASS = {0: "W", 1: "N1", 2: "N2", 3: "N3", 4: "R", -1: "?"}

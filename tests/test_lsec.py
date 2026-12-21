@@ -13,7 +13,7 @@ from physioex.data.datasets.lsec import (
     shift_and_cut,
 )
 from physioex.data.readers.edf import resolve_channels
-from physioex.models.foundation_datasets import DATASET_CONFIGS
+from physioex.data.cache_v2.profiles.eeg_multi_channels import DATASET_CONFIGS
 
 CH = ["Fp1", "C3", "C4", "A1", "A2", "LOC", "ROC", "EMG Chin", "EMG Li", "EMG Re", "ECG", "CPU"]
 FS = [256] * len(CH)

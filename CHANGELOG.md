@@ -37,8 +37,9 @@ its own. physioex never imports a model package. (The entries under "Unreleased"
   (`resample_night` above it), with the subjects, windows, labels and splits of the `clean` profile of
   the same key. Built per dataset with `python -m physioex.data.cache_v2.build --profile eeg_multi`;
   `--dry-run` prints the size estimate. Provenance has a profile spec hash and a `channel_spec` hash
-  per derivation. The derivation table moved from `physioex.models.foundation_datasets` (which
-  re-exports it) to `physioex.data.cache_v2.profiles.eeg_multi_channels`.
+  per derivation. The derivation table moved from `physioex.models.foundation_datasets` to
+  `physioex.data.cache_v2.profiles.eeg_multi_channels` (same names: `DATASET_CONFIGS`,
+  `DatasetConfig`, `get_dataset_config`, `available_dataset_configs`).
 
 ### Changed
 - `physioex.data.cache_v2.resample_night` is the canonical model-input resampler and now matches the
@@ -64,6 +65,24 @@ its own. physioex never imports a model package. (The entries under "Unreleased"
   `physioex.train.bin.{msvq, domain_shift_report, vq_arousal_lexicon, vq_event_codes,
   vq_event_fidelity, vq_event_finalize, vq_event_lexicon, vq_event_lexicon2, vq_event_nonlinear,
   vq_event_readout, vq_explain_n2, vq_explain_run}` and their tests.
+
+### Removed (foundation encoders, moved to physioex-zoo; last in 2.1.0)
+- `physioex.models.{cbramod, bendr, labram, biot, sleepfm, tfc, reve, sjepa, neurolm}`
+  (`CBraModEncoder`, `BENDREncoder`, `LaBraMEncoder`, `BIOTEncoder`, `SleepFMEncoder`, `TFCEncoder`,
+  `REVEEncoder`, `SJEEncoder`, `NeuroLMEncoder`), `physioex.models.foundation_{base, channel_mapping,
+  checkpoints, preproc}` (`FoundationEncoder` and helpers), their tests and `examples/foundation/*`.
+  They live in physioex-zoo as `physioex_zoo.foundation` (same class names; weights loaded from their
+  original sources): <https://xmai-lab.github.io/physioex-model-zoo/foundation.html>. The old names,
+  as `from physioex.models import CBraModEncoder` or `import physioex.models.cbramod`, raise
+  `ModelRemovedError` with that pointer. Their input stays in physioex: the cache v2 profile
+  `eeg_multi`.
+- `physioex.models.foundation_datasets`: importing it raises `ModelRemovedError` pointing to
+  `physioex.data.cache_v2.profiles.eeg_multi_channels`.
+- The `foundation` extra (`transformers`), which only the REVE encoder needed.
+- `examples/analyze_csd_concepts/` and `examples/explain/conceptualspectraldecomposition/`: both ran CSD
+  on `CBraModEncoder`, and physioex does not import the zoo, not even in examples. They will be
+  re-hosted in the physioex-zoo documentation. `physioex.explain.foundational` (CSD, specificity
+  strategies, sleep bands) stays: it works on any encoder and imports no foundation model.
 
 ## Unreleased
 

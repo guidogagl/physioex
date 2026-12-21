@@ -135,5 +135,5 @@ Module-level: `local.py` (`proj_fn`, `get_prototypes`), `reconstruct.py`
 - **`Saliency` family**: Captum-style attributors over a scalar target function `f` (built with `Funct`/`SeqFunct`); `IntegratedGradients`/`ExpectedGradients` add baselines/paths.
 - **DFT/STFT variants**: attribute relevance in frequency / time-frequency space via differentiable (I)DFT/(I)STFT layers, subclassing the corresponding time-domain method.
 - **`SpectralGradients`**: path-integral attribution across frequency bands.
-- **`ConceptualSpectralDecomposition`**: decomposes foundation-model embeddings into interpretable spectral concepts; a pluggable `SpecificityStrategy` selects the concepts most specific to a class; returns a `CSDResult` (list of `ConceptAttribution`).
+- **`ConceptualSpectralDecomposition`**: decomposes the embeddings of an encoder (e.g. a physioex-zoo foundation encoder) into interpretable spectral concepts; a pluggable `SpecificityStrategy` selects the concepts most specific to a class; returns a `CSDResult` (list of `ConceptAttribution`).
 - **`PrototypeRelevance` / `VQBottleneck`**: prototype relevance (IG-based) and vector-quantized codebook prototypes for concept-level explanation.
