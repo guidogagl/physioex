@@ -57,6 +57,7 @@ from physioex.data.cache_v2.layout import (
     window_rows,
 )
 from physioex.data.cache_v2.writer import (
+    FLAT_RULE,
     ChannelSignal,
     DatasetPlan,
     DatasetSource,
@@ -663,6 +664,7 @@ def plan_conversion(
             if not cardio
             else ("custom-hook" if cardio_hook is not None else _cardioresp_recipe())
         ),
+        "flat_rule": FLAT_RULE,
         "source": "converted-v1",
     }
     plan = DatasetPlan(
@@ -746,6 +748,7 @@ def convert_dataset(
             )
     t2 = time.time()
     meta = {
+        "dataset_class": f"{type(dataset).__module__}:{type(dataset).__qualname__}",
         "dataset": cp.plan.dataset,
         "variant": cp.plan.variant,
         "profile": cp.plan.profile,
@@ -770,11 +773,51 @@ def convert_dataset(
     return root, write_report(root, meta)
 
 
+def _resolve_class(path: Optional[str]):
+    """``"module:Qual.Name"`` -> the class, or None when it cannot be imported."""
+    if not path:
+        return None
+    import importlib
+
+    mod_name, _, qual = path.partition(":")
+    try:
+        obj = sys.modules.get(mod_name) or importlib.import_module(mod_name)
+        for part in qual.split("."):
+            obj = getattr(obj, part)
+    except Exception:  # noqa: BLE001 - fall back to the registry search of reindex
+        return None
+    return obj if isinstance(obj, type) else None
+
+
+def _stamp_channel_spec(
+    root: Path, dataset_class: Optional[str] = None
+) -> Optional[str]:
+    """Write ``provenance.channel_spec`` into a converted index; return the error text if it cannot.
+
+    The converter copies v1 arrays and knows the NightCleaner only by its ``cleaner_spec``; the
+    reindex path finds the cleaner with that spec and hashes each stored channel, exactly as the
+    ``physioex.data.cache_v2.reindex`` CLI does for a pre-2.2 cache.
+    """
+    from physioex.data.cache_v2.reindex import ReindexError, reindex
+
+    try:
+        reindex(root, dataset_class=_resolve_class(dataset_class))
+    except ReindexError as exc:
+        logger.warning("%s: channel_spec not written (%s)", root, exc)
+        return str(exc)
+    return None
+
+
 def write_report(root: Path, meta: Dict[str, Any]) -> Dict[str, Any]:
-    """Conversion report of a written profile (``meta``: the plan facts saved by convert_dataset)."""
+    """Conversion report of a written profile (``meta``: the plan facts saved by convert_dataset).
+
+    Also stamps ``provenance.channel_spec`` (contract C4) into the converted index, as a build does:
+    both write paths (single process and staged ``stage finalize``) end here.
+    """
     from physioex.data.cache_v2.index import atomic_write_text, load_index
 
     out_root = meta["out_root"]
+    channel_spec_error = _stamp_channel_spec(root, meta.get("dataset_class"))
     idx = load_index(root)
     kept = [s for s in idx["subjects"] if s.get("excluded") is None]
     excluded: Dict[str, List[str]] = collections.defaultdict(list)
@@ -839,6 +882,7 @@ def write_report(root: Path, meta: Dict[str, Any]) -> Dict[str, Any]:
         "n_files": len(files),
         "bytes": int(sum(files.values())),
         "time_s": {"plan": meta["t_plan"], "write": meta["t_write"]},
+        "channel_spec_error": channel_spec_error,
         **(meta.get("extra_report") or {}),
     }
     rp = report_path(out_root, meta["dataset"], meta["profile"])

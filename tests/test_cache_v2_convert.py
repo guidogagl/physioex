@@ -625,7 +625,8 @@ def test_call_cardio_hook_with_shipped_hook(tmp_path):
 
 def test_cache_only_trim_matches_whole_night_trim():
     """Runtime ``trim_excess_wake`` in cache-only mode equals v1's whole-night trim sliced to the
-    window, also when sleep lies before the window (Sleep-EDF lights-off: SC4342F0 and 6 more)."""
+    window, also when sleep lies before the window (Sleep-EDF lights-off: SC4342F0 and 6 more).
+    """
     from types import SimpleNamespace
 
     from physioex.data.base import BasePhysioDataset as B
@@ -682,3 +683,36 @@ def test_staged_convert_matches_single(tmp_path, syn):
         "channel_groups",
     ):
         assert rep[k] == rep_a[k]
+
+
+def test_convert_stamps_flat_rule_and_channel_spec(tmp_path, syn):
+    """A converted index carries the same C4 provenance as a build: flat_rule and channel_spec
+    (single-process and staged write), and reindex agrees with it."""
+    from physioex.data.cache_v2 import stage
+    from physioex.data.cache_v2.reindex import reindex
+    from physioex.data.cache_v2.writer import FLAT_RULE
+
+    ds, arrays = syn
+    with readonly_v1_cache():
+        a, rep_a = convert_dataset(ds, tmp_path / "a")
+        b, _ = convert_dataset(ds, tmp_path / "b", n_parts=2)
+    for k in (0, 1):
+        assert stage.main(["work", "--root", str(b), "--part", str(k)]) == 0
+    assert stage.main(["finalize", "--root", str(b)]) == 0
+    assert rep_a["channel_spec_error"] is None
+    for root in (a, b):
+        prov = load_index(root)["provenance"]
+        assert prov["flat_rule"] == FLAT_RULE
+        spec = prov["channel_spec"]
+        stored = {
+            c for s in load_index(root)["subjects"] for c in (s.get("channels") or {})
+        }
+        assert stored and stored <= set(spec)
+        assert verify_manifest(root) == []
+        assert (
+            reindex(root, dataset_class=type(ds)) == spec
+        )  # idempotent, nothing rewritten
+    assert (
+        load_index(a)["provenance"]["channel_spec"]
+        == load_index(b)["provenance"]["channel_spec"]
+    )
