@@ -76,10 +76,12 @@ logger = logging.getLogger(__name__)
 #: §5.5 flat rule thresholds.
 FLAT_STD = 1e-3
 FLAT_EPOCH_FRAC = 0.20
-#: Flat threshold in quantisation steps of the source signal (see :func:`flat_check`).
-FLAT_LSB = 1.0
+#: Flat threshold in quantisation steps of the source signal (see :func:`flat_check`). Half a
+#: step: an epoch that at most toggles between two neighbouring levels is flat. One step drops
+#: coarsely quantised belts that still carry breathing (8-bit SHHS belts).
+FLAT_LSB = 0.5
 #: Name of the flat rule, recorded in the index provenance.
-FLAT_RULE = "lsb-1.0"
+FLAT_RULE = "lsb-0.5"
 #: ``excluded`` prefixes of entries that ``write_dataset(append=True)`` fills in place.
 FILLABLE_PREFIXES = ("rebuild:", "failed:")
 #: ``excluded`` prefix of a night whose every planned channel came out absent (flat or not produced).

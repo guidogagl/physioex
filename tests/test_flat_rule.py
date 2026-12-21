@@ -36,14 +36,14 @@ def test_small_live_belt_on_a_wide_range_is_not_flat():
     assert flat_check(x, FS, 0, N_EP, quantum=signal_quantum(x)) is None
 
 
-def test_constant_or_one_step_noise_stays_flat():
+def test_constant_or_rare_one_step_toggling_stays_flat():
     step = 2.0 / 65535
     assert (
         flat_check(np.zeros(int(N_EP * 30 * FS)), FS, 0, N_EP, quantum=step)
         == "flat_night"
     )
     rng = np.random.default_rng(1)
-    toggling = step * rng.integers(0, 2, int(N_EP * 30 * FS)).astype(float)
+    toggling = step * (rng.random(int(N_EP * 30 * FS)) < 0.2).astype(float)
     assert flat_check(toggling, FS, 0, N_EP, quantum=step) is not None
 
 
