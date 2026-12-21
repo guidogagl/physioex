@@ -4,6 +4,15 @@ All notable changes to PhysioEx are documented here. Versions follow the
 `physioex.__version__` string (read dynamically by the build) and the `v*` git tags
 that publish to PyPI.
 
+## [2.2.1] - 2026-12-21
+
+### Fixed
+
+- `physioex.explain` LRP failed on any model with BatchNorm under torch >= 2.11
+  (`ValueError: batch_norm eps must be positive, but got 0.0`). zennit's `SequentialMergeBatchNorm`
+  zeroes the merged BatchNorm's `eps`; physioex now merges with a subclass that leaves `eps = 1e-30`,
+  so the merged layer is still an exact identity (`physioex.explain.lrp.canonizers.merge_batchnorm_canonizer`).
+
 ## [2.2.0] - 2026-12-21
 
 physioex owns the signal, model packages own the models: physioex 2.2 defines the contracts through
