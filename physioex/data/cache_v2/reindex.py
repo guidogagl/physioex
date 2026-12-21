@@ -149,6 +149,11 @@ def reindex(
     old = prov.get("channel_spec")
     if old == spec:
         return spec
+    if old is not None and all(old.get(k) == v for k, v in spec.items()):
+        # The writer hashes every requested channel; a channel that no subject stores or declares
+        # absent (not recorded at a site) cannot be recomputed here. Equal on every channel with
+        # data: already indexed, left as written.
+        return dict(old)
     if old is not None and not force:
         raise ReindexError(
             f"{root}: index already has a different channel_spec; use --force to overwrite"
