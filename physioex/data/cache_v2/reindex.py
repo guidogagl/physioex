@@ -43,12 +43,24 @@ class ReindexError(RuntimeError):
     """The channel recipe of a profile cannot be established."""
 
 
-def _night_cleaner_of(cls):
+def _night_cleaners_of(cls):
+    """NightCleaners of every ``CleanMontage`` class attribute of ``cls``.
+
+    ``CLEAN_MONTAGE`` first, then the others (for example ``CLEAN_MONTAGE_VISIT2``, which a
+    dataset assigns to the instance for one visit).
+    """
     from physioex.data.cleaning.montage import CleanMontage
     from physioex.data.cleaning.night import NightCleaner
 
-    montage = getattr(cls, "CLEAN_MONTAGE", None)
-    return NightCleaner(montage) if isinstance(montage, CleanMontage) else None
+    names = ["CLEAN_MONTAGE"] + sorted(
+        n for n in dir(cls) if n.startswith("CLEAN_MONTAGE") and n != "CLEAN_MONTAGE"
+    )
+    out = []
+    for n in names:
+        montage = getattr(cls, n, None)
+        if isinstance(montage, CleanMontage):
+            out.append(NightCleaner(montage))
+    return out
 
 
 def _all_dataset_classes():
@@ -85,16 +97,15 @@ def find_night_cleaner(index: Dict[str, Any], dataset_class=None):
     seen: List[str] = []
     for cls in candidates:
         try:
-            cleaner = _night_cleaner_of(cls)
+            cleaners = _night_cleaners_of(cls)
         except Exception:  # noqa: BLE001 - a class whose montage cannot be built is not it
             continue
-        if cleaner is None:
-            continue
-        spec = cleaner.spec()
-        if spec == stored:
-            return cleaner
-        if dataset_class is not None or cls in candidates[:3]:
-            seen.append(f"{cls.__name__}={spec}")
+        for cleaner in cleaners:
+            spec = cleaner.spec()
+            if spec == stored:
+                return cleaner
+            if dataset_class is not None or cls in candidates[:3]:
+                seen.append(f"{cls.__name__}={spec}")
     raise ReindexError(
         f"cleaner_spec {stored!r} of the index matches no NightCleaner of this physioex "
         f"({', '.join(seen) or 'no class with a CLEAN_MONTAGE'}): the cache was built by "

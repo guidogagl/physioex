@@ -211,3 +211,24 @@ def test_merge_on_append_pre22_index():
         "labels": "l",
     }
     assert merge_on_append(old, None) is None
+
+
+def test_find_night_cleaner_sees_every_clean_montage_attribute():
+    """A per-visit montage (``CLEAN_MONTAGE_VISIT2``, assigned to the instance) is found too."""
+    from physioex.data.cache_v2.reindex import find_night_cleaner
+    from physioex.data.cleaning.night import NightCleaner
+    from physioex.data.datasets.hmc import HMCDataset
+
+    base = HMCDataset.CLEAN_MONTAGE
+    other = dataclasses.replace(base, mains=60.0 if base.mains != 60.0 else 50.0)
+
+    class _Visits:
+        CLEAN_MONTAGE = base
+        CLEAN_MONTAGE_VISIT2 = other
+
+    index = {"dataset": "x", "provenance": {"cleaner_spec": NightCleaner(other).spec()}}
+    assert NightCleaner(other).spec() != NightCleaner(base).spec()
+    assert find_night_cleaner(index, _Visits).spec() == NightCleaner(other).spec()
+    index["provenance"]["cleaner_spec"] = "NightCleaner:000000000000"
+    with pytest.raises(ReindexError):
+        find_night_cleaner(index, _Visits)
