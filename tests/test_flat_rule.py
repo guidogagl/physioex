@@ -51,3 +51,34 @@ def test_without_quantum_the_absolute_rule_is_unchanged():
     x = np.zeros(int(N_EP * 30 * FS))
     x[: int(N_EP * 30 * FS * 0.5)] = np.sin(np.arange(int(N_EP * 30 * FS * 0.5)))
     assert flat_check(x, FS, 0, N_EP) == "flat_frac=0.50"
+
+
+def test_content_gate_belt_and_ppg():
+    from physioex.data.cleaning.cardioresp import content_flat
+
+    fs, n = 32.0, int(3600 * 32)
+    t = np.arange(n) / fs
+    rng = np.random.default_rng(0)
+    breathing = np.sin(2 * np.pi * 0.25 * t) + 0.1 * rng.standard_normal(n)
+    assert content_flat("THX", breathing, fs) is None
+    noise = rng.standard_normal(n)
+    assert content_flat("ABD", noise, fs).startswith("flat_content=resp")
+    pulse = np.sin(2 * np.pi * 1.2 * t) + 0.1 * rng.standard_normal(n)
+    assert content_flat("PPG", pulse, fs) is None
+    assert content_flat("PPG", noise, fs).startswith("flat_content=pulse")
+    assert content_flat("ECG", noise, fs) is None
+    assert content_flat("THX", noise[: int(60 * fs)], fs) is None  # too short to judge
+
+
+def test_header_quantum_without_header_falls_back_to_none():
+    from types import SimpleNamespace
+
+    from physioex.data.cleaning.cardioresp import header_quantum
+
+    assert header_quantum(object(), None, SimpleNamespace(_indices=())) is None
+
+    class Boom:
+        def _open_edf(self, spec):
+            raise OSError("no file")
+
+    assert header_quantum(Boom(), None, SimpleNamespace(_indices=(0,))) is None

@@ -633,6 +633,14 @@ class SynCardioDataset(SynDataset):
             source_mtime=0.0,
         )
 
+    def _read_subject_channel(self, spec, resolved):
+        x, fs = super()._read_subject_channel(spec, resolved)
+        lab = self._read_edf_header(spec).available_channels[resolved._indices[0]]
+        if lab in ("THX", "ABD"):  # belts breathe (content gate, §5.5)
+            t = np.arange(len(x)) / fs
+            x = x + 200 * np.sin(2 * np.pi * 0.25 * t)
+        return x, fs
+
 
 def test_build_with_cardioresp_dataset_source(tmp_path):
     """Built from raw with ECG / PPG / THX / ABD requests (``build --with-cardioresp``): the cardio

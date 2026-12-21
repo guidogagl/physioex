@@ -82,7 +82,7 @@ FLAT_EPOCH_FRAC = 0.20
 #: One step drops coarsely quantised belts that still carry breathing (8-bit SHHS belts).
 FLAT_LSB = 0.5
 #: Name of the flat rule, recorded in the index provenance.
-FLAT_RULE = "lsb-0.5"
+FLAT_RULE = "lsb-0.5-header+content-resp0.2-pulse2"
 #: ``excluded`` prefixes of entries that ``write_dataset(append=True)`` fills in place.
 FILLABLE_PREFIXES = ("rebuild:", "failed:")
 #: ``excluded`` prefix of a night whose every planned channel came out absent (flat or not produced).

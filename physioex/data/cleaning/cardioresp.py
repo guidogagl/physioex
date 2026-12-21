@@ -31,7 +31,7 @@ from __future__ import annotations
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
-from scipy.signal import butter, sosfiltfilt
+from scipy.signal import butter, sosfiltfilt, welch
 
 from physioex.data.cleaning.emg import notch_mains
 
@@ -94,6 +94,76 @@ def signal_quantum(x: np.ndarray) -> Optional[float]:
     d = np.diff(v)
     d = d[d > 1e-9 * max(float(np.abs(v).max()), 1.0)]
     return float(np.median(d)) if d.size else None
+
+
+def header_quantum(dataset, spec, resolved) -> Optional[float]:
+    """Recorder step of a resolved channel from its EDF header, in ``read_channel`` units (µV for voltages).
+
+    One step is ``(physical_max - physical_min) / (digital_max - digital_min)``, scaled to µV like
+    the samples. For a differential pair the finer of the two steps. None when the header cannot
+    be read or the ranges are degenerate (the caller falls back to :func:`signal_quantum`).
+    """
+    from physioex.data.readers.edf import _unit_scale_to_uv
+
+    indices = getattr(resolved, "_indices", ()) or ()
+    if not indices:
+        return None
+    try:
+        with dataset._open_edf(spec) as f:
+            steps = []
+            for i in indices:
+                dr = float(f.getDigitalMaximum(i)) - float(f.getDigitalMinimum(i))
+                pr = float(f.getPhysicalMaximum(i)) - float(f.getPhysicalMinimum(i))
+                if dr == 0 or pr == 0:
+                    return None
+                steps.append(
+                    abs(pr / dr) * _unit_scale_to_uv(f.getPhysicalDimension(i))
+                )
+    except Exception:  # noqa: BLE001
+        return None
+    return float(min(steps)) if steps else None
+
+
+#: Content gate (§5.5): a belt whose breathing band (0.1-0.5 Hz) holds less than this share of the
+#: power is flat; a PPG whose pulse peak (0.7-2.5 Hz) stands less than this many times above the
+#: median power of 0.5-3 Hz is flat. Measured on probed nights: live belts >= 0.285, dead <= 0.17;
+#: live PPG >= 5.9, dead about 1.1. The gate needs at least ``CONTENT_MIN_S`` of window.
+CONTENT_RESP_SHARE = 0.2
+CONTENT_PULSE_PROM = 2.0
+CONTENT_MIN_S = 600.0
+
+
+def breathing_share(x: np.ndarray, fs: float) -> float:
+    """Share of the power in 0.1-0.5 Hz (between 0.02 Hz and Nyquist), Welch with 120-s segments."""
+    x = np.asarray(x, dtype=np.float64)
+    x = x - x.mean()
+    f, p = welch(x, fs=fs, nperseg=min(len(x), int(fs * 120)))
+    tot = p[(f > 0.02) & (f < fs / 2)].sum()
+    return float(p[(f >= 0.1) & (f <= 0.5)].sum() / tot) if tot > 0 else 0.0
+
+
+def pulse_prominence(x: np.ndarray, fs: float) -> float:
+    """Peak power in 0.7-2.5 Hz over the median power in 0.5-3 Hz of the 0.5-5 Hz band-passed signal."""
+    x = np.asarray(x, dtype=np.float64)
+    sos = butter(4, [0.5, min(5.0, fs / 2 - 0.5)], btype="band", fs=fs, output="sos")
+    st = max(1, int(fs // 20))
+    y = sosfiltfilt(sos, x)[::st]
+    fe = fs / st
+    f, p = welch(y - y.mean(), fs=fe, nperseg=min(len(y), int(fe * 60)))
+    ref = np.median(p[(f >= 0.5) & (f <= 3.0)])
+    return float(p[(f >= 0.7) & (f <= 2.5)].max() / ref) if ref > 0 else 0.0
+
+
+def content_flat(channel: str, x: np.ndarray, fs: float) -> Optional[str]:
+    """Absent reason when a belt or PPG window carries no breathing / pulse, else None."""
+    if channel not in ("THX", "ABD", "PPG") or len(x) < CONTENT_MIN_S * fs:
+        return None
+    x = np.nan_to_num(np.asarray(x, dtype=np.float64))
+    if channel == "PPG":
+        v = pulse_prominence(x, fs)
+        return f"flat_content=pulse{v:.2f}" if v < CONTENT_PULSE_PROM else None
+    v = breathing_share(x, fs)
+    return f"flat_content=resp{v:.3f}" if v < CONTENT_RESP_SHARE else None
 
 
 def highpass(
@@ -366,7 +436,11 @@ def cardioresp_clean_outputs(
         y = clean_cardioresp(raw, fs, ch, window, mains, scale=False)
         gain = physical_gain(ch, hdr)
         a, b = window_bounds(len(raw), fs, window)
-        q = signal_quantum(np.asarray(raw)[a:b])
+        why = content_flat(ch, np.asarray(raw)[a:b], fs)
+        if why:
+            out[ch] = ChannelSignal(None, fs, absent=why)
+            continue
+        q = header_quantum(dataset, spec, rc) or signal_quantum(np.asarray(raw)[a:b])
         out[ch] = ChannelSignal(
             robust_scale(y, clip[ch]),
             fs,
