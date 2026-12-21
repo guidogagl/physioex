@@ -77,8 +77,9 @@ logger = logging.getLogger(__name__)
 FLAT_STD = 1e-3
 FLAT_EPOCH_FRAC = 0.20
 #: Flat threshold in quantisation steps of the source signal (see :func:`flat_check`). Half a
-#: step: an epoch that at most toggles between two neighbouring levels is flat. One step drops
-#: coarsely quantised belts that still carry breathing (8-bit SHHS belts).
+#: step: a signal confined to two neighbouring levels has std sqrt(p(1-p)) steps, below 0.5
+#: unless it splits its time exactly evenly; noise over three or more levels can exceed it.
+#: One step drops coarsely quantised belts that still carry breathing (8-bit SHHS belts).
 FLAT_LSB = 0.5
 #: Name of the flat rule, recorded in the index provenance.
 FLAT_RULE = "lsb-0.5"
