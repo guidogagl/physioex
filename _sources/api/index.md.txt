@@ -36,7 +36,6 @@ on-disk cache, EDF/annotation readers and sleep-event helpers.
    physioex.data.ChebyshevLowpass
    physioex.data.PhysicalScale
    physioex.data.XSleepNetSpectrogram
-   physioex.data.steps.JonesECGPreprocess
    physioex.data.get_preset
    physioex.data.available_presets
    physioex.data.get_label_transform
@@ -67,25 +66,16 @@ Datasets are resolved by name from the registry:
 
 ## `physioex.models`
 
-Foundation encoders (a uniform `(B, L, C, T) -> (B, L, D)` wrapper around
-heterogeneous pretrained backbones), embedding/pretrained helpers, and the
-classic sleep-staging architectures.
+Embedding/pretrained helpers and the classic sleep-staging architectures. The
+foundation encoders moved to
+[physioex-zoo](https://xmai-lab.github.io/physioex-model-zoo/foundation.html) in
+2.2.0; their old names raise `ModelRemovedError`.
 
 ```{eval-rst}
 .. autosummary::
    :toctree: _generated
    :nosignatures:
 
-   physioex.models.FoundationEncoder
-   physioex.models.CBraModEncoder
-   physioex.models.BENDREncoder
-   physioex.models.LaBraMEncoder
-   physioex.models.BIOTEncoder
-   physioex.models.SleepFMEncoder
-   physioex.models.TFCEncoder
-   physioex.models.REVEEncoder
-   physioex.models.SJEEncoder
-   physioex.models.NeuroLMEncoder
    physioex.models.load_from_pretrained
    physioex.models.pretrained.list_pretrained
    physioex.models.extract_embeddings
@@ -93,7 +83,7 @@ classic sleep-staging architectures.
    physioex.models.linear_probe
 ```
 
-Classic architectures:
+Classic architectures (deprecated, frozen for the 4rooms pretrained entries):
 
 ```{eval-rst}
 .. autosummary::
@@ -106,16 +96,24 @@ Classic architectures:
    physioex.models.sleeptransformer.SleepTransformer
 ```
 
-Cardiorespiratory architectures (whole-night models with published weights):
+Contracts for model packages (C2-C4, see the Models page):
 
 ```{eval-rst}
 .. autosummary::
    :toctree: _generated
    :nosignatures:
 
-   physioex.models.wav2sleep.Wav2Sleep
-   physioex.models.sleepppgnet.SleepPPGNet
-   physioex.models.jones_ecg.JonesECGNet
+   physioex.models.protocol.InputSpec
+   physioex.models.protocol.SleepStager
+   physioex.models.registry.ModelEntry
+   physioex.models.registry.plugins
+   physioex.models.registry.resolve
+   physioex.models.checkpoint.ModelConfig
+   physioex.models.checkpoint.check_cache_compat
+   physioex.models.checkpoint.CacheCompatError
+   physioex.models.checkpoint.CacheNotIndexedError
+   physioex.models.pretrained.ModelRemovedError
+   physioex.data.cache_v2.reindex.reindex
 ```
 
 ## `physioex.train`
@@ -130,6 +128,11 @@ statistics helpers, pluggable logging, and the three console-script entry points
 
    physioex.train.trainer.Trainer
    physioex.train.trainer.seed_everything
+   physioex.train.recipe.Recipe
+   physioex.train.recipe.DefaultRecipe
+   physioex.train.engine.fit
+   physioex.train.engine.TrainResult
+   physioex.train.engine.evaluate_recipe
    physioex.train.multidevicetrainer.Trainer
    physioex.train.logger.Logger
    physioex.train.logger.NoOpLogger

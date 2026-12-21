@@ -54,7 +54,7 @@
     <link rel="index" title="Index" href="../../genindex.html" />
     <link rel="search" title="Search" href="../../search.html" />
     <link rel="next" title="Visualization" href="../viz.html" />
-    <link rel="prev" title="SleepPPGNet (Kotzen et al., 2023) — replica weights" href="../train/networks/sleepppgnet.html" />
+    <link rel="prev" title="Bring your own model" href="../tutorials/bring_your_own_model.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
@@ -355,11 +355,10 @@
 <li class="toctree-l1 has-children"><a class="reference internal" href="../train/networks.html">Model architectures</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="../train/networks/chambon2018.html"><code class="docutils literal notranslate"><span class="pre">Chambon2018</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="../train/networks/protosleepnet.html"><code class="docutils literal notranslate"><span class="pre">ProtoSleepNet</span></code> and <code class="docutils literal notranslate"><span class="pre">ProtoSleepTransformer</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="../train/networks/wav2sleep.html"><code class="docutils literal notranslate"><span class="pre">Wav2Sleep</span></code> (Carter &amp; Tarassenko, 2024)</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../train/networks/jones_ecg.html"><code class="docutils literal notranslate"><span class="pre">JonesECGNet</span></code> (Jones, Itti &amp; Sheth, 2024)</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../train/networks/sleepppgnet.html"><code class="docutils literal notranslate"><span class="pre">SleepPPGNet</span></code> (Kotzen et al., 2023) — replica weights</a></li>
 </ul>
 </details></li>
+<li class="toctree-l1"><a class="reference internal" href="../models.html">Models</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../tutorials/bring_your_own_model.html">Bring your own model</a></li>
 <li class="toctree-l1 current active"><a class="current reference internal" href="#">Explain Module</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../viz.html">Visualization</a></li>
 </ul>
@@ -424,8 +423,9 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="explain-module">
 <h1>Explain Module<a class="headerlink" href="#explain-module" title="Link to this heading">#</a></h1>
-<p>PhysioEx ships an explainability (XAI) toolkit for sleep-staging and
-foundation models, organized under <code class="docutils literal notranslate"><span class="pre">physioex.explain</span></code>: three core families
+<p>PhysioEx ships an explainability (XAI) toolkit for sleep-staging models and
+embedding encoders (such as the foundation encoders of
+<a class="reference external" href="https://xmai-lab.github.io/physioex-model-zoo/foundation.html">physioex-zoo</a>), organized under <code class="docutils literal notranslate"><span class="pre">physioex.explain</span></code>: three core families
 (post-hoc gradients, foundational/concept, prototypes) plus an optional
 Layer-wise Relevance Propagation family (<code class="docutils literal notranslate"><span class="pre">explain</span></code> extra). For
 the full class diagram see the
@@ -454,7 +454,8 @@ call signatures of each attributor before use.</p>
 </section>
 <section id="foundational-explainability-physioex-explain-foundational">
 <span id="foundational-explainability--physioexexplainfoundational"></span><h2>Foundational explainability — <code class="docutils literal notranslate"><span class="pre">physioex.explain.foundational</span></code><a class="headerlink" href="#foundational-explainability-physioex-explain-foundational" title="Link to this heading">#</a></h2>
-<p>Concept-level analysis of foundation-model embeddings:</p>
+<p>Concept-level analysis of the embeddings of any encoder with <code class="docutils literal notranslate"><span class="pre">encode</span></code> (the
+foundation encoders are in physioex-zoo; physioex does not import it):</p>
 <ul class="simple">
 <li><p><strong>Conceptual Spectral Decomposition</strong>: <code class="docutils literal notranslate"><span class="pre">ConceptualSpectralDecomposition</span></code>
 (<code class="docutils literal notranslate"><span class="pre">csd.py</span></code>) decomposes embeddings over interpretable spectral concepts and
@@ -606,12 +607,12 @@ families.</p>
                   
 <div class="prev-next-area">
     <a class="left-prev"
-       href="../train/networks/sleepppgnet.html"
+       href="../tutorials/bring_your_own_model.html"
        title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">previous</p>
-        <p class="prev-next-title"><code class="docutils literal notranslate"><span class="pre">SleepPPGNet</span></code> (Kotzen et al., 2023) — replica weights</p>
+        <p class="prev-next-title">Bring your own model</p>
       </div>
     </a>
     <a class="right-next"

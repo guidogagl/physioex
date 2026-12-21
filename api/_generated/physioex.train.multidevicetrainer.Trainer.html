@@ -54,7 +54,7 @@
     <link rel="index" title="Index" href="../../genindex.html" />
     <link rel="search" title="Search" href="../../search.html" />
     <link rel="next" title="physioex.train.logger.Logger" href="physioex.train.logger.Logger.html" />
-    <link rel="prev" title="physioex.train.trainer.seed_everything" href="physioex.train.trainer.seed_everything.html" />
+    <link rel="prev" title="physioex.train.engine.evaluate_recipe" href="physioex.train.engine.evaluate_recipe.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
   <meta name="docsearch:version" content="" />
@@ -369,7 +369,6 @@
 <li class="toctree-l1"><a class="reference internal" href="physioex.data.ChebyshevLowpass.html">physioex.data.ChebyshevLowpass</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.data.PhysicalScale.html">physioex.data.PhysicalScale</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.data.XSleepNetSpectrogram.html">physioex.data.XSleepNetSpectrogram</a></li>
-<li class="toctree-l1"><a class="reference internal" href="physioex.data.steps.JonesECGPreprocess.html">physioex.data.steps.JonesECGPreprocess</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.data.get_preset.html">physioex.data.get_preset</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.data.available_presets.html">physioex.data.available_presets</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.data.get_label_transform.html">physioex.data.get_label_transform</a></li>
@@ -391,16 +390,6 @@
 <li class="toctree-l1"><a class="reference internal" href="physioex.data.datasets.available_datasets.html">physioex.data.datasets.available_datasets</a></li>
 </ul>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.FoundationEncoder.html">physioex.models.FoundationEncoder</a></li>
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.CBraModEncoder.html">physioex.models.CBraModEncoder</a></li>
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.BENDREncoder.html">physioex.models.BENDREncoder</a></li>
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.LaBraMEncoder.html">physioex.models.LaBraMEncoder</a></li>
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.BIOTEncoder.html">physioex.models.BIOTEncoder</a></li>
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.SleepFMEncoder.html">physioex.models.SleepFMEncoder</a></li>
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.TFCEncoder.html">physioex.models.TFCEncoder</a></li>
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.REVEEncoder.html">physioex.models.REVEEncoder</a></li>
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.SJEEncoder.html">physioex.models.SJEEncoder</a></li>
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.NeuroLMEncoder.html">physioex.models.NeuroLMEncoder</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.models.load_from_pretrained.html">physioex.models.load_from_pretrained</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.models.pretrained.list_pretrained.html">physioex.models.pretrained.list_pretrained</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.models.extract_embeddings.html">physioex.models.extract_embeddings</a></li>
@@ -414,13 +403,26 @@
 <li class="toctree-l1"><a class="reference internal" href="physioex.models.sleeptransformer.SleepTransformer.html">physioex.models.sleeptransformer.SleepTransformer</a></li>
 </ul>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.wav2sleep.Wav2Sleep.html">physioex.models.wav2sleep.Wav2Sleep</a></li>
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.sleepppgnet.SleepPPGNet.html">physioex.models.sleepppgnet.SleepPPGNet</a></li>
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.jones_ecg.JonesECGNet.html">physioex.models.jones_ecg.JonesECGNet</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.models.protocol.InputSpec.html">physioex.models.protocol.InputSpec</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.models.protocol.SleepStager.html">physioex.models.protocol.SleepStager</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.models.registry.ModelEntry.html">physioex.models.registry.ModelEntry</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.models.registry.plugins.html">physioex.models.registry.plugins</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.models.registry.resolve.html">physioex.models.registry.resolve</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.models.checkpoint.ModelConfig.html">physioex.models.checkpoint.ModelConfig</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.models.checkpoint.check_cache_compat.html">physioex.models.checkpoint.check_cache_compat</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.models.checkpoint.CacheCompatError.html">physioex.models.checkpoint.CacheCompatError</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.models.checkpoint.CacheNotIndexedError.html">physioex.models.checkpoint.CacheNotIndexedError</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.models.pretrained.ModelRemovedError.html">physioex.models.pretrained.ModelRemovedError</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.data.cache_v2.reindex.reindex.html">physioex.data.cache_v2.reindex.reindex</a></li>
 </ul>
 <ul class="current nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="physioex.train.trainer.Trainer.html">physioex.train.trainer.Trainer</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.train.trainer.seed_everything.html">physioex.train.trainer.seed_everything</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.train.recipe.Recipe.html">physioex.train.recipe.Recipe</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.train.recipe.DefaultRecipe.html">physioex.train.recipe.DefaultRecipe</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.train.engine.fit.html">physioex.train.engine.fit</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.train.engine.TrainResult.html">physioex.train.engine.TrainResult</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.train.engine.evaluate_recipe.html">physioex.train.engine.evaluate_recipe</a></li>
 <li class="toctree-l1 current active"><a class="current reference internal" href="#">physioex.train.multidevicetrainer.Trainer</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.train.logger.Logger.html">physioex.train.logger.Logger</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.train.logger.NoOpLogger.html">physioex.train.logger.NoOpLogger</a></li>
@@ -552,21 +554,69 @@
 <tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">evaluate</span></code>(model, dataset[, metrics, ...])</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_checkpoint</span></code>(model, path[, optimizer])</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">fit</span></code>(model, dataset[, recipe, loss, ...])</p></td>
+<td><p>Step-engine training (C5); returns a <a class="reference internal" href="physioex.train.engine.TrainResult.html#physioex.train.engine.TrainResult" title="physioex.train.engine.TrainResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">TrainResult</span></code></a>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_checkpoint</span></code>(model, path[, optimizer])</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">save_checkpoint</span></code>(model, path[, epoch, optimizer])</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">save_checkpoint</span></code>(model, path[, epoch, optimizer])</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">train</span></code>(model, dataset[, checkpoint_path, ...])</p></td>
-<td><p></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#physioex.train.multidevicetrainer.Trainer.train" title="physioex.train.multidevicetrainer.Trainer.train"><code class="xref py py-obj docutils literal notranslate"><span class="pre">train</span></code></a>(model, dataset[, checkpoint_path, ...])</p></td>
+<td><p>DDP training (legacy epoch loop).</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">voting_evaluate</span></code>(model, dataset[, L, ...])</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">voting_evaluate</span></code>(model, dataset[, L, ...])</p></td>
 <td><p>Evaluate using sliding-window voting over full-night sequences.</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<dl class="py method">
+<dt class="sig sig-object py" id="physioex.train.multidevicetrainer.Trainer.train">
+<em class="property"><span class="pre">static</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">train</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dataset</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">checkpoint_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_epochs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">loss</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">CrossEntropyLoss()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">optimizer</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scheduler</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">valid_interval_ratio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">train_batch_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">32</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">eval_batch_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_workers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pin_memory</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prefetch_factor</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">persistent_workers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fold</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">gpu_ids</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'all'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log_device</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">logger</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'tensorboard'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tags</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log_graph</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log_hist_every</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log_confusion_matrix</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">accumulate_grad_batches</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recipe</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">engine_kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/physioex/train/multidevicetrainer.html#Trainer.train"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#physioex.train.multidevicetrainer.Trainer.train" title="Link to this definition">#</a></dt>
+<dd><p>DDP training (legacy epoch loop).</p>
+<p>A <code class="docutils literal notranslate"><span class="pre">recipe</span></code> or step-engine arguments (<code class="docutils literal notranslate"><span class="pre">max_steps</span></code>, <code class="docutils literal notranslate"><span class="pre">val_every</span></code>, <code class="docutils literal notranslate"><span class="pre">patience</span></code>,
+<code class="docutils literal notranslate"><span class="pre">suspend_minutes</span></code>, <code class="docutils literal notranslate"><span class="pre">resume</span></code>, … see <code class="docutils literal notranslate"><span class="pre">SingleDeviceTrainer.fit</span></code>) run the step engine
+on one device: with exactly one GPU in <code class="docutils literal notranslate"><span class="pre">gpu_ids</span></code> the call goes to
+<code class="docutils literal notranslate"><span class="pre">SingleDeviceTrainer.train</span></code> on that GPU. The step engine does not run under DDP in
+physioex 2.2; with several GPUs this raises <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>model</strong> (<a class="reference external" href="https://docs.pytorch.org/docs/stable/generated/torch.nn.Module.html#torch.nn.Module" title="(in PyTorch v2.16)"><em>Module</em></a>)</p></li>
+<li><p><strong>dataset</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><em>Any</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><em>Tuple</em></a><em>[</em><a class="reference external" href="https://docs.pytorch.org/docs/stable/utils/data.html#torch.utils.data.DataLoader" title="(in PyTorch v2.16)"><em>DataLoader</em></a><em>, </em><a class="reference external" href="https://docs.pytorch.org/docs/stable/utils/data.html#torch.utils.data.DataLoader" title="(in PyTorch v2.16)"><em>DataLoader</em></a><em>]</em>)</p></li>
+<li><p><strong>checkpoint_path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p></li>
+<li><p><strong>max_epochs</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>)</p></li>
+<li><p><strong>loss</strong> (<a class="reference external" href="https://docs.pytorch.org/docs/stable/generated/torch.nn.Module.html#torch.nn.Module" title="(in PyTorch v2.16)"><em>Module</em></a>)</p></li>
+<li><p><strong>optimizer</strong> (<a class="reference external" href="https://docs.pytorch.org/docs/stable/optim.html#torch.optim.Optimizer" title="(in PyTorch v2.16)"><em>Optimizer</em></a>)</p></li>
+<li><p><strong>scheduler</strong> (<em>_LRScheduler</em>)</p></li>
+<li><p><strong>valid_interval_ratio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>)</p></li>
+<li><p><strong>train_batch_size</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>)</p></li>
+<li><p><strong>eval_batch_size</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>)</p></li>
+<li><p><strong>num_workers</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>)</p></li>
+<li><p><strong>pin_memory</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>)</p></li>
+<li><p><strong>prefetch_factor</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>)</p></li>
+<li><p><strong>persistent_workers</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>)</p></li>
+<li><p><strong>fold</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>)</p></li>
+<li><p><strong>gpu_ids</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><em>List</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>]</em>)</p></li>
+<li><p><strong>log_device</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>)</p></li>
+<li><p><strong>logger</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p></li>
+<li><p><strong>log_dir</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p></li>
+<li><p><strong>run_name</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p></li>
+<li><p><strong>tags</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><em>List</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>] </em><em>| </em><em>None</em>)</p></li>
+<li><p><strong>log_graph</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>)</p></li>
+<li><p><strong>log_hist_every</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>)</p></li>
+<li><p><strong>log_confusion_matrix</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>)</p></li>
+<li><p><strong>accumulate_grad_batches</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.pytorch.org/docs/stable/generated/torch.nn.Module.html#torch.nn.Module" title="(in PyTorch v2.16)"><em>Module</em></a></p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 </section>
@@ -582,12 +632,12 @@
                   
 <div class="prev-next-area">
     <a class="left-prev"
-       href="physioex.train.trainer.seed_everything.html"
+       href="physioex.train.engine.evaluate_recipe.html"
        title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">previous</p>
-        <p class="prev-next-title">physioex.train.trainer.seed_everything</p>
+        <p class="prev-next-title">physioex.train.engine.evaluate_recipe</p>
       </div>
     </a>
     <a class="right-next"
@@ -620,6 +670,7 @@
     <ul class="visible nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#physioex.train.multidevicetrainer.Trainer"><code class="docutils literal notranslate"><span class="pre">Trainer</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#physioex.train.multidevicetrainer.Trainer.__init__"><code class="docutils literal notranslate"><span class="pre">Trainer.__init__()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#physioex.train.multidevicetrainer.Trainer.train"><code class="docutils literal notranslate"><span class="pre">Trainer.train()</span></code></a></li>
 </ul>
 </li>
 </ul>

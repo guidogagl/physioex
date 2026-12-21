@@ -1,0 +1,6 @@
+﻿physioex.models.registry.resolve
+================================
+
+.. currentmodule:: physioex.models.registry
+
+.. autofunction:: resolve

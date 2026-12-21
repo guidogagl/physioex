@@ -53,7 +53,7 @@
     <link rel="icon" href="../../_static/logo_bar.svg"/>
     <link rel="index" title="Index" href="../../genindex.html" />
     <link rel="search" title="Search" href="../../search.html" />
-    <link rel="next" title="physioex.models.FoundationEncoder" href="physioex.models.FoundationEncoder.html" />
+    <link rel="next" title="physioex.models.load_from_pretrained" href="physioex.models.load_from_pretrained.html" />
     <link rel="prev" title="physioex.data.datasets.get_dataset" href="physioex.data.datasets.get_dataset.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
@@ -369,7 +369,6 @@
 <li class="toctree-l1"><a class="reference internal" href="physioex.data.ChebyshevLowpass.html">physioex.data.ChebyshevLowpass</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.data.PhysicalScale.html">physioex.data.PhysicalScale</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.data.XSleepNetSpectrogram.html">physioex.data.XSleepNetSpectrogram</a></li>
-<li class="toctree-l1"><a class="reference internal" href="physioex.data.steps.JonesECGPreprocess.html">physioex.data.steps.JonesECGPreprocess</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.data.get_preset.html">physioex.data.get_preset</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.data.available_presets.html">physioex.data.available_presets</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.data.get_label_transform.html">physioex.data.get_label_transform</a></li>
@@ -391,16 +390,6 @@
 <li class="toctree-l1 current active"><a class="current reference internal" href="#">physioex.data.datasets.available_datasets</a></li>
 </ul>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.FoundationEncoder.html">physioex.models.FoundationEncoder</a></li>
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.CBraModEncoder.html">physioex.models.CBraModEncoder</a></li>
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.BENDREncoder.html">physioex.models.BENDREncoder</a></li>
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.LaBraMEncoder.html">physioex.models.LaBraMEncoder</a></li>
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.BIOTEncoder.html">physioex.models.BIOTEncoder</a></li>
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.SleepFMEncoder.html">physioex.models.SleepFMEncoder</a></li>
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.TFCEncoder.html">physioex.models.TFCEncoder</a></li>
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.REVEEncoder.html">physioex.models.REVEEncoder</a></li>
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.SJEEncoder.html">physioex.models.SJEEncoder</a></li>
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.NeuroLMEncoder.html">physioex.models.NeuroLMEncoder</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.models.load_from_pretrained.html">physioex.models.load_from_pretrained</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.models.pretrained.list_pretrained.html">physioex.models.pretrained.list_pretrained</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.models.extract_embeddings.html">physioex.models.extract_embeddings</a></li>
@@ -414,13 +403,26 @@
 <li class="toctree-l1"><a class="reference internal" href="physioex.models.sleeptransformer.SleepTransformer.html">physioex.models.sleeptransformer.SleepTransformer</a></li>
 </ul>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.wav2sleep.Wav2Sleep.html">physioex.models.wav2sleep.Wav2Sleep</a></li>
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.sleepppgnet.SleepPPGNet.html">physioex.models.sleepppgnet.SleepPPGNet</a></li>
-<li class="toctree-l1"><a class="reference internal" href="physioex.models.jones_ecg.JonesECGNet.html">physioex.models.jones_ecg.JonesECGNet</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.models.protocol.InputSpec.html">physioex.models.protocol.InputSpec</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.models.protocol.SleepStager.html">physioex.models.protocol.SleepStager</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.models.registry.ModelEntry.html">physioex.models.registry.ModelEntry</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.models.registry.plugins.html">physioex.models.registry.plugins</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.models.registry.resolve.html">physioex.models.registry.resolve</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.models.checkpoint.ModelConfig.html">physioex.models.checkpoint.ModelConfig</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.models.checkpoint.check_cache_compat.html">physioex.models.checkpoint.check_cache_compat</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.models.checkpoint.CacheCompatError.html">physioex.models.checkpoint.CacheCompatError</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.models.checkpoint.CacheNotIndexedError.html">physioex.models.checkpoint.CacheNotIndexedError</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.models.pretrained.ModelRemovedError.html">physioex.models.pretrained.ModelRemovedError</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.data.cache_v2.reindex.reindex.html">physioex.data.cache_v2.reindex.reindex</a></li>
 </ul>
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="physioex.train.trainer.Trainer.html">physioex.train.trainer.Trainer</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.train.trainer.seed_everything.html">physioex.train.trainer.seed_everything</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.train.recipe.Recipe.html">physioex.train.recipe.Recipe</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.train.recipe.DefaultRecipe.html">physioex.train.recipe.DefaultRecipe</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.train.engine.fit.html">physioex.train.engine.fit</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.train.engine.TrainResult.html">physioex.train.engine.TrainResult</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physioex.train.engine.evaluate_recipe.html">physioex.train.engine.evaluate_recipe</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.train.multidevicetrainer.Trainer.html">physioex.train.multidevicetrainer.Trainer</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.train.logger.Logger.html">physioex.train.logger.Logger</a></li>
 <li class="toctree-l1"><a class="reference internal" href="physioex.train.logger.NoOpLogger.html">physioex.train.logger.NoOpLogger</a></li>
@@ -560,11 +562,11 @@
       </div>
     </a>
     <a class="right-next"
-       href="physioex.models.FoundationEncoder.html"
+       href="physioex.models.load_from_pretrained.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">physioex.models.FoundationEncoder</p>
+        <p class="prev-next-title">physioex.models.load_from_pretrained</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>

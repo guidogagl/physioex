@@ -1,0 +1,6 @@
+﻿physioex.train.engine.fit
+=========================
+
+.. currentmodule:: physioex.train.engine
+
+.. autofunction:: fit

@@ -1,0 +1,6 @@
+﻿physioex.data.cache\_v2.reindex.reindex
+=======================================
+
+.. currentmodule:: physioex.data.cache_v2.reindex
+
+.. autofunction:: reindex

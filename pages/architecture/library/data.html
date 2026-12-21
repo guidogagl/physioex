@@ -472,12 +472,13 @@ lazy, content-addressed pipeline. Source: <code class="docutils literal notransl
     _NSRRBaseDataset &lt;|-- CFSDataset
     _NSRRBaseDataset &lt;|-- CHATDataset
     _NSRRBaseDataset &lt;|-- ABCDataset
+    _NSRRBaseDataset &lt;|-- PATSDataset
     BasePhysioDataset &lt;|-- MNCDataset
     MultiDataset o-- &quot;N&quot; BasePhysioDataset
     BasePhysioDataset ..&gt; SubjectSpec : yields
-    </pre><p>The 19 concrete datasets are resolved by name from a string registry in
+    </pre><p>The 20 concrete datasets are resolved by name from a string registry in
 <code class="docutils literal notranslate"><span class="pre">physioex/data/datasets/__init__.py</span></code> (<code class="docutils literal notranslate"><span class="pre">get_dataset(name)</span></code> / <code class="docutils literal notranslate"><span class="pre">available_datasets()</span></code>);
-keys: <code class="docutils literal notranslate"><span class="pre">hmc,</span> <span class="pre">sleepedf,</span> <span class="pre">dcsm,</span> <span class="pre">mesa,</span> <span class="pre">mros,</span> <span class="pre">hpap,</span> <span class="pre">ccshs,</span> <span class="pre">cfs,</span> <span class="pre">abc,</span> <span class="pre">mnc,</span> <span class="pre">chat,</span> <span class="pre">wsc,</span> <span class="pre">mass,</span> <span class="pre">alzheimers,</span> <span class="pre">parkinsons,</span> <span class="pre">shhs,</span> <span class="pre">stages,</span> <span class="pre">hsp_challenge,</span> <span class="pre">hsp_i0003</span></code>.</p>
+keys: <code class="docutils literal notranslate"><span class="pre">hmc,</span> <span class="pre">sleepedf,</span> <span class="pre">dcsm,</span> <span class="pre">mesa,</span> <span class="pre">mros,</span> <span class="pre">hpap,</span> <span class="pre">ccshs,</span> <span class="pre">cfs,</span> <span class="pre">abc,</span> <span class="pre">mnc,</span> <span class="pre">pats,</span> <span class="pre">chat,</span> <span class="pre">wsc,</span> <span class="pre">mass,</span> <span class="pre">alzheimers,</span> <span class="pre">parkinsons,</span> <span class="pre">shhs,</span> <span class="pre">stages,</span> <span class="pre">hsp_challenge,</span> <span class="pre">hsp_i0003</span></code>.</p>
 <section id="legacy-deprecated">
 <h3>Legacy (deprecated)<a class="headerlink" href="#legacy-deprecated" title="Link to this heading">#</a></h3>
 <pre  class="mermaid">

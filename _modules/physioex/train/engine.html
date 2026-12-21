@@ -1,0 +1,1145 @@
+
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../../../" data-theme="light">
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>physioex.train.engine &#8212; PhysioEx</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "light";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "light";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../../../_static/styles/theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+<link href="../../../_static/styles/pydata-sphinx-theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/mystnb.4510f1fc1dee50b3e5859aac5469c37c29e427902b24a333a5f9fcb2f0b3ac41.css" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/plot_directive.css" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/custom.css?v=885a8570" />
+  
+  <!-- So that users can add custom icons -->
+  <script src="../../../_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
+<link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
+
+    <script src="../../../_static/documentation_options.js?v=5929fcd5"></script>
+    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../../../_static/copybutton.js?v=f281be69"></script>
+    <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
+    <script type="module" src="https://cdn.jsdelivr.net/npm/mermaid@11.4.0/dist/mermaid.esm.min.mjs"></script>
+    <script type="module" src="https://cdn.jsdelivr.net/npm/@mermaid-js/layout-elk@0.1.4/dist/mermaid-layout-elk.esm.min.mjs"></script>
+    <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.4.0/dist/mermaid.esm.min.mjs";import elkLayouts from "https://cdn.jsdelivr.net/npm/@mermaid-js/layout-elk@0.1.4/dist/mermaid-layout-elk.esm.min.mjs";mermaid.registerLayoutLoaders(elkLayouts);mermaid.initialize({startOnLoad:false});</script>
+    <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+    <script type="module">
+import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.4.0/dist/mermaid.esm.min.mjs";
+window.addEventListener("load", () => mermaid.run());
+</script>
+    <script>DOCUMENTATION_OPTIONS.pagename = '_modules/physioex/train/engine';</script>
+    <link rel="icon" href="../../../_static/logo_bar.svg"/>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="" />
+  </head>
+  
+  
+  <body data-bs-spy="scroll" data-bs-target=".bd-toc-nav" data-offset="180" data-bs-root-margin="0px 0px -60%" data-default-mode="light">
+
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../../../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../../../index.html">
+  
+  
+  
+  
+  
+    
+    
+    
+    <img src="../../../_static/logo_bar.svg" class="logo__image only-light" alt="PhysioEx - Home"/>
+    <img src="../../../_static/logo_bar.svg" class="logo__image only-dark pst-js-only" alt="PhysioEx - Home"/>
+  
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../pages/user_guide.html">
+    User Guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../related/index.html">
+    Related Works
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../api/index.html">
+    API Reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../pages/contribute.html">
+    Contributing to PhysioEx
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="Light"></i>
+  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="Dark"></i>
+  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+</button></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/guidogagl/physioex" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">GitHub</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://guidogagl.github.io/" title="Website" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-globe fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">Website</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+        
+      
+      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar hide-on-wide">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../pages/user_guide.html">
+    User Guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../related/index.html">
+    Related Works
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../api/index.html">
+    API Reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../pages/contribute.html">
+    Contributing to PhysioEx
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="Light"></i>
+  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="Dark"></i>
+  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+</button></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/guidogagl/physioex" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">GitHub</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://guidogagl.github.io/" title="Website" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-globe fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">Website</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../../../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-home"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../../index.html" class="nav-link">Module code</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">physioex.train.engine</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <h1>Source code for physioex.train.engine</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""Step-based training engine behind ``Trainer.fit`` and ``Trainer.train(recipe=...)`` (C5).</span>
+
+<span class="sd">One loop for every model; the model-specific part is a :class:`~physioex.train.recipe.Recipe`.</span>
+<span class="sd">It adds to the legacy epoch loop of ``Trainer.train``:</span>
+
+<span class="sd">- a budget in *units* (optimizer steps by default; a recipe's ``progress(batch)`` can count, for</span>
+<span class="sd">  example, labelled epochs seen) and validation every ``val_every`` units or at given thresholds;</span>
+<span class="sd">- model selection by validation loss, kappa or any callable, with ``patience`` / ``min_vals``,</span>
+<span class="sd">  an optional validation before the first step that competes for ``best.pt``;</span>
+<span class="sd">- a per-step learning-rate schedule (``lr_schedule(units_done, budget) -&gt; factor``) or a torch</span>
+<span class="sd">  scheduler stepped per step or per validation;</span>
+<span class="sd">- skipping updates with a non-finite gradient;</span>
+<span class="sd">- a wall-clock budget (``max_minutes``, over all resumed runs) and suspension (``suspend_minutes``</span>
+<span class="sd">  per process, or ``suspend_at_step``): ``last.pt`` holds model, optimizer, scheduler, recipe</span>
+<span class="sd">  state, counters, RNG states and the position in the data, so ``resume=True`` continues the</span>
+<span class="sd">  same trajectory (same batches, same random draws);</span>
+<span class="sd">- evaluation of the recipe's variants with voting over sliding windows.</span>
+
+<span class="sd">Files in ``checkpoint_path``: ``best.pt`` (state_dict of the selected model), ``last.pt``</span>
+<span class="sd">(training state) and ``metrics.jsonl`` (one record per validation).</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">,</span> <span class="n">Union</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">physioex.train.recipe</span><span class="w"> </span><span class="kn">import</span> <span class="n">batch_to_device</span><span class="p">,</span> <span class="n">iter_variants</span><span class="p">,</span> <span class="n">window_batch</span>
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"TrainResult"</span><span class="p">,</span> <span class="s2">"evaluate_recipe"</span><span class="p">,</span> <span class="s2">"fit"</span><span class="p">]</span>
+
+<span class="n">STATUS_COMPLETED</span> <span class="o">=</span> <span class="s2">"completed"</span>
+<span class="n">STATUS_EARLY_STOPPED</span> <span class="o">=</span> <span class="s2">"early_stopped"</span>
+<span class="n">STATUS_TIMEOUT</span> <span class="o">=</span> <span class="s2">"timeout"</span>
+<span class="n">STATUS_SUSPENDED</span> <span class="o">=</span> <span class="s2">"suspended"</span>
+
+
+<div class="viewcode-block" id="TrainResult">
+<a class="viewcode-back" href="../../../api/_generated/physioex.train.engine.TrainResult.html#physioex.train.engine.TrainResult">[docs]</a>
+<span class="nd">@dataclass</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">TrainResult</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Outcome of :func:`fit`.</span>
+
+<span class="sd">    ``status`` is ``"completed"`` (budget used), ``"early_stopped"`` (patience),</span>
+<span class="sd">    ``"timeout"`` (``max_minutes``) or ``"suspended"`` (``last.pt`` written; call again with</span>
+<span class="sd">    ``resume=True``).</span>
+<span class="sd">    """</span>
+
+    <span class="n">model</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span>
+    <span class="n">status</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">step</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">units</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">best_score</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span>
+    <span class="n">best_path</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+    <span class="n">last_path</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+    <span class="n">train_losses</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+    <span class="n">validations</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span></div>
+
+
+
+<span class="c1"># ----------------------------------------------------------------------------------------------</span>
+<span class="c1"># evaluation</span>
+<span class="c1"># ----------------------------------------------------------------------------------------------</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_night_length</span><span class="p">(</span><span class="n">batch</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span>
+
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">batch</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+        <span class="n">y</span> <span class="o">=</span> <span class="n">batch</span><span class="p">[</span><span class="s2">"labels"</span><span class="p">]</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">y</span> <span class="o">=</span> <span class="n">batch</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">y</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_metrics</span><span class="p">(</span><span class="n">yt</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">yp</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.metrics</span><span class="w"> </span><span class="kn">import</span> <span class="n">accuracy_score</span><span class="p">,</span> <span class="n">cohen_kappa_score</span><span class="p">,</span> <span class="n">f1_score</span>
+
+    <span class="k">if</span> <span class="n">yt</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"acc"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">),</span> <span class="s2">"kappa"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">),</span> <span class="s2">"macro_f1"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">)}</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"acc"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">accuracy_score</span><span class="p">(</span><span class="n">yt</span><span class="p">,</span> <span class="n">yp</span><span class="p">)),</span>
+        <span class="s2">"kappa"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">cohen_kappa_score</span><span class="p">(</span><span class="n">yt</span><span class="p">,</span> <span class="n">yp</span><span class="p">)),</span>
+        <span class="s2">"macro_f1"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">f1_score</span><span class="p">(</span><span class="n">yt</span><span class="p">,</span> <span class="n">yp</span><span class="p">,</span> <span class="n">average</span><span class="o">=</span><span class="s2">"macro"</span><span class="p">)),</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_loss_value</span><span class="p">(</span><span class="n">out</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">out</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span> <span class="k">else</span> <span class="n">out</span>
+
+
+<span class="nd">@torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">()</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_voted_logits</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">recipe</span><span class="p">,</span> <span class="n">batch</span><span class="p">,</span> <span class="n">variant</span><span class="p">,</span> <span class="n">L</span><span class="p">:</span> <span class="nb">int</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Voting over L offsets of whole-night windows: (logits (B, N, C), targets (B, N))."""</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="n">_night_length</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span>
+    <span class="n">window</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">recipe</span><span class="p">,</span> <span class="s2">"window"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">n</span> <span class="o">&lt;=</span> <span class="n">L</span><span class="p">:</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">recipe</span><span class="o">.</span><span class="n">forward</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">batch</span><span class="p">,</span> <span class="n">variant</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">recipe</span><span class="o">.</span><span class="n">predictions</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">batch</span><span class="p">,</span> <span class="n">variant</span><span class="p">)</span>
+    <span class="n">votes</span> <span class="o">=</span> <span class="n">counts</span> <span class="o">=</span> <span class="n">targets</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">for</span> <span class="n">o</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">L</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">window</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">wb</span><span class="p">,</span> <span class="n">k</span> <span class="o">=</span> <span class="n">window</span><span class="p">(</span><span class="n">batch</span><span class="p">,</span> <span class="n">o</span><span class="p">,</span> <span class="n">L</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">wb</span><span class="p">,</span> <span class="n">k</span> <span class="o">=</span> <span class="n">window_batch</span><span class="p">(</span><span class="n">batch</span><span class="p">,</span> <span class="n">o</span><span class="p">,</span> <span class="n">L</span><span class="p">,</span> <span class="n">n</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">k</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">recipe</span><span class="o">.</span><span class="n">forward</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">wb</span><span class="p">,</span> <span class="n">variant</span><span class="p">)</span>
+        <span class="n">lg</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">recipe</span><span class="o">.</span><span class="n">predictions</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">wb</span><span class="p">,</span> <span class="n">variant</span><span class="p">)</span>
+        <span class="n">B</span> <span class="o">=</span> <span class="n">lg</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">//</span> <span class="n">k</span>
+        <span class="n">lg</span> <span class="o">=</span> <span class="n">lg</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">k</span> <span class="o">*</span> <span class="n">L</span><span class="p">,</span> <span class="n">lg</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span><span class="o">.</span><span class="n">float</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">votes</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">votes</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">lg</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">device</span><span class="o">=</span><span class="n">lg</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
+            <span class="n">counts</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">lg</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
+        <span class="n">votes</span><span class="p">[:,</span> <span class="n">o</span> <span class="p">:</span> <span class="n">o</span> <span class="o">+</span> <span class="n">k</span> <span class="o">*</span> <span class="n">L</span><span class="p">]</span> <span class="o">+=</span> <span class="n">lg</span>
+        <span class="n">counts</span><span class="p">[:,</span> <span class="n">o</span> <span class="p">:</span> <span class="n">o</span> <span class="o">+</span> <span class="n">k</span> <span class="o">*</span> <span class="n">L</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="k">return</span> <span class="n">votes</span> <span class="o">/</span> <span class="n">counts</span><span class="o">.</span><span class="n">clamp</span><span class="p">(</span><span class="nb">min</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">unsqueeze</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">),</span> <span class="n">_targets</span><span class="p">(</span><span class="n">recipe</span><span class="p">,</span> <span class="n">batch</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_targets</span><span class="p">(</span><span class="n">recipe</span><span class="p">,</span> <span class="n">batch</span><span class="p">):</span>
+    <span class="n">fn</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">recipe</span><span class="p">,</span> <span class="s2">"targets"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">fn</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">fn</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span>
+
+    <span class="k">return</span> <span class="n">batch</span><span class="p">[</span><span class="s2">"labels"</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">batch</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="n">batch</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+
+
+<div class="viewcode-block" id="evaluate_recipe">
+<a class="viewcode-back" href="../../../api/_generated/physioex.train.engine.evaluate_recipe.html#physioex.train.engine.evaluate_recipe">[docs]</a>
+<span class="nd">@torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">()</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">evaluate_recipe</span><span class="p">(</span>
+    <span class="n">model</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">,</span>
+    <span class="n">recipe</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">data</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">,</span>
+    <span class="n">device</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"cpu"</span><span class="p">,</span>
+    <span class="n">voting_L</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">variants</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Evaluate ``model`` on ``data`` for the default and the recipe's variants.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        voting_L: with an int, each batch is a whole night and the logits are voted over sliding</span>
+<span class="sd">            windows of this length at every offset (``Trainer.voting_evaluate`` protocol);</span>
+<span class="sd">            ``None`` evaluates the batches as they are (tiled).</span>
+<span class="sd">        variants: ``True`` = default + ``recipe.eval_variants()``; ``False`` = default only;</span>
+<span class="sd">            a list of names = those.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        ``{variant: {"loss", "acc", "kappa", "macro_f1", "n"}}``. ``loss`` is the recipe loss</span>
+<span class="sd">        (tiled) or the cross-entropy of the voted logits (``recipe.loss_fn`` when it has one).</span>
+<span class="sd">    """</span>
+    <span class="n">device</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">(</span><span class="n">device</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">variants</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">:</span>
+        <span class="n">todo</span> <span class="o">=</span> <span class="n">iter_variants</span><span class="p">(</span><span class="n">recipe</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">variants</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
+        <span class="n">todo</span> <span class="o">=</span> <span class="n">iter_variants</span><span class="p">(</span><span class="n">recipe</span><span class="p">,</span> <span class="n">include</span><span class="o">=</span><span class="p">[</span><span class="s2">"default"</span><span class="p">])</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">todo</span> <span class="o">=</span> <span class="n">iter_variants</span><span class="p">(</span><span class="n">recipe</span><span class="p">,</span> <span class="n">include</span><span class="o">=</span><span class="p">[</span><span class="s2">"default"</span><span class="p">,</span> <span class="o">*</span><span class="n">variants</span><span class="p">])</span>
+    <span class="n">ce</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">recipe</span><span class="p">,</span> <span class="s2">"loss_fn"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">CrossEntropyLoss</span><span class="p">(</span><span class="n">ignore_index</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">was_training</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">training</span>
+    <span class="n">model</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+    <span class="n">results</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">variant</span> <span class="ow">in</span> <span class="n">todo</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">losses</span><span class="p">,</span> <span class="n">yt</span><span class="p">,</span> <span class="n">yp</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[],</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">batch</span> <span class="ow">in</span> <span class="n">data</span><span class="p">:</span>
+                <span class="n">batch</span> <span class="o">=</span> <span class="n">batch_to_device</span><span class="p">(</span><span class="n">batch</span><span class="p">,</span> <span class="n">device</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">voting_L</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">logits</span><span class="p">,</span> <span class="n">targets</span> <span class="o">=</span> <span class="n">_voted_logits</span><span class="p">(</span>
+                        <span class="n">model</span><span class="p">,</span> <span class="n">recipe</span><span class="p">,</span> <span class="n">batch</span><span class="p">,</span> <span class="n">variant</span><span class="p">,</span> <span class="n">voting_L</span>
+                    <span class="p">)</span>
+                    <span class="n">lv</span> <span class="o">=</span> <span class="n">ce</span><span class="p">(</span>
+                        <span class="n">logits</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">logits</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]),</span>
+                        <span class="n">targets</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">logits</span><span class="o">.</span><span class="n">device</span><span class="p">),</span>
+                    <span class="p">)</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">out</span> <span class="o">=</span> <span class="n">recipe</span><span class="o">.</span><span class="n">forward</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">batch</span><span class="p">,</span> <span class="n">variant</span><span class="p">)</span>
+                    <span class="n">lv</span> <span class="o">=</span> <span class="n">_loss_value</span><span class="p">(</span><span class="n">recipe</span><span class="o">.</span><span class="n">loss</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">batch</span><span class="p">))</span>
+                    <span class="n">logits</span><span class="p">,</span> <span class="n">targets</span> <span class="o">=</span> <span class="n">recipe</span><span class="o">.</span><span class="n">predictions</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">batch</span><span class="p">,</span> <span class="n">variant</span><span class="p">)</span>
+                <span class="n">losses</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">lv</span><span class="p">))</span>
+                <span class="n">t</span> <span class="o">=</span> <span class="n">targets</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">cpu</span><span class="p">()</span><span class="o">.</span><span class="n">numpy</span><span class="p">()</span>
+                <span class="n">p</span> <span class="o">=</span> <span class="n">logits</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">cpu</span><span class="p">()</span><span class="o">.</span><span class="n">numpy</span><span class="p">()</span>
+                <span class="n">m</span> <span class="o">=</span> <span class="n">t</span> <span class="o">&gt;=</span> <span class="mi">0</span>
+                <span class="n">yt</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="n">m</span><span class="p">])</span>
+                <span class="n">yp</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">p</span><span class="p">[</span><span class="n">m</span><span class="p">])</span>
+            <span class="n">res</span> <span class="o">=</span> <span class="n">_metrics</span><span class="p">(</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">yt</span><span class="p">)</span> <span class="k">if</span> <span class="n">yt</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">yp</span><span class="p">)</span> <span class="k">if</span> <span class="n">yp</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span>
+            <span class="p">)</span>
+            <span class="n">res</span><span class="p">[</span><span class="s2">"loss"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">losses</span><span class="p">))</span> <span class="k">if</span> <span class="n">losses</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">)</span>
+            <span class="n">res</span><span class="p">[</span><span class="s2">"n"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">yt</span><span class="p">))</span>
+            <span class="n">results</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">res</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">model</span><span class="o">.</span><span class="n">train</span><span class="p">(</span><span class="n">was_training</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">results</span></div>
+
+
+
+<span class="c1"># ----------------------------------------------------------------------------------------------</span>
+<span class="c1"># state helpers</span>
+<span class="c1"># ----------------------------------------------------------------------------------------------</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_rng_state</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+    <span class="n">st</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"torch"</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">get_rng_state</span><span class="p">(),</span>
+        <span class="s2">"numpy"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">get_state</span><span class="p">(),</span>
+        <span class="s2">"python"</span><span class="p">:</span> <span class="n">random</span><span class="o">.</span><span class="n">getstate</span><span class="p">(),</span>
+    <span class="p">}</span>
+    <span class="k">if</span> <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">is_available</span><span class="p">():</span>
+        <span class="n">st</span><span class="p">[</span><span class="s2">"cuda"</span><span class="p">]</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">get_rng_state_all</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">st</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_set_rng_state</span><span class="p">(</span><span class="n">st</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">torch</span><span class="o">.</span><span class="n">set_rng_state</span><span class="p">(</span><span class="n">st</span><span class="p">[</span><span class="s2">"torch"</span><span class="p">])</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">set_state</span><span class="p">(</span><span class="n">st</span><span class="p">[</span><span class="s2">"numpy"</span><span class="p">])</span>
+    <span class="n">random</span><span class="o">.</span><span class="n">setstate</span><span class="p">(</span><span class="n">st</span><span class="p">[</span><span class="s2">"python"</span><span class="p">])</span>
+    <span class="k">if</span> <span class="s2">"cuda"</span> <span class="ow">in</span> <span class="n">st</span> <span class="ow">and</span> <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">is_available</span><span class="p">():</span>
+        <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">set_rng_state_all</span><span class="p">(</span><span class="n">st</span><span class="p">[</span><span class="s2">"cuda"</span><span class="p">])</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_set_epoch</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">epoch</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">obj</span> <span class="ow">in</span> <span class="p">(</span>
+        <span class="n">data</span><span class="p">,</span>
+        <span class="nb">getattr</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="s2">"dataset"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+        <span class="nb">getattr</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="s2">"sampler"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+        <span class="nb">getattr</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="s2">"batch_sampler"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+    <span class="p">):</span>
+        <span class="n">fn</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="s2">"set_epoch"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">fn</span><span class="p">):</span>
+            <span class="n">fn</span><span class="p">(</span><span class="n">epoch</span><span class="p">)</span>
+            <span class="k">return</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_atomic_save</span><span class="p">(</span><span class="n">obj</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">tmp</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">name</span> <span class="o">+</span> <span class="s2">".tmp"</span><span class="p">)</span>
+    <span class="n">torch</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">tmp</span><span class="p">)</span>
+    <span class="n">os</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tmp</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_scorer</span><span class="p">(</span><span class="n">select</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]],</span> <span class="nb">float</span><span class="p">]]):</span>
+    <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">select</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">select</span>
+    <span class="k">if</span> <span class="n">select</span> <span class="o">==</span> <span class="s2">"loss"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="o">-</span><span class="n">m</span><span class="p">[</span><span class="s2">"loss"</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">select</span> <span class="o">==</span> <span class="s2">"kappa"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="n">m</span><span class="p">[</span><span class="s2">"kappa"</span><span class="p">]</span>
+    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"select must be 'loss', 'kappa' or a callable, got </span><span class="si">{</span><span class="n">select</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+
+
+<span class="c1"># ----------------------------------------------------------------------------------------------</span>
+<span class="c1"># fit</span>
+<span class="c1"># ----------------------------------------------------------------------------------------------</span>
+
+
+<div class="viewcode-block" id="fit">
+<a class="viewcode-back" href="../../../api/_generated/physioex.train.engine.fit.html#physioex.train.engine.fit">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span>
+    <span class="n">model</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">,</span>
+    <span class="n">train_data</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">,</span>
+    <span class="n">valid_data</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Iterable</span><span class="p">],</span>
+    <span class="n">recipe</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">checkpoint_path</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">],</span>
+    <span class="n">device</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"cpu"</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">optimizer</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">torch</span><span class="o">.</span><span class="n">optim</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">lr</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-3</span><span class="p">,</span>
+    <span class="n">weight_decay</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-5</span><span class="p">,</span>
+    <span class="n">adam_eps</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-8</span><span class="p">,</span>
+    <span class="n">scheduler</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">scheduler_interval</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"validation"</span><span class="p">,</span>
+    <span class="n">lr_schedule</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">max_epochs</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">max_steps</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">budget</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">val_every</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">patience</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">min_vals</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
+    <span class="n">select</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]],</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="s2">"loss"</span><span class="p">,</span>
+    <span class="n">validate_at_start</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">start_competes</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">voting_L</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">accumulate_grad_batches</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+    <span class="n">grad_clip</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">nonfinite</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"skip"</span><span class="p">,</span>
+    <span class="n">max_minutes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">suspend_minutes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">suspend_at_step</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">checkpoint_every_minutes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">resume</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">restore_best</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">seed</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="mi">42</span><span class="p">,</span>
+    <span class="n">logger</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">log</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="nb">print</span><span class="p">,</span>
+    <span class="n">clock</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TrainResult</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Train ``model`` with ``recipe``; see the module docstring and ``Trainer.fit``.</span>
+
+<span class="sd">    The budget is ``budget`` units if given, else ``max_steps`` optimizer steps, else</span>
+<span class="sd">    ``max_epochs`` passes over ``train_data`` (needs ``len``). Units are optimizer steps unless the</span>
+<span class="sd">    recipe defines ``progress(batch)``. ``val_every`` is a period in units or an increasing list</span>
+<span class="sd">    of thresholds; default 10 % of a pass.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.train.trainer</span><span class="w"> </span><span class="kn">import</span> <span class="n">seed_everything</span>
+
+    <span class="k">if</span> <span class="n">nonfinite</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"skip"</span><span class="p">,</span> <span class="s2">"raise"</span><span class="p">,</span> <span class="s2">"ignore"</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"nonfinite must be 'skip', 'raise' or 'ignore', got </span><span class="si">{</span><span class="n">nonfinite</span><span class="si">!r}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">scheduler_interval</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"step"</span><span class="p">,</span> <span class="s2">"validation"</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"scheduler_interval must be 'step' or 'validation'"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">lr_schedule</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">scheduler</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"give lr_schedule or scheduler, not both"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">seed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">resume</span><span class="p">:</span>
+        <span class="n">seed_everything</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="p">(</span>
+        <span class="n">seed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">resume</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">checkpoint_path</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"last.pt"</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span>
+    <span class="p">):</span>
+        <span class="n">seed_everything</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+
+    <span class="n">device</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">(</span><span class="n">device</span><span class="p">)</span>
+    <span class="n">ckpt</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">checkpoint_path</span><span class="p">)</span>
+    <span class="n">ckpt</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">best_path</span><span class="p">,</span> <span class="n">last_path</span> <span class="o">=</span> <span class="n">ckpt</span> <span class="o">/</span> <span class="s2">"best.pt"</span><span class="p">,</span> <span class="n">ckpt</span> <span class="o">/</span> <span class="s2">"last.pt"</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">device</span><span class="p">)</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">steps_per_pass</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">train_data</span><span class="p">)</span>  <span class="c1"># type: ignore[arg-type]</span>
+    <span class="k">except</span> <span class="ne">TypeError</span><span class="p">:</span>
+        <span class="n">steps_per_pass</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">progress_fn</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">recipe</span><span class="p">,</span> <span class="s2">"progress"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">budget</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">max_steps</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">budget</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">max_steps</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">max_epochs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">steps_per_pass</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">budget</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">max_epochs</span><span class="p">)</span> <span class="o">*</span> <span class="n">steps_per_pass</span> <span class="o">//</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">accumulate_grad_batches</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"give budget, max_steps, or max_epochs with a sized train_data"</span>
+            <span class="p">)</span>
+    <span class="k">if</span> <span class="n">val_every</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">steps_per_pass</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"val_every is required when train_data has no len()"</span><span class="p">)</span>
+        <span class="n">val_every</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">steps_per_pass</span> <span class="o">*</span> <span class="mf">0.1</span><span class="p">))</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">val_every</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+        <span class="n">period</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">val_every</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">period</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"val_every must be positive"</span><span class="p">)</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">threshold</span><span class="p">(</span><span class="n">i</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">period</span>
+
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">val_at</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">val_every</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">val_at</span> <span class="o">!=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">val_at</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"val_every thresholds must be increasing"</span><span class="p">)</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">threshold</span><span class="p">(</span><span class="n">i</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">val_at</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">if</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">val_at</span><span class="p">)</span> <span class="k">else</span> <span class="n">math</span><span class="o">.</span><span class="n">inf</span>  <span class="c1"># type: ignore[return-value]</span>
+
+    <span class="n">groups</span> <span class="o">=</span> <span class="n">recipe</span><span class="o">.</span><span class="n">param_groups</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">optimizer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">params</span> <span class="o">=</span> <span class="n">groups</span> <span class="k">if</span> <span class="n">groups</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">model</span><span class="o">.</span><span class="n">parameters</span><span class="p">()</span>
+        <span class="n">optimizer</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">optim</span><span class="o">.</span><span class="n">Adam</span><span class="p">(</span>
+            <span class="n">params</span><span class="p">,</span> <span class="n">lr</span><span class="o">=</span><span class="n">lr</span><span class="p">,</span> <span class="n">weight_decay</span><span class="o">=</span><span class="n">weight_decay</span><span class="p">,</span> <span class="n">eps</span><span class="o">=</span><span class="n">adam_eps</span>
+        <span class="p">)</span>
+    <span class="k">elif</span> <span class="n">groups</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">log</span><span class="p">(</span>
+            <span class="s2">"[Warning] optimizer given: the recipe's param_groups are not used "</span>
+            <span class="s2">"(build the optimizer from recipe.param_groups(model) yourself)"</span>
+        <span class="p">)</span>
+    <span class="n">base_lrs</span> <span class="o">=</span> <span class="p">[</span><span class="n">g</span><span class="p">[</span><span class="s2">"lr"</span><span class="p">]</span> <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">param_groups</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">scheduler</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">lr_schedule</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">scheduler</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">optim</span><span class="o">.</span><span class="n">lr_scheduler</span><span class="o">.</span><span class="n">ReduceLROnPlateau</span><span class="p">(</span>
+            <span class="n">optimizer</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"min"</span><span class="p">,</span> <span class="n">factor</span><span class="o">=</span><span class="mf">0.1</span><span class="p">,</span> <span class="n">patience</span><span class="o">=</span><span class="mi">10</span>
+        <span class="p">)</span>
+        <span class="n">scheduler_interval</span> <span class="o">=</span> <span class="s2">"validation"</span>
+    <span class="n">score</span> <span class="o">=</span> <span class="n">_scorer</span><span class="p">(</span><span class="n">select</span><span class="p">)</span>
+
+    <span class="c1"># ---- state</span>
+    <span class="n">s</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
+        <span class="n">step</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+        <span class="n">micro</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+        <span class="n">units</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+        <span class="n">pass_idx</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+        <span class="n">batch_in_pass</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+        <span class="n">val_idx</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+        <span class="n">best</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">bad</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+        <span class="n">n_vals</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+        <span class="n">minutes</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
+        <span class="n">train_losses</span><span class="o">=</span><span class="p">[],</span>
+        <span class="n">validations</span><span class="o">=</span><span class="p">[],</span>
+        <span class="n">status</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">pass_rng</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">last_n</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+        <span class="n">skipped</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">resumed</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="k">if</span> <span class="n">resume</span> <span class="ow">and</span> <span class="n">last_path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+        <span class="n">ck</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">last_path</span><span class="p">,</span> <span class="n">map_location</span><span class="o">=</span><span class="n">device</span><span class="p">,</span> <span class="n">weights_only</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">model</span><span class="o">.</span><span class="n">load_state_dict</span><span class="p">(</span><span class="n">ck</span><span class="p">[</span><span class="s2">"model"</span><span class="p">])</span>
+        <span class="n">optimizer</span><span class="o">.</span><span class="n">load_state_dict</span><span class="p">(</span><span class="n">ck</span><span class="p">[</span><span class="s2">"optimizer"</span><span class="p">])</span>
+        <span class="k">if</span> <span class="n">scheduler</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">ck</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"scheduler"</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">scheduler</span><span class="o">.</span><span class="n">load_state_dict</span><span class="p">(</span><span class="n">ck</span><span class="p">[</span><span class="s2">"scheduler"</span><span class="p">])</span>
+        <span class="k">if</span> <span class="n">ck</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"recipe"</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">recipe</span><span class="p">,</span> <span class="s2">"load_state_dict"</span><span class="p">):</span>
+            <span class="n">recipe</span><span class="o">.</span><span class="n">load_state_dict</span><span class="p">(</span><span class="n">ck</span><span class="p">[</span><span class="s2">"recipe"</span><span class="p">])</span>
+        <span class="n">s</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">ck</span><span class="p">[</span><span class="s2">"state"</span><span class="p">])</span>
+        <span class="n">resumed</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="n">log</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"[Info] resumed from </span><span class="si">{</span><span class="n">last_path</span><span class="si">}</span><span class="s2"> at step </span><span class="si">{</span><span class="n">s</span><span class="p">[</span><span class="s1">'step'</span><span class="p">]</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"(pass </span><span class="si">{</span><span class="n">s</span><span class="p">[</span><span class="s1">'pass_idx'</span><span class="p">]</span><span class="si">}</span><span class="s2">, batch </span><span class="si">{</span><span class="n">s</span><span class="p">[</span><span class="s1">'batch_in_pass'</span><span class="p">]</span><span class="si">}</span><span class="s2">, status </span><span class="si">{</span><span class="n">s</span><span class="p">[</span><span class="s1">'status'</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">s</span><span class="p">[</span><span class="s2">"status"</span><span class="p">]</span> <span class="ow">in</span> <span class="p">(</span><span class="n">STATUS_COMPLETED</span><span class="p">,</span> <span class="n">STATUS_EARLY_STOPPED</span><span class="p">,</span> <span class="n">STATUS_TIMEOUT</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">restore_best</span> <span class="ow">and</span> <span class="n">best_path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+                <span class="n">model</span><span class="o">.</span><span class="n">load_state_dict</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">best_path</span><span class="p">,</span> <span class="n">map_location</span><span class="o">=</span><span class="n">device</span><span class="p">))</span>
+            <span class="k">return</span> <span class="n">_result</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">s</span><span class="p">,</span> <span class="n">best_path</span><span class="p">,</span> <span class="n">last_path</span><span class="p">)</span>
+
+    <span class="n">t_proc</span> <span class="o">=</span> <span class="n">clock</span><span class="p">()</span>
+    <span class="n">t_ckpt</span> <span class="o">=</span> <span class="n">clock</span><span class="p">()</span>
+    <span class="n">minutes0</span> <span class="o">=</span> <span class="n">s</span><span class="p">[</span><span class="s2">"minutes"</span><span class="p">]</span>
+    <span class="n">mf</span> <span class="o">=</span> <span class="nb">open</span><span class="p">(</span><span class="n">ckpt</span> <span class="o">/</span> <span class="s2">"metrics.jsonl"</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">elapsed_total</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">minutes0</span> <span class="o">+</span> <span class="p">(</span><span class="n">clock</span><span class="p">()</span> <span class="o">-</span> <span class="n">t_proc</span><span class="p">)</span> <span class="o">/</span> <span class="mf">60.0</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">save_last</span><span class="p">(</span><span class="n">status</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">s</span><span class="p">[</span><span class="s2">"status"</span><span class="p">]</span> <span class="o">=</span> <span class="n">status</span>
+        <span class="n">s</span><span class="p">[</span><span class="s2">"minutes"</span><span class="p">]</span> <span class="o">=</span> <span class="n">elapsed_total</span><span class="p">()</span>
+        <span class="n">_atomic_save</span><span class="p">(</span>
+            <span class="p">{</span>
+                <span class="s2">"model"</span><span class="p">:</span> <span class="n">model</span><span class="o">.</span><span class="n">state_dict</span><span class="p">(),</span>
+                <span class="s2">"optimizer"</span><span class="p">:</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">state_dict</span><span class="p">(),</span>
+                <span class="s2">"scheduler"</span><span class="p">:</span> <span class="n">scheduler</span><span class="o">.</span><span class="n">state_dict</span><span class="p">()</span> <span class="k">if</span> <span class="n">scheduler</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+                <span class="s2">"recipe"</span><span class="p">:</span> <span class="n">recipe</span><span class="o">.</span><span class="n">state_dict</span><span class="p">()</span>
+                <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">recipe</span><span class="p">,</span> <span class="s2">"state_dict"</span><span class="p">)</span>
+                <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+                <span class="s2">"state"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">_rng_state</span><span class="p">()),</span>
+            <span class="p">},</span>
+            <span class="n">last_path</span><span class="p">,</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">validate</span><span class="p">(</span><span class="n">tag</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]:</span>
+        <span class="k">if</span> <span class="n">valid_data</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">m</span> <span class="o">=</span> <span class="n">evaluate_recipe</span><span class="p">(</span>
+            <span class="n">model</span><span class="p">,</span> <span class="n">recipe</span><span class="p">,</span> <span class="n">valid_data</span><span class="p">,</span> <span class="n">device</span><span class="p">,</span> <span class="n">voting_L</span><span class="o">=</span><span class="n">voting_L</span><span class="p">,</span> <span class="n">variants</span><span class="o">=</span><span class="kc">False</span>
+        <span class="p">)[</span><span class="s2">"default"</span><span class="p">]</span>
+        <span class="n">rec</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"tag"</span><span class="p">:</span> <span class="n">tag</span><span class="p">,</span>
+            <span class="s2">"step"</span><span class="p">:</span> <span class="n">s</span><span class="p">[</span><span class="s2">"step"</span><span class="p">],</span>
+            <span class="s2">"units"</span><span class="p">:</span> <span class="n">s</span><span class="p">[</span><span class="s2">"units"</span><span class="p">],</span>
+            <span class="s2">"pass"</span><span class="p">:</span> <span class="n">s</span><span class="p">[</span><span class="s2">"pass_idx"</span><span class="p">],</span>
+            <span class="s2">"minutes"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">elapsed_total</span><span class="p">(),</span> <span class="mi">3</span><span class="p">),</span>
+            <span class="s2">"valid"</span><span class="p">:</span> <span class="n">m</span><span class="p">,</span>
+            <span class="s2">"lr"</span><span class="p">:</span> <span class="p">[</span><span class="n">g</span><span class="p">[</span><span class="s2">"lr"</span><span class="p">]</span> <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">param_groups</span><span class="p">],</span>
+        <span class="p">}</span>
+        <span class="n">k</span> <span class="o">=</span> <span class="n">s</span><span class="p">[</span><span class="s2">"n_vals"</span><span class="p">]</span>
+        <span class="n">recent</span> <span class="o">=</span> <span class="n">s</span><span class="p">[</span><span class="s2">"train_losses"</span><span class="p">][</span><span class="n">s</span><span class="p">[</span><span class="s2">"last_n"</span><span class="p">]</span> <span class="p">:]</span>
+        <span class="n">s</span><span class="p">[</span><span class="s2">"last_n"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="s2">"train_losses"</span><span class="p">])</span>
+        <span class="k">if</span> <span class="n">recent</span><span class="p">:</span>
+            <span class="n">rec</span><span class="p">[</span><span class="s2">"train_loss"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">recent</span><span class="p">))</span>
+        <span class="n">hook</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">recipe</span><span class="p">,</span> <span class="s2">"on_validation"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">hook</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">extra</span> <span class="o">=</span> <span class="n">hook</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">m</span><span class="p">,</span> <span class="nb">dict</span><span class="p">(</span><span class="n">s</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">extra</span><span class="p">:</span>
+                <span class="n">rec</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">extra</span><span class="p">)</span>
+        <span class="n">mf</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">rec</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">mf</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span>
+        <span class="n">s</span><span class="p">[</span><span class="s2">"validations"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rec</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">logger</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">log</span><span class="p">(</span>
+                <span class="n">stage</span><span class="o">=</span><span class="s2">"validation"</span><span class="p">,</span>
+                <span class="n">epoch</span><span class="o">=</span><span class="n">s</span><span class="p">[</span><span class="s2">"pass_idx"</span><span class="p">],</span>
+                <span class="n">step</span><span class="o">=</span><span class="n">s</span><span class="p">[</span><span class="s2">"step"</span><span class="p">],</span>
+                <span class="n">loss</span><span class="o">=</span><span class="n">m</span><span class="p">[</span><span class="s2">"loss"</span><span class="p">],</span>
+                <span class="n">accuracy</span><span class="o">=</span><span class="n">m</span><span class="p">[</span><span class="s2">"acc"</span><span class="p">],</span>
+                <span class="n">extra_metrics</span><span class="o">=</span><span class="p">{</span><span class="s2">"kappa"</span><span class="p">:</span> <span class="n">m</span><span class="p">[</span><span class="s2">"kappa"</span><span class="p">],</span> <span class="s2">"macro_f1"</span><span class="p">:</span> <span class="n">m</span><span class="p">[</span><span class="s2">"macro_f1"</span><span class="p">]},</span>
+            <span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">update</span><span class="p">()</span>
+        <span class="n">log</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"[val] step </span><span class="si">{</span><span class="n">s</span><span class="p">[</span><span class="s1">'step'</span><span class="p">]</span><span class="si">}</span><span class="s2"> units </span><span class="si">{</span><span class="n">s</span><span class="p">[</span><span class="s1">'units'</span><span class="p">]</span><span class="si">}</span><span class="s2"> loss </span><span class="si">{</span><span class="n">m</span><span class="p">[</span><span class="s1">'loss'</span><span class="p">]</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"kappa </span><span class="si">{</span><span class="n">m</span><span class="p">[</span><span class="s1">'kappa'</span><span class="p">]</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> (validation </span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2">)"</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">m</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">consider</span><span class="p">(</span><span class="n">m</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]],</span> <span class="n">counts</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">m</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="n">sc</span> <span class="o">=</span> <span class="n">score</span><span class="p">(</span><span class="n">m</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">s</span><span class="p">[</span><span class="s2">"best"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">sc</span> <span class="o">&gt;</span> <span class="n">s</span><span class="p">[</span><span class="s2">"best"</span><span class="p">]:</span>
+            <span class="n">s</span><span class="p">[</span><span class="s2">"best"</span><span class="p">],</span> <span class="n">s</span><span class="p">[</span><span class="s2">"bad"</span><span class="p">]</span> <span class="o">=</span> <span class="n">sc</span><span class="p">,</span> <span class="mi">0</span>
+            <span class="n">_atomic_save</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">state_dict</span><span class="p">(),</span> <span class="n">best_path</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">counts</span><span class="p">:</span>
+            <span class="n">s</span><span class="p">[</span><span class="s2">"bad"</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">resumed</span> <span class="ow">and</span> <span class="n">validate_at_start</span><span class="p">:</span>
+        <span class="n">m0</span> <span class="o">=</span> <span class="n">validate</span><span class="p">(</span><span class="s2">"start"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">start_competes</span><span class="p">:</span>
+            <span class="n">consider</span><span class="p">(</span><span class="n">m0</span><span class="p">,</span> <span class="n">counts</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+    <span class="n">model</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+    <span class="n">status</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">while</span> <span class="n">status</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># ---- start (or re-enter) a pass over the training data</span>
+            <span class="k">if</span> <span class="n">s</span><span class="p">[</span><span class="s2">"batch_in_pass"</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">s</span><span class="p">[</span><span class="s2">"pass_rng"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">resumed</span><span class="p">:</span>  <span class="c1"># suspended on a pass boundary</span>
+                    <span class="n">_set_rng_state</span><span class="p">(</span><span class="n">ck</span><span class="p">[</span><span class="s2">"state"</span><span class="p">][</span><span class="s2">"rng"</span><span class="p">])</span>
+                    <span class="n">resumed</span> <span class="o">=</span> <span class="kc">False</span>
+                <span class="n">s</span><span class="p">[</span><span class="s2">"pass_rng"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_rng_state</span><span class="p">()</span>
+                <span class="n">s</span><span class="p">[</span><span class="s2">"batch_in_pass"</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
+                <span class="n">_set_epoch</span><span class="p">(</span><span class="n">train_data</span><span class="p">,</span> <span class="n">s</span><span class="p">[</span><span class="s2">"pass_idx"</span><span class="p">])</span>
+                <span class="n">it</span> <span class="o">=</span> <span class="nb">iter</span><span class="p">(</span><span class="n">train_data</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>  <span class="c1"># resume inside a pass: same shuffle, skip the batches already used</span>
+                <span class="n">cur</span> <span class="o">=</span> <span class="n">_rng_state</span><span class="p">()</span>
+                <span class="n">_set_rng_state</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="s2">"pass_rng"</span><span class="p">])</span>
+                <span class="n">_set_epoch</span><span class="p">(</span><span class="n">train_data</span><span class="p">,</span> <span class="n">s</span><span class="p">[</span><span class="s2">"pass_idx"</span><span class="p">])</span>
+                <span class="n">it</span> <span class="o">=</span> <span class="nb">iter</span><span class="p">(</span><span class="n">train_data</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="s2">"batch_in_pass"</span><span class="p">]):</span>
+                    <span class="nb">next</span><span class="p">(</span><span class="n">it</span><span class="p">)</span>
+                <span class="n">_set_rng_state</span><span class="p">(</span><span class="n">ck</span><span class="p">[</span><span class="s2">"state"</span><span class="p">][</span><span class="s2">"rng"</span><span class="p">]</span> <span class="k">if</span> <span class="n">resumed</span> <span class="k">else</span> <span class="n">cur</span><span class="p">)</span>
+                <span class="n">resumed</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">for</span> <span class="n">batch</span> <span class="ow">in</span> <span class="n">it</span><span class="p">:</span>
+                <span class="n">s</span><span class="p">[</span><span class="s2">"batch_in_pass"</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
+                <span class="k">if</span> <span class="n">s</span><span class="p">[</span><span class="s2">"micro"</span><span class="p">]</span> <span class="o">%</span> <span class="n">accumulate_grad_batches</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="n">optimizer</span><span class="o">.</span><span class="n">zero_grad</span><span class="p">()</span>
+                    <span class="k">if</span> <span class="n">lr_schedule</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                        <span class="n">f</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">lr_schedule</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="s2">"units"</span><span class="p">],</span> <span class="n">budget</span><span class="p">))</span>
+                        <span class="k">for</span> <span class="n">g</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">optimizer</span><span class="o">.</span><span class="n">param_groups</span><span class="p">,</span> <span class="n">base_lrs</span><span class="p">):</span>
+                            <span class="n">g</span><span class="p">[</span><span class="s2">"lr"</span><span class="p">]</span> <span class="o">=</span> <span class="n">b</span> <span class="o">*</span> <span class="n">f</span>
+                <span class="n">batch</span> <span class="o">=</span> <span class="n">batch_to_device</span><span class="p">(</span><span class="n">batch</span><span class="p">,</span> <span class="n">device</span><span class="p">)</span>
+                <span class="n">batch</span> <span class="o">=</span> <span class="n">recipe</span><span class="o">.</span><span class="n">on_batch</span><span class="p">(</span><span class="n">batch</span><span class="p">,</span> <span class="n">s</span><span class="p">[</span><span class="s2">"step"</span><span class="p">])</span>
+                <span class="n">out</span> <span class="o">=</span> <span class="n">recipe</span><span class="o">.</span><span class="n">forward</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">batch</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+                <span class="n">lo</span> <span class="o">=</span> <span class="n">recipe</span><span class="o">.</span><span class="n">loss</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">batch</span><span class="p">)</span>
+                <span class="n">loss</span><span class="p">,</span> <span class="n">extra</span> <span class="o">=</span> <span class="n">lo</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">lo</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span> <span class="k">else</span> <span class="p">(</span><span class="n">lo</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+                <span class="n">reg</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">recipe</span><span class="p">,</span> <span class="s2">"regularizer"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">reg</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">loss</span> <span class="o">=</span> <span class="n">loss</span> <span class="o">+</span> <span class="n">reg</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
+                <span class="n">lv</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">loss</span><span class="o">.</span><span class="n">detach</span><span class="p">())</span>
+                <span class="k">if</span> <span class="n">nonfinite</span> <span class="o">==</span> <span class="s2">"raise"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">lv</span><span class="p">):</span>
+                    <span class="k">raise</span> <span class="ne">FloatingPointError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"non-finite loss at step </span><span class="si">{</span><span class="n">s</span><span class="p">[</span><span class="s1">'step'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+                <span class="p">(</span><span class="n">loss</span> <span class="o">/</span> <span class="n">accumulate_grad_batches</span><span class="p">)</span><span class="o">.</span><span class="n">backward</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">progress_fn</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">s</span><span class="p">[</span><span class="s2">"units"</span><span class="p">]</span> <span class="o">+=</span> <span class="nb">int</span><span class="p">(</span><span class="n">progress_fn</span><span class="p">(</span><span class="n">batch</span><span class="p">))</span>
+                <span class="n">s</span><span class="p">[</span><span class="s2">"micro"</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
+                <span class="k">if</span> <span class="n">s</span><span class="p">[</span><span class="s2">"micro"</span><span class="p">]</span> <span class="o">%</span> <span class="n">accumulate_grad_batches</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="k">continue</span>
+                <span class="c1"># ---- optimizer step (end of an accumulation cycle)</span>
+                <span class="n">gn</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">utils</span><span class="o">.</span><span class="n">clip_grad_norm_</span><span class="p">(</span>
+                    <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">model</span><span class="o">.</span><span class="n">parameters</span><span class="p">()</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">grad</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">],</span>
+                    <span class="n">grad_clip</span> <span class="k">if</span> <span class="n">grad_clip</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"inf"</span><span class="p">),</span>
+                <span class="p">)</span>
+                <span class="k">if</span> <span class="n">nonfinite</span> <span class="o">==</span> <span class="s2">"skip"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">torch</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">gn</span><span class="p">):</span>
+                    <span class="n">optimizer</span><span class="o">.</span><span class="n">zero_grad</span><span class="p">()</span>
+                    <span class="n">s</span><span class="p">[</span><span class="s2">"skipped"</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
+                    <span class="n">log</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"[Warning] non-finite gradient at step </span><span class="si">{</span><span class="n">s</span><span class="p">[</span><span class="s1">'step'</span><span class="p">]</span><span class="si">}</span><span class="s2">: update skipped"</span>
+                    <span class="p">)</span>
+                    <span class="k">continue</span>
+                <span class="n">optimizer</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">scheduler</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">scheduler_interval</span> <span class="o">==</span> <span class="s2">"step"</span><span class="p">:</span>
+                    <span class="n">scheduler</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
+                <span class="n">s</span><span class="p">[</span><span class="s2">"step"</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
+                <span class="k">if</span> <span class="n">progress_fn</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">s</span><span class="p">[</span><span class="s2">"units"</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
+                <span class="n">s</span><span class="p">[</span><span class="s2">"train_losses"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">lv</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">logger</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">logger</span><span class="o">.</span><span class="n">log</span><span class="p">(</span>
+                        <span class="n">stage</span><span class="o">=</span><span class="s2">"train"</span><span class="p">,</span>
+                        <span class="n">epoch</span><span class="o">=</span><span class="n">s</span><span class="p">[</span><span class="s2">"pass_idx"</span><span class="p">],</span>
+                        <span class="n">step</span><span class="o">=</span><span class="n">s</span><span class="p">[</span><span class="s2">"step"</span><span class="p">],</span>
+                        <span class="n">loss</span><span class="o">=</span><span class="n">lv</span><span class="p">,</span>
+                        <span class="n">accuracy</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
+                        <span class="n">extra_metrics</span><span class="o">=</span><span class="n">extra</span><span class="p">,</span>
+                    <span class="p">)</span>
+                <span class="n">timeout</span> <span class="o">=</span> <span class="n">max_minutes</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">elapsed_total</span><span class="p">()</span> <span class="o">&gt;</span> <span class="n">max_minutes</span>
+                <span class="n">validated</span> <span class="o">=</span> <span class="kc">False</span>
+                <span class="k">while</span> <span class="n">s</span><span class="p">[</span><span class="s2">"units"</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">threshold</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="s2">"val_idx"</span><span class="p">])</span> <span class="ow">or</span> <span class="p">(</span>
+                    <span class="n">timeout</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">validated</span>
+                <span class="p">):</span>
+                    <span class="k">if</span> <span class="n">s</span><span class="p">[</span><span class="s2">"units"</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">threshold</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="s2">"val_idx"</span><span class="p">]):</span>
+                        <span class="n">s</span><span class="p">[</span><span class="s2">"val_idx"</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
+                    <span class="n">m</span> <span class="o">=</span> <span class="n">validate</span><span class="p">(</span><span class="s2">"step"</span><span class="p">)</span>
+                    <span class="n">validated</span> <span class="o">=</span> <span class="kc">True</span>
+                    <span class="k">if</span> <span class="n">m</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                        <span class="k">if</span> <span class="n">scheduler</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">scheduler_interval</span> <span class="o">==</span> <span class="s2">"validation"</span><span class="p">:</span>
+                            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span>
+                                <span class="n">scheduler</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">optim</span><span class="o">.</span><span class="n">lr_scheduler</span><span class="o">.</span><span class="n">ReduceLROnPlateau</span>
+                            <span class="p">):</span>
+                                <span class="n">scheduler</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"loss"</span><span class="p">])</span>
+                            <span class="k">else</span><span class="p">:</span>
+                                <span class="n">scheduler</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
+                        <span class="n">consider</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">counts</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+                        <span class="n">s</span><span class="p">[</span><span class="s2">"n_vals"</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
+                    <span class="n">model</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+                    <span class="k">if</span> <span class="n">timeout</span><span class="p">:</span>
+                        <span class="k">break</span>
+                <span class="k">if</span> <span class="n">timeout</span><span class="p">:</span>
+                    <span class="n">status</span> <span class="o">=</span> <span class="n">STATUS_TIMEOUT</span>
+                <span class="k">elif</span> <span class="p">(</span>
+                    <span class="n">patience</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                    <span class="ow">and</span> <span class="n">s</span><span class="p">[</span><span class="s2">"n_vals"</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">min_vals</span>
+                    <span class="ow">and</span> <span class="n">s</span><span class="p">[</span><span class="s2">"bad"</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">patience</span>
+                <span class="p">):</span>
+                    <span class="n">status</span> <span class="o">=</span> <span class="n">STATUS_EARLY_STOPPED</span>
+                <span class="k">elif</span> <span class="n">s</span><span class="p">[</span><span class="s2">"units"</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">budget</span><span class="p">:</span>
+                    <span class="n">status</span> <span class="o">=</span> <span class="n">STATUS_COMPLETED</span>
+                <span class="k">if</span> <span class="n">status</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="k">break</span>
+                <span class="k">if</span> <span class="p">(</span><span class="n">suspend_at_step</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">s</span><span class="p">[</span><span class="s2">"step"</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">suspend_at_step</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span>
+                    <span class="n">suspend_minutes</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                    <span class="ow">and</span> <span class="p">(</span><span class="n">clock</span><span class="p">()</span> <span class="o">-</span> <span class="n">t_proc</span><span class="p">)</span> <span class="o">/</span> <span class="mf">60.0</span> <span class="o">&gt;</span> <span class="n">suspend_minutes</span>
+                <span class="p">):</span>
+                    <span class="n">save_last</span><span class="p">(</span><span class="n">STATUS_SUSPENDED</span><span class="p">)</span>
+                    <span class="n">log</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"[Info] suspended at step </span><span class="si">{</span><span class="n">s</span><span class="p">[</span><span class="s1">'step'</span><span class="p">]</span><span class="si">}</span><span class="s2">: resume with resume=True"</span>
+                    <span class="p">)</span>
+                    <span class="k">return</span> <span class="n">_result</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">s</span><span class="p">,</span> <span class="n">best_path</span><span class="p">,</span> <span class="n">last_path</span><span class="p">)</span>
+                <span class="k">if</span> <span class="p">(</span>
+                    <span class="n">checkpoint_every_minutes</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                    <span class="ow">and</span> <span class="p">(</span><span class="n">clock</span><span class="p">()</span> <span class="o">-</span> <span class="n">t_ckpt</span><span class="p">)</span> <span class="o">/</span> <span class="mf">60.0</span> <span class="o">&gt;</span> <span class="n">checkpoint_every_minutes</span>
+                <span class="p">):</span>
+                    <span class="n">save_last</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
+                    <span class="n">t_ckpt</span> <span class="o">=</span> <span class="n">clock</span><span class="p">()</span>
+            <span class="k">else</span><span class="p">:</span>  <span class="c1"># pass exhausted</span>
+                <span class="n">s</span><span class="p">[</span><span class="s2">"pass_idx"</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
+                <span class="n">s</span><span class="p">[</span><span class="s2">"batch_in_pass"</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
+                <span class="n">s</span><span class="p">[</span><span class="s2">"pass_rng"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+                <span class="k">if</span> <span class="n">steps_per_pass</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"train_data is empty"</span><span class="p">)</span>
+                <span class="k">continue</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">mf</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+
+    <span class="k">if</span> <span class="n">valid_data</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">s</span><span class="p">[</span><span class="s2">"best"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">_atomic_save</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">state_dict</span><span class="p">(),</span> <span class="n">best_path</span><span class="p">)</span>
+    <span class="n">save_last</span><span class="p">(</span><span class="n">status</span><span class="p">)</span>
+    <span class="n">log</span><span class="p">(</span><span class="sa">f</span><span class="s2">"[Info] training </span><span class="si">{</span><span class="n">status</span><span class="si">}</span><span class="s2"> at step </span><span class="si">{</span><span class="n">s</span><span class="p">[</span><span class="s1">'step'</span><span class="p">]</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">s</span><span class="p">[</span><span class="s1">'units'</span><span class="p">]</span><span class="si">}</span><span class="s2"> units)"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">restore_best</span> <span class="ow">and</span> <span class="n">best_path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+        <span class="n">model</span><span class="o">.</span><span class="n">load_state_dict</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">best_path</span><span class="p">,</span> <span class="n">map_location</span><span class="o">=</span><span class="n">device</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">_result</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">s</span><span class="p">,</span> <span class="n">best_path</span><span class="p">,</span> <span class="n">last_path</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_result</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">s</span><span class="p">,</span> <span class="n">best_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">last_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TrainResult</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">TrainResult</span><span class="p">(</span>
+        <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+        <span class="n">status</span><span class="o">=</span><span class="n">s</span><span class="p">[</span><span class="s2">"status"</span><span class="p">],</span>
+        <span class="n">step</span><span class="o">=</span><span class="n">s</span><span class="p">[</span><span class="s2">"step"</span><span class="p">],</span>
+        <span class="n">units</span><span class="o">=</span><span class="n">s</span><span class="p">[</span><span class="s2">"units"</span><span class="p">],</span>
+        <span class="n">best_score</span><span class="o">=</span><span class="n">s</span><span class="p">[</span><span class="s2">"best"</span><span class="p">],</span>
+        <span class="n">best_path</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">best_path</span><span class="p">)</span> <span class="k">if</span> <span class="n">best_path</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">last_path</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">last_path</span><span class="p">)</span> <span class="k">if</span> <span class="n">last_path</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">train_losses</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="s2">"train_losses"</span><span class="p">]),</span>
+        <span class="n">validations</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="s2">"validations"</span><span class="p">]),</span>
+    <span class="p">)</span>
+</pre></div>
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../../../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf"></script>
+<script defer src="../../../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2023, Guido Gagliardi.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.1.3.
+    <br/>
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.16.1.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

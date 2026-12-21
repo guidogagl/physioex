@@ -1,0 +1,41 @@
+﻿physioex.models.checkpoint.ModelConfig
+======================================
+
+.. currentmodule:: physioex.models.checkpoint
+
+.. autoclass:: ModelConfig
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~ModelConfig.__init__
+      ~ModelConfig.build
+      ~ModelConfig.from_dict
+      ~ModelConfig.from_json
+      ~ModelConfig.load
+      ~ModelConfig.save
+      ~ModelConfig.to_dict
+      ~ModelConfig.to_json
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~ModelConfig.hf_revision
+      ~ModelConfig.input_spec
+      ~ModelConfig.physioex_min
+      ~ModelConfig.model_class
+      ~ModelConfig.model_kwargs
+      ~ModelConfig.cache_spec
+      ~ModelConfig.extra
+   
+   

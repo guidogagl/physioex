@@ -411,7 +411,7 @@ window.addEventListener("load", () => mermaid.run());
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">asdict</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">,</span> <span class="n">Union</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">,</span> <span class="n">Union</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pyedflib</span>
@@ -475,9 +475,42 @@ window.addEventListener("load", () => mermaid.run());
     <span class="n">duration_sec</span><span class="p">:</span> <span class="nb">float</span>
     <span class="n">source_mtime</span><span class="p">:</span> <span class="nb">float</span>  <span class="c1"># EDF file mtime for cache invalidation</span>
     <span class="n">start_sec</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span>  <span class="c1"># recording start as seconds-of-day (HH*3600+MM*60+SS)</span>
+    <span class="c1">#: Signals whose physical minimum equals the maximum in the raw header (dead</span>
+    <span class="c1">#: channels). They are left out of ``available_channels``: the repaired copy</span>
+    <span class="c1">#: of ``edf_open_path`` only makes the file openable, their samples are not</span>
+    <span class="c1">#: signal.</span>
+    <span class="n">dead_channels</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+    <span class="c1">#: Position of every available signal in the EDF file (label -&gt; signal</span>
+    <span class="c1">#: index for ``readSignal``). Needed because ``available_channels`` leaves</span>
+    <span class="c1">#: the dead channels out, so its positions are not EDF positions. Empty</span>
+    <span class="c1">#: means "positions in ``available_channels``" (headers built by readers</span>
+    <span class="c1">#: that index their own label list).</span>
+    <span class="n">signal_index</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">to_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">asdict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+
+<div class="viewcode-block" id="EDFHeader.edf_index">
+<a class="viewcode-back" href="../../../../api/_generated/physioex.data.EDFHeader.html#physioex.data.EDFHeader.edf_index">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">edf_index</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Label -&gt; signal index to read, for ``resolve_channels(signal_index=...)``."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">signal_index</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">signal_index</span><span class="p">)</span>
+        <span class="n">out</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">lab</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">available_channels</span><span class="p">):</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">lab</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">out</span></div>
+
+
+<div class="viewcode-block" id="EDFHeader.label_of">
+<a class="viewcode-back" href="../../../../api/_generated/physioex.data.EDFHeader.html#physioex.data.EDFHeader.label_of">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">label_of</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Label of the signal read at ``index`` (inverse of :meth:`edf_index`), "" if unknown."""</span>
+        <span class="k">for</span> <span class="n">lab</span><span class="p">,</span> <span class="n">i</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">edf_index</span><span class="p">()</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">i</span> <span class="o">==</span> <span class="n">index</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">lab</span>
+        <span class="k">return</span> <span class="s2">""</span></div>
+
 
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">from_dict</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">d</span><span class="p">:</span> <span class="n">Dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"EDFHeader"</span><span class="p">:</span>
@@ -489,8 +522,18 @@ window.addEventListener("load", () => mermaid.run());
             <span class="n">duration_sec</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="s2">"duration_sec"</span><span class="p">]),</span>
             <span class="n">source_mtime</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="s2">"source_mtime"</span><span class="p">]),</span>
             <span class="n">start_sec</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"start_sec"</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)),</span>
+            <span class="n">dead_channels</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"dead_channels"</span><span class="p">,</span> <span class="p">[])),</span>
+            <span class="n">signal_index</span><span class="o">=</span><span class="p">{</span>
+                <span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">):</span> <span class="nb">int</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"signal_index"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+            <span class="p">},</span>
         <span class="p">)</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">header_signal_index</span><span class="p">(</span><span class="n">header</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""``header.edf_index()`` for an :class:`EDFHeader`; None for header-like objects without it."""</span>
+    <span class="n">f</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">header</span><span class="p">,</span> <span class="s2">"edf_index"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">f</span><span class="p">()</span> <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
 
 
 <div class="viewcode-block" id="ResolvedChannel">
@@ -523,15 +566,51 @@ window.addEventListener("load", () => mermaid.run());
     <span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_dead_range_signals</span><span class="p">(</span><span class="n">header</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Indices of signals whose physical minimum equals their physical maximum."""</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">header</span><span class="p">[</span><span class="mi">252</span><span class="p">:</span><span class="mi">256</span><span class="p">])</span>
+    <span class="n">o</span> <span class="o">=</span> <span class="mi">256</span> <span class="o">+</span> <span class="mi">104</span> <span class="o">*</span> <span class="n">n</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">lo</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">header</span><span class="p">[</span><span class="n">o</span> <span class="o">+</span> <span class="mi">8</span> <span class="o">*</span> <span class="n">i</span> <span class="p">:</span> <span class="n">o</span> <span class="o">+</span> <span class="mi">8</span> <span class="o">*</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">8</span><span class="p">])</span>
+            <span class="n">hi</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">header</span><span class="p">[</span><span class="n">o</span> <span class="o">+</span> <span class="mi">8</span> <span class="o">*</span> <span class="n">n</span> <span class="o">+</span> <span class="mi">8</span> <span class="o">*</span> <span class="n">i</span> <span class="p">:</span> <span class="n">o</span> <span class="o">+</span> <span class="mi">8</span> <span class="o">*</span> <span class="n">n</span> <span class="o">+</span> <span class="mi">8</span> <span class="o">*</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">8</span><span class="p">])</span>
+        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">lo</span> <span class="o">==</span> <span class="n">hi</span><span class="p">:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_dead_channel_labels</span><span class="p">(</span><span class="n">edf_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">labels</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Labels of the dead-range signals in the raw header of ``edf_path``."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">edf_path</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
+            <span class="n">head</span> <span class="o">=</span> <span class="n">fh</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="mi">256</span><span class="p">)</span>
+            <span class="n">n</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">head</span><span class="p">[</span><span class="mi">252</span><span class="p">:</span><span class="mi">256</span><span class="p">])</span>
+            <span class="n">head</span> <span class="o">+=</span> <span class="n">fh</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="mi">256</span> <span class="o">*</span> <span class="n">n</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">labels</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">_dead_range_signals</span><span class="p">(</span><span class="n">head</span><span class="p">)</span> <span class="k">if</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">labels</span><span class="p">)]</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">[]</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">edf_open_path</span><span class="p">(</span><span class="n">edf_path</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Path that pyedflib can open for ``edf_path``.</span>
 
-<span class="sd">    Some EDFs (e.g. 62 NSRR MNC SSC recordings) carry ``NA`` in the 8-byte</span>
-<span class="sd">    header start-time field, which pyedflib rejects.  For those, a copy with</span>
-<span class="sd">    the start time set to ``00.00.00`` is written once under</span>
-<span class="sd">    ``$PHYSIOEX_CACHE_DIR/edf_repaired/`` (keyed by the absolute source path,</span>
-<span class="sd">    rebuilt when the source changes) and its path returned; the raw file is</span>
-<span class="sd">    never modified.  Any other file is returned unchanged.</span>
+<span class="sd">    Two header defects make pyedflib refuse an EDF, and both are repaired in a</span>
+<span class="sd">    copy:</span>
+
+<span class="sd">    - ``NA`` in the 8-byte start-time field (e.g. 62 NSRR MNC SSC recordings):</span>
+<span class="sd">      the copy gets ``00.00.00``;</span>
+<span class="sd">    - a signal whose physical minimum equals its physical maximum (e.g. dead</span>
+<span class="sd">      ECG / chin channels in 343 NSRR CHAT recordings, both ``0.00``): the copy</span>
+<span class="sd">      gets physical range ``-1`` .. ``1`` on those signals only.  Their samples</span>
+<span class="sd">      carry no information either way; every other signal is unchanged.</span>
+
+<span class="sd">    The copy is written once under ``$PHYSIOEX_CACHE_DIR/edf_repaired/`` (keyed</span>
+<span class="sd">    by the absolute source path, rebuilt when the source changes) and its path</span>
+<span class="sd">    returned; the raw file is never modified.  Any other file is returned</span>
+<span class="sd">    unchanged.</span>
 <span class="sd">    """</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
@@ -540,7 +619,16 @@ window.addEventListener("load", () => mermaid.run());
     <span class="n">edf_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">edf_path</span><span class="p">)</span>
     <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">edf_path</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
         <span class="n">head</span> <span class="o">=</span> <span class="n">fh</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="mi">256</span><span class="p">)</span>
-    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">head</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">256</span> <span class="ow">or</span> <span class="n">_valid_start_time</span><span class="p">(</span><span class="n">head</span><span class="p">[</span><span class="n">_START_TIME</span><span class="p">]):</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">head</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">256</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">edf_path</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">n</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">head</span><span class="p">[</span><span class="mi">252</span><span class="p">:</span><span class="mi">256</span><span class="p">])</span>
+        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">edf_path</span>
+        <span class="n">head</span> <span class="o">+=</span> <span class="n">fh</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="mi">256</span> <span class="o">*</span> <span class="n">n</span><span class="p">)</span>
+    <span class="n">bad_start</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">_valid_start_time</span><span class="p">(</span><span class="n">head</span><span class="p">[</span><span class="n">_START_TIME</span><span class="p">])</span>
+    <span class="n">dead</span> <span class="o">=</span> <span class="n">_dead_range_signals</span><span class="p">(</span><span class="n">head</span><span class="p">)</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">head</span><span class="p">)</span> <span class="o">==</span> <span class="mi">256</span> <span class="o">*</span> <span class="p">(</span><span class="n">n</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="k">else</span> <span class="p">[]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">bad_start</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">dead</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">edf_path</span>
     <span class="n">root</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span>
         <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PHYSIOEX_CACHE_DIR"</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="s2">"~/.cache/physioex"</span><span class="p">))</span>
@@ -559,8 +647,15 @@ window.addEventListener("load", () => mermaid.run());
     <span class="n">tmp</span> <span class="o">=</span> <span class="n">dst</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="sa">f</span><span class="s2">".</span><span class="si">{</span><span class="n">dst</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">os</span><span class="o">.</span><span class="n">getpid</span><span class="p">()</span><span class="si">}</span><span class="s2">.tmp"</span><span class="p">)</span>
     <span class="n">shutil</span><span class="o">.</span><span class="n">copyfile</span><span class="p">(</span><span class="n">src</span><span class="p">,</span> <span class="n">tmp</span><span class="p">)</span>
     <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">tmp</span><span class="p">,</span> <span class="s2">"r+b"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
-        <span class="n">fh</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="n">_START_TIME</span><span class="o">.</span><span class="n">start</span><span class="p">)</span>
-        <span class="n">fh</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">b</span><span class="s2">"00.00.00"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">bad_start</span><span class="p">:</span>
+            <span class="n">fh</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="n">_START_TIME</span><span class="o">.</span><span class="n">start</span><span class="p">)</span>
+            <span class="n">fh</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">b</span><span class="s2">"00.00.00"</span><span class="p">)</span>
+        <span class="n">o</span> <span class="o">=</span> <span class="mi">256</span> <span class="o">+</span> <span class="mi">104</span> <span class="o">*</span> <span class="n">n</span>
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">dead</span><span class="p">:</span>
+            <span class="n">fh</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="n">o</span> <span class="o">+</span> <span class="mi">8</span> <span class="o">*</span> <span class="n">i</span><span class="p">)</span>
+            <span class="n">fh</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">b</span><span class="s2">"-1"</span><span class="o">.</span><span class="n">ljust</span><span class="p">(</span><span class="mi">8</span><span class="p">))</span>
+            <span class="n">fh</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="n">o</span> <span class="o">+</span> <span class="mi">8</span> <span class="o">*</span> <span class="n">n</span> <span class="o">+</span> <span class="mi">8</span> <span class="o">*</span> <span class="n">i</span><span class="p">)</span>
+            <span class="n">fh</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">b</span><span class="s2">"1"</span><span class="o">.</span><span class="n">ljust</span><span class="p">(</span><span class="mi">8</span><span class="p">))</span>
     <span class="n">os</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tmp</span><span class="p">,</span> <span class="n">dst</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">dst</span>
 
@@ -570,12 +665,21 @@ window.addEventListener("load", () => mermaid.run());
 
 <div class="viewcode-block" id="probe_edf_header">
 <a class="viewcode-back" href="../../../../api/_generated/physioex.data.probe_edf_header.html#physioex.data.probe_edf_header">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">probe_edf_header</span><span class="p">(</span><span class="n">edf_path</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">EDFHeader</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Read the EDF structural header only (no signal data)."""</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">probe_edf_header</span><span class="p">(</span><span class="n">edf_path</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">],</span> <span class="n">opener</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EDFHeader</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Read the EDF structural header only (no signal data).</span>
+
+<span class="sd">    ``opener`` (optional, no arguments) returns the open reader to use instead</span>
+<span class="sd">    of pyedflib on :func:`edf_open_path`, e.g. :func:`open_edf` with</span>
+<span class="sd">    ``gap_aware`` for datasets with ``EDF+D`` files.</span>
+<span class="sd">    """</span>
     <span class="n">edf_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">edf_path</span><span class="p">)</span>
     <span class="n">mtime</span> <span class="o">=</span> <span class="n">edf_path</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mtime</span>
 
-    <span class="k">with</span> <span class="n">pyedflib</span><span class="o">.</span><span class="n">EdfReader</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">edf_open_path</span><span class="p">(</span><span class="n">edf_path</span><span class="p">)))</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+    <span class="k">with</span> <span class="p">(</span>
+        <span class="n">opener</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">opener</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="k">else</span> <span class="n">pyedflib</span><span class="o">.</span><span class="n">EdfReader</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">edf_open_path</span><span class="p">(</span><span class="n">edf_path</span><span class="p">)))</span>
+    <span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
         <span class="n">labels</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">getSignalLabels</span><span class="p">())</span>
         <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">labels</span><span class="p">)</span>
         <span class="n">fs</span> <span class="o">=</span> <span class="p">{</span><span class="n">labels</span><span class="p">[</span><span class="n">i</span><span class="p">]:</span> <span class="nb">float</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">getSampleFrequency</span><span class="p">(</span><span class="n">i</span><span class="p">))</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">)}</span>
@@ -615,14 +719,21 @@ window.addEventListener("load", () => mermaid.run());
             <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
                 <span class="n">patient</span><span class="p">[</span><span class="s2">"birthdate"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">bd</span><span class="p">)</span>
 
+    <span class="n">dead</span> <span class="o">=</span> <span class="n">_dead_channel_labels</span><span class="p">(</span><span class="n">edf_path</span><span class="p">,</span> <span class="n">labels</span><span class="p">)</span>
+    <span class="n">signal_index</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">lab</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">labels</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">lab</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">dead</span><span class="p">:</span>
+            <span class="n">signal_index</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">lab</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">EDFHeader</span><span class="p">(</span>
-        <span class="n">available_channels</span><span class="o">=</span><span class="n">labels</span><span class="p">,</span>
+        <span class="n">available_channels</span><span class="o">=</span><span class="p">[</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">labels</span> <span class="k">if</span> <span class="n">x</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">dead</span><span class="p">],</span>
         <span class="n">channel_fs</span><span class="o">=</span><span class="n">fs</span><span class="p">,</span>
         <span class="n">channel_units</span><span class="o">=</span><span class="n">units</span><span class="p">,</span>
         <span class="n">patient_meta</span><span class="o">=</span><span class="n">patient</span><span class="p">,</span>
         <span class="n">duration_sec</span><span class="o">=</span><span class="n">duration</span><span class="p">,</span>
         <span class="n">source_mtime</span><span class="o">=</span><span class="n">mtime</span><span class="p">,</span>
         <span class="n">start_sec</span><span class="o">=</span><span class="n">start_sec</span><span class="p">,</span>
+        <span class="n">dead_channels</span><span class="o">=</span><span class="n">dead</span><span class="p">,</span>
+        <span class="n">signal_index</span><span class="o">=</span><span class="n">signal_index</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 
@@ -680,6 +791,7 @@ window.addEventListener("load", () => mermaid.run());
     <span class="n">fs_map</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
     <span class="n">preferences</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">List</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">allow_missing</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">signal_index</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="n">ResolvedChannel</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""Resolve user channel requests against the EDF's available channels.</span>
 
@@ -697,6 +809,10 @@ window.addEventListener("load", () => mermaid.run());
 <span class="sd">            output list instead of raising. The subject is not dropped —</span>
 <span class="sd">            the caller (``BasePhysioDataset._build_item``) will zero-fill</span>
 <span class="sd">            the missing channel.</span>
+<span class="sd">        signal_index: label -&gt; signal index in the file (``EDFHeader.edf_index()``).</span>
+<span class="sd">            When given, ``_indices`` are file signal indices; otherwise they are</span>
+<span class="sd">            positions in ``available``. Pass it whenever ``available`` is not the</span>
+<span class="sd">            full signal list of the file (dead channels left out).</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        Ordered list of ResolvedChannel (or ``None`` for missing channels</span>
@@ -821,6 +937,10 @@ window.addEventListener("load", () => mermaid.run());
                 <span class="p">)</span>
             <span class="p">)</span>
 
+    <span class="k">if</span> <span class="n">signal_index</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">rc</span> <span class="ow">in</span> <span class="n">resolved</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">rc</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">rc</span><span class="o">.</span><span class="n">_indices</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">signal_index</span><span class="p">[</span><span class="n">available</span><span class="p">[</span><span class="n">i</span><span class="p">]]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">rc</span><span class="o">.</span><span class="n">_indices</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">resolved</span></div>
 
 
@@ -917,6 +1037,398 @@ window.addEventListener("load", () => mermaid.run());
         <span class="k">for</span> <span class="n">rc</span> <span class="ow">in</span> <span class="n">resolved_list</span><span class="p">:</span>
             <span class="n">sig</span><span class="p">,</span> <span class="n">fs</span> <span class="o">=</span> <span class="n">read_channel</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">rc</span><span class="p">)</span>
             <span class="n">out</span><span class="p">[</span><span class="n">_encode_physical</span><span class="p">(</span><span class="n">rc</span><span class="o">.</span><span class="n">physical</span><span class="p">)]</span> <span class="o">=</span> <span class="p">(</span><span class="n">sig</span><span class="p">,</span> <span class="n">fs</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+
+<span class="c1"># ---------- Tolerant reader (non-compliant EDF) ----------</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">read_edf_lenient</span><span class="p">(</span><span class="n">edf_path</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Read a 16-bit EDF with numpy, without the spec checks of pyedflib.</span>
+
+<span class="sd">    Some public EDFs violate the spec in harmless ways (e.g. DREAMS: a channel with</span>
+<span class="sd">    physical min = physical max), which makes pyedflib refuse the whole file. Here every</span>
+<span class="sd">    channel is converted with its own digital/physical range (a channel with an empty range</span>
+<span class="sd">    reads as its physical minimum) and scaled to µV from its physical dimension, as</span>
+<span class="sd">    :func:`read_channel` does.</span>
+
+<span class="sd">    Returns ``{"labels", "fs", "units", "signals" (list of float32 arrays, µV for voltage</span>
+<span class="sd">    channels), "duration_sec", "start_sec"}``.</span>
+<span class="sd">    """</span>
+    <span class="n">b</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">edf_path</span><span class="p">)</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span>
+    <span class="n">ns</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">b</span><span class="p">[</span><span class="mi">252</span><span class="p">:</span><span class="mi">256</span><span class="p">])</span>
+    <span class="n">n_rec</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">b</span><span class="p">[</span><span class="mi">236</span><span class="p">:</span><span class="mi">244</span><span class="p">])</span>
+    <span class="n">rec_dur</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">b</span><span class="p">[</span><span class="mi">244</span><span class="p">:</span><span class="mi">252</span><span class="p">])</span>
+    <span class="n">hdr</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">b</span><span class="p">[</span><span class="mi">184</span><span class="p">:</span><span class="mi">192</span><span class="p">])</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">hh</span><span class="p">,</span> <span class="n">mm</span><span class="p">,</span> <span class="n">ss</span> <span class="o">=</span> <span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">b</span><span class="p">[</span><span class="mi">176</span><span class="p">:</span><span class="mi">184</span><span class="p">]</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"latin-1"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"."</span><span class="p">))</span>
+        <span class="n">start_sec</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">hh</span> <span class="o">*</span> <span class="mi">3600</span> <span class="o">+</span> <span class="n">mm</span> <span class="o">*</span> <span class="mi">60</span> <span class="o">+</span> <span class="n">ss</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+        <span class="n">start_sec</span> <span class="o">=</span> <span class="mf">0.0</span>
+    <span class="n">pos</span> <span class="o">=</span> <span class="mi">256</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">field</span><span class="p">(</span><span class="n">width</span><span class="p">):</span>
+        <span class="k">nonlocal</span> <span class="n">pos</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">b</span><span class="p">[</span><span class="n">pos</span> <span class="o">+</span> <span class="n">i</span> <span class="o">*</span> <span class="n">width</span> <span class="p">:</span> <span class="n">pos</span> <span class="o">+</span> <span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">width</span><span class="p">]</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"latin-1"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">ns</span><span class="p">)</span>
+        <span class="p">]</span>
+        <span class="n">pos</span> <span class="o">+=</span> <span class="n">width</span> <span class="o">*</span> <span class="n">ns</span>
+        <span class="k">return</span> <span class="n">out</span>
+
+    <span class="n">labels</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="mi">16</span><span class="p">)</span>
+    <span class="n">field</span><span class="p">(</span><span class="mi">80</span><span class="p">)</span>
+    <span class="n">units</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="mi">8</span><span class="p">)</span>
+    <span class="n">pmin</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">field</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span> <span class="nb">float</span><span class="p">)</span>
+    <span class="n">pmax</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">field</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span> <span class="nb">float</span><span class="p">)</span>
+    <span class="n">dmin</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">field</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span> <span class="nb">float</span><span class="p">)</span>
+    <span class="n">dmax</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">field</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span> <span class="nb">float</span><span class="p">)</span>
+    <span class="n">field</span><span class="p">(</span><span class="mi">80</span><span class="p">)</span>
+    <span class="n">nsr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">field</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span> <span class="nb">int</span><span class="p">)</span>
+    <span class="n">rec_len</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">nsr</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
+    <span class="n">n_rec</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="nb">min</span><span class="p">(</span><span class="n">n_rec</span><span class="p">,</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">b</span><span class="p">)</span> <span class="o">-</span> <span class="n">hdr</span><span class="p">)</span> <span class="o">//</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">rec_len</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">n_rec</span> <span class="o">&gt;</span> <span class="mi">0</span>
+        <span class="k">else</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">b</span><span class="p">)</span> <span class="o">-</span> <span class="n">hdr</span><span class="p">)</span> <span class="o">//</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">rec_len</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">data</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">frombuffer</span><span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="s2">"&lt;i2"</span><span class="p">,</span> <span class="n">count</span><span class="o">=</span><span class="n">n_rec</span> <span class="o">*</span> <span class="n">rec_len</span><span class="p">,</span> <span class="n">offset</span><span class="o">=</span><span class="n">hdr</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span>
+        <span class="n">n_rec</span><span class="p">,</span> <span class="n">rec_len</span>
+    <span class="p">)</span>
+    <span class="n">signals</span><span class="p">,</span> <span class="n">col</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">ns</span><span class="p">):</span>
+        <span class="n">d</span> <span class="o">=</span> <span class="n">data</span><span class="p">[:,</span> <span class="n">col</span> <span class="p">:</span> <span class="n">col</span> <span class="o">+</span> <span class="n">nsr</span><span class="p">[</span><span class="n">i</span><span class="p">]]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="n">col</span> <span class="o">+=</span> <span class="n">nsr</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+        <span class="n">gain</span> <span class="o">=</span> <span class="p">(</span><span class="n">pmax</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">-</span> <span class="n">pmin</span><span class="p">[</span><span class="n">i</span><span class="p">])</span> <span class="o">/</span> <span class="p">(</span><span class="n">dmax</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">-</span> <span class="n">dmin</span><span class="p">[</span><span class="n">i</span><span class="p">])</span> <span class="k">if</span> <span class="n">dmax</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">!=</span> <span class="n">dmin</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">else</span> <span class="mf">0.0</span>
+        <span class="n">signals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="p">(((</span><span class="n">d</span> <span class="o">-</span> <span class="n">dmin</span><span class="p">[</span><span class="n">i</span><span class="p">])</span> <span class="o">*</span> <span class="n">gain</span> <span class="o">+</span> <span class="n">pmin</span><span class="p">[</span><span class="n">i</span><span class="p">])</span> <span class="o">*</span> <span class="n">_unit_scale_to_uv</span><span class="p">(</span><span class="n">units</span><span class="p">[</span><span class="n">i</span><span class="p">]))</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">float32</span>
+            <span class="p">)</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"labels"</span><span class="p">:</span> <span class="n">labels</span><span class="p">,</span>
+        <span class="s2">"fs"</span><span class="p">:</span> <span class="p">[</span><span class="nb">float</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">/</span> <span class="n">rec_dur</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">nsr</span><span class="p">],</span>
+        <span class="s2">"units"</span><span class="p">:</span> <span class="n">units</span><span class="p">,</span>
+        <span class="s2">"signals"</span><span class="p">:</span> <span class="n">signals</span><span class="p">,</span>
+        <span class="s2">"duration_sec"</span><span class="p">:</span> <span class="n">n_rec</span> <span class="o">*</span> <span class="n">rec_dur</span><span class="p">,</span>
+        <span class="s2">"start_sec"</span><span class="p">:</span> <span class="n">start_sec</span><span class="p">,</span>
+    <span class="p">}</span>
+
+
+<span class="c1"># ---------- Gap-aware reader (EDF+D) ----------</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">edf_is_discontinuous</span><span class="p">(</span><span class="n">edf_path</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""True when the header's reserved field declares ``EDF+D`` (pyedflib refuses these)."""</span>
+    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">edf_path</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
+        <span class="n">head</span> <span class="o">=</span> <span class="n">fh</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="mi">256</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">head</span><span class="p">[</span><span class="mi">192</span><span class="p">:</span><span class="mi">197</span><span class="p">]</span> <span class="o">==</span> <span class="sa">b</span><span class="s2">"EDF+D"</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">GapAwareEdfReader</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Read a (possibly discontinuous, ``EDF+D``) EDF onto its clock timeline.</span>
+
+<span class="sd">    A drop-in for the parts of :class:`pyedflib.EdfReader` that physioex uses</span>
+<span class="sd">    (labels, rates, dimensions, physical range, ``readSignal``, duration, start</span>
+<span class="sd">    time, patient fields, context manager).  Each data record is placed at its</span>
+<span class="sd">    own onset, taken from the time-keeping annotation of the ``EDF</span>
+<span class="sd">    Annotations`` signal (records of an EDF without that signal follow one</span>
+<span class="sd">    another): sample ``round((onset - origin_sec) * fs)`` of every signal.  The</span>
+<span class="sd">    time between records (the gaps of an ``EDF+D``) reads as physical zero, and</span>
+<span class="sd">    the gaps are listed in :attr:`gaps_sec` so labels there can be masked.</span>
+
+<span class="sd">    ``origin_sec`` is the time (seconds from the header start time, the clock</span>
+<span class="sd">    of the record onsets) of output sample 0.  ``None`` = onset of the first</span>
+<span class="sd">    record, which makes a contiguous EDF read sample for sample as pyedflib</span>
+<span class="sd">    reads it.  A later origin drops the samples before it; an earlier one pads</span>
+<span class="sd">    zeros (listed as a gap).</span>
+
+<span class="sd">    The annotation signal itself is not exposed (as in pyedflib); the</span>
+<span class="sd">    physical values use edflib's own conversion</span>
+<span class="sd">    ``bitvalue * (offset + digital)``.</span>
+<span class="sd">    """</span>
+
+    <span class="n">ANNOT_LABEL</span> <span class="o">=</span> <span class="s2">"EDF Annotations"</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">edf_path</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">],</span> <span class="n">origin_sec</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">):</span>
+        <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">edf_path</span><span class="p">)</span>
+        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
+            <span class="n">head</span> <span class="o">=</span> <span class="n">fh</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="mi">256</span><span class="p">)</span>
+            <span class="n">ns</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">head</span><span class="p">[</span><span class="mi">252</span><span class="p">:</span><span class="mi">256</span><span class="p">])</span>
+            <span class="n">sig</span> <span class="o">=</span> <span class="n">fh</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="mi">256</span> <span class="o">*</span> <span class="n">ns</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_head</span> <span class="o">=</span> <span class="n">head</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">n_records</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">head</span><span class="p">[</span><span class="mi">236</span><span class="p">:</span><span class="mi">244</span><span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">record_duration</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">head</span><span class="p">[</span><span class="mi">244</span><span class="p">:</span><span class="mi">252</span><span class="p">])</span>
+        <span class="n">hdr_bytes</span> <span class="o">=</span> <span class="mi">256</span> <span class="o">+</span> <span class="mi">256</span> <span class="o">*</span> <span class="n">ns</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">fld</span><span class="p">(</span><span class="n">off</span><span class="p">,</span> <span class="n">w</span><span class="p">):</span>
+            <span class="k">return</span> <span class="p">[</span>
+                <span class="n">sig</span><span class="p">[</span><span class="n">off</span> <span class="o">+</span> <span class="n">i</span> <span class="o">*</span> <span class="n">w</span> <span class="p">:</span> <span class="n">off</span> <span class="o">+</span> <span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">w</span><span class="p">]</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"latin-1"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+                <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">ns</span><span class="p">)</span>
+            <span class="p">]</span>
+
+        <span class="n">o</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="n">labels</span> <span class="o">=</span> <span class="n">fld</span><span class="p">(</span><span class="n">o</span><span class="p">,</span> <span class="mi">16</span><span class="p">)</span>
+        <span class="n">o</span> <span class="o">+=</span> <span class="mi">16</span> <span class="o">*</span> <span class="n">ns</span>
+        <span class="n">transducer</span> <span class="o">=</span> <span class="n">fld</span><span class="p">(</span><span class="n">o</span><span class="p">,</span> <span class="mi">80</span><span class="p">)</span>
+        <span class="n">o</span> <span class="o">+=</span> <span class="mi">80</span> <span class="o">*</span> <span class="n">ns</span>
+        <span class="n">dims</span> <span class="o">=</span> <span class="n">fld</span><span class="p">(</span><span class="n">o</span><span class="p">,</span> <span class="mi">8</span><span class="p">)</span>
+        <span class="n">o</span> <span class="o">+=</span> <span class="mi">8</span> <span class="o">*</span> <span class="n">ns</span>
+        <span class="n">pmin</span> <span class="o">=</span> <span class="p">[</span><span class="nb">float</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">fld</span><span class="p">(</span><span class="n">o</span><span class="p">,</span> <span class="mi">8</span><span class="p">)]</span>
+        <span class="n">o</span> <span class="o">+=</span> <span class="mi">8</span> <span class="o">*</span> <span class="n">ns</span>
+        <span class="n">pmax</span> <span class="o">=</span> <span class="p">[</span><span class="nb">float</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">fld</span><span class="p">(</span><span class="n">o</span><span class="p">,</span> <span class="mi">8</span><span class="p">)]</span>
+        <span class="n">o</span> <span class="o">+=</span> <span class="mi">8</span> <span class="o">*</span> <span class="n">ns</span>
+        <span class="n">dmin</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">fld</span><span class="p">(</span><span class="n">o</span><span class="p">,</span> <span class="mi">8</span><span class="p">)]</span>
+        <span class="n">o</span> <span class="o">+=</span> <span class="mi">8</span> <span class="o">*</span> <span class="n">ns</span>
+        <span class="n">dmax</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">fld</span><span class="p">(</span><span class="n">o</span><span class="p">,</span> <span class="mi">8</span><span class="p">)]</span>
+        <span class="n">o</span> <span class="o">+=</span> <span class="mi">8</span> <span class="o">*</span> <span class="n">ns</span>
+        <span class="n">prefilter</span> <span class="o">=</span> <span class="n">fld</span><span class="p">(</span><span class="n">o</span><span class="p">,</span> <span class="mi">80</span><span class="p">)</span>
+        <span class="n">o</span> <span class="o">+=</span> <span class="mi">80</span> <span class="o">*</span> <span class="n">ns</span>
+        <span class="n">nspr</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">fld</span><span class="p">(</span><span class="n">o</span><span class="p">,</span> <span class="mi">8</span><span class="p">)]</span>
+        <span class="n">rec_len</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">nspr</span><span class="p">)</span>
+        <span class="n">size</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_size</span> <span class="o">-</span> <span class="n">hdr_bytes</span>
+        <span class="n">n_rec</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="nb">min</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_records</span><span class="p">,</span> <span class="n">size</span> <span class="o">//</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">rec_len</span><span class="p">))</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_records</span> <span class="o">&gt;</span> <span class="mi">0</span>
+            <span class="k">else</span> <span class="n">size</span> <span class="o">//</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">rec_len</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">n_records</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">n_rec</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_data</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">memmap</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="p">,</span>
+            <span class="n">dtype</span><span class="o">=</span><span class="s2">"&lt;i2"</span><span class="p">,</span>
+            <span class="n">mode</span><span class="o">=</span><span class="s2">"r"</span><span class="p">,</span>
+            <span class="n">offset</span><span class="o">=</span><span class="n">hdr_bytes</span><span class="p">,</span>
+            <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_records</span><span class="p">,</span> <span class="n">rec_len</span><span class="p">),</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_col</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">([</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="n">nspr</span><span class="p">)</span>
+        <span class="n">annot</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">lab</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">labels</span><span class="p">)</span> <span class="k">if</span> <span class="n">lab</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">ANNOT_LABEL</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_sig</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">ns</span><span class="p">)</span> <span class="k">if</span> <span class="n">i</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">annot</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_labels</span> <span class="o">=</span> <span class="n">labels</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_dims</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pmin</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pmax</span> <span class="o">=</span> <span class="n">dims</span><span class="p">,</span> <span class="n">pmin</span><span class="p">,</span> <span class="n">pmax</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_dmin</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dmax</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_nspr</span> <span class="o">=</span> <span class="n">dmin</span><span class="p">,</span> <span class="n">dmax</span><span class="p">,</span> <span class="n">nspr</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_transducer</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prefilter</span> <span class="o">=</span> <span class="n">transducer</span><span class="p">,</span> <span class="n">prefilter</span>
+
+        <span class="c1"># Record onsets: the first TAL of each record's annotation signal.</span>
+        <span class="k">if</span> <span class="n">annot</span><span class="p">:</span>
+            <span class="n">a</span> <span class="o">=</span> <span class="n">annot</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="n">onsets</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_records</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+            <span class="n">pat</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rb</span><span class="s2">"([+-]\d+(?:\.\d*)?)\x14\x14"</span><span class="p">)</span>
+            <span class="n">raw</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">[:,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_col</span><span class="p">[</span><span class="n">a</span><span class="p">]</span> <span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_col</span><span class="p">[</span><span class="n">a</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]])</span>
+            <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_records</span><span class="p">):</span>
+                <span class="n">m</span> <span class="o">=</span> <span class="n">pat</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">raw</span><span class="p">[</span><span class="n">k</span><span class="p">]</span><span class="o">.</span><span class="n">tobytes</span><span class="p">())</span>
+                <span class="k">if</span> <span class="n">m</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="si">}</span><span class="s2">: record </span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2"> has no time-keeping annotation"</span>
+                    <span class="p">)</span>
+                <span class="n">onsets</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">onsets</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_records</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">record_duration</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">record_onsets</span> <span class="o">=</span> <span class="n">onsets</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">origin_sec</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">onsets</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="k">if</span> <span class="n">origin_sec</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">origin_sec</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">overlapping_records</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span>
+            <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">onsets</span><span class="p">)</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">record_duration</span> <span class="o">-</span> <span class="mf">1e-6</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+        <span class="p">)</span>
+
+        <span class="c1"># Gaps (output seconds): before the first record, between records.</span>
+        <span class="n">rel</span> <span class="o">=</span> <span class="n">onsets</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">origin_sec</span>
+        <span class="n">end</span> <span class="o">=</span> <span class="n">rel</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">record_duration</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">duration_sec</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">end</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_records</span> <span class="k">else</span> <span class="mf">0.0</span>
+        <span class="n">gaps</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">if</span> <span class="n">rel</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">1e-6</span><span class="p">:</span>
+            <span class="n">gaps</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="mf">0.0</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">rel</span><span class="p">[</span><span class="mi">0</span><span class="p">])))</span>
+        <span class="n">cover</span> <span class="o">=</span> <span class="n">end</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_records</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">rel</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">cover</span> <span class="o">+</span> <span class="mf">1e-6</span><span class="p">:</span>
+                <span class="n">gaps</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="nb">float</span><span class="p">(</span><span class="n">cover</span><span class="p">),</span> <span class="nb">float</span><span class="p">(</span><span class="n">rel</span><span class="p">[</span><span class="n">k</span><span class="p">])))</span>
+            <span class="n">cover</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">cover</span><span class="p">,</span> <span class="n">end</span><span class="p">[</span><span class="n">k</span><span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">gaps_sec</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="n">gaps</span>
+
+    <span class="c1"># -- pyedflib-compatible API -------------------------------------------------</span>
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">signals_in_file</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_sig</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">getSignalLabels</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_labels</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sig</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">getLabel</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">chn</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_labels</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_sig</span><span class="p">[</span><span class="n">chn</span><span class="p">]]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">getSampleFrequency</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">chn</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_nspr</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_sig</span><span class="p">[</span><span class="n">chn</span><span class="p">]]</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">record_duration</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">getSampleFrequencies</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
+            <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">getSampleFrequency</span><span class="p">(</span><span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">signals_in_file</span><span class="p">)]</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">getPhysicalDimension</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">chn</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dims</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_sig</span><span class="p">[</span><span class="n">chn</span><span class="p">]]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">getPhysicalMinimum</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">chn</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pmin</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_sig</span><span class="p">[</span><span class="n">chn</span><span class="p">]]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">getPhysicalMaximum</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">chn</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pmax</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_sig</span><span class="p">[</span><span class="n">chn</span><span class="p">]]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">getDigitalMinimum</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">chn</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dmin</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_sig</span><span class="p">[</span><span class="n">chn</span><span class="p">]]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">getDigitalMaximum</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">chn</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dmax</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_sig</span><span class="p">[</span><span class="n">chn</span><span class="p">]]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">getTransducer</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">chn</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_transducer</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_sig</span><span class="p">[</span><span class="n">chn</span><span class="p">]]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">getPrefilter</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">chn</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prefilter</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_sig</span><span class="p">[</span><span class="n">chn</span><span class="p">]]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">getNSamples</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
+            <span class="p">[</span>
+                <span class="nb">int</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">duration_sec</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">getSampleFrequency</span><span class="p">(</span><span class="n">i</span><span class="p">)))</span>
+                <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">signals_in_file</span><span class="p">)</span>
+            <span class="p">]</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">getFileDuration</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">duration_sec</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">getStartdatetime</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Clock time of output sample 0 (header start + ``origin_sec``)."""</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span>
+
+        <span class="n">d</span><span class="p">,</span> <span class="n">t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_head</span><span class="p">[</span><span class="mi">168</span><span class="p">:</span><span class="mi">176</span><span class="p">]</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"latin-1"</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_head</span><span class="p">[</span><span class="mi">176</span><span class="p">:</span><span class="mi">184</span><span class="p">]</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span>
+            <span class="s2">"latin-1"</span>
+        <span class="p">)</span>
+        <span class="n">dd</span><span class="p">,</span> <span class="n">mm</span><span class="p">,</span> <span class="n">yy</span> <span class="o">=</span> <span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">d</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"."</span><span class="p">))</span>
+        <span class="n">hh</span><span class="p">,</span> <span class="n">mi</span><span class="p">,</span> <span class="n">ss</span> <span class="o">=</span> <span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">t</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"."</span><span class="p">))</span>
+        <span class="n">year</span> <span class="o">=</span> <span class="mi">2000</span> <span class="o">+</span> <span class="n">yy</span> <span class="k">if</span> <span class="n">yy</span> <span class="o">&lt;</span> <span class="mi">85</span> <span class="k">else</span> <span class="mi">1900</span> <span class="o">+</span> <span class="n">yy</span>
+        <span class="k">return</span> <span class="n">datetime</span><span class="p">(</span><span class="n">year</span><span class="p">,</span> <span class="n">mm</span><span class="p">,</span> <span class="n">dd</span><span class="p">,</span> <span class="n">hh</span><span class="p">,</span> <span class="n">mi</span><span class="p">,</span> <span class="n">ss</span><span class="p">)</span> <span class="o">+</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">seconds</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">origin_sec</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_patient_field</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="n">parts</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_head</span><span class="p">[</span><span class="mi">8</span><span class="p">:</span><span class="mi">88</span><span class="p">]</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"latin-1"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">parts</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">k</span> <span class="ow">and</span> <span class="n">parts</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"X"</span> <span class="k">else</span> <span class="s2">""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">getPatientCode</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_patient_field</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">getSex</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_patient_field</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+
+    <span class="n">getGender</span> <span class="o">=</span> <span class="n">getSex</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">getBirthdate</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_patient_field</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">getPatientName</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_patient_field</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">getPatientAdditional</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">readSignal</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">chn</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">start</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="n">n</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">digital</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+        <span class="n">i</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sig</span><span class="p">[</span><span class="n">chn</span><span class="p">]</span>
+        <span class="n">spr</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_nspr</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+        <span class="n">fs</span> <span class="o">=</span> <span class="n">spr</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">record_duration</span>
+        <span class="n">total</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">duration_sec</span> <span class="o">*</span> <span class="n">fs</span><span class="p">))</span>
+        <span class="n">start</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">start</span><span class="p">))</span>
+        <span class="n">stop</span> <span class="o">=</span> <span class="n">total</span> <span class="k">if</span> <span class="n">n</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">min</span><span class="p">(</span><span class="n">total</span><span class="p">,</span> <span class="n">start</span> <span class="o">+</span> <span class="nb">int</span><span class="p">(</span><span class="n">n</span><span class="p">))</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">stop</span> <span class="o">-</span> <span class="n">start</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span> <span class="k">if</span> <span class="n">digital</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">stop</span> <span class="o">&lt;=</span> <span class="n">start</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">out</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">digital</span><span class="p">:</span>
+            <span class="n">dr</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dmax</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dmin</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+            <span class="n">bitvalue</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_pmax</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pmin</span><span class="p">[</span><span class="n">i</span><span class="p">])</span> <span class="o">/</span> <span class="n">dr</span> <span class="k">if</span> <span class="n">dr</span> <span class="k">else</span> <span class="mf">0.0</span>
+            <span class="n">offset</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_pmax</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">/</span> <span class="n">bitvalue</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dmax</span><span class="p">[</span><span class="n">i</span><span class="p">])</span> <span class="k">if</span> <span class="n">bitvalue</span> <span class="k">else</span> <span class="mf">0.0</span>
+        <span class="n">pos</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">record_onsets</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">origin_sec</span><span class="p">)</span> <span class="o">*</span> <span class="n">fs</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+        <span class="c1"># Records that overlap the requested window.</span>
+        <span class="n">ks</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">((</span><span class="n">pos</span> <span class="o">&lt;</span> <span class="n">stop</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">pos</span> <span class="o">+</span> <span class="n">spr</span> <span class="o">&gt;</span> <span class="n">start</span><span class="p">))[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ks</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">out</span>
+        <span class="n">block</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="n">ks</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="p">:</span> <span class="n">ks</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_col</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_col</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]]</span>
+        <span class="p">)</span>
+        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">ks</span><span class="p">:</span>
+            <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="o">=</span> <span class="n">pos</span><span class="p">[</span><span class="n">k</span><span class="p">],</span> <span class="n">pos</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">+</span> <span class="n">spr</span>
+            <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">start</span><span class="p">),</span> <span class="nb">min</span><span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="n">stop</span><span class="p">)</span>
+            <span class="n">d</span> <span class="o">=</span> <span class="n">block</span><span class="p">[</span><span class="n">k</span> <span class="o">-</span> <span class="n">ks</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">lo</span> <span class="o">-</span> <span class="n">a</span> <span class="p">:</span> <span class="n">hi</span> <span class="o">-</span> <span class="n">a</span><span class="p">]</span>
+            <span class="n">out</span><span class="p">[</span><span class="n">lo</span> <span class="o">-</span> <span class="n">start</span> <span class="p">:</span> <span class="n">hi</span> <span class="o">-</span> <span class="n">start</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">d</span> <span class="k">if</span> <span class="n">digital</span> <span class="k">else</span> <span class="n">bitvalue</span> <span class="o">*</span> <span class="p">(</span><span class="n">offset</span> <span class="o">+</span> <span class="n">d</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">))</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">out</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">close</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_data</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__enter__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__exit__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">exc</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+        <span class="k">return</span> <span class="kc">False</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">open_edf</span><span class="p">(</span>
+    <span class="n">edf_path</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">],</span>
+    <span class="n">gap_aware</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">origin_sec</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Open an EDF for reading.</span>
+
+<span class="sd">    Default: :class:`pyedflib.EdfReader` on :func:`edf_open_path` (what every</span>
+<span class="sd">    physioex reader did before this function existed).  With ``gap_aware``</span>
+<span class="sd">    (opt-in per dataset), an ``EDF+D`` file, or any file when ``origin_sec``</span>
+<span class="sd">    is given, is read with :class:`GapAwareEdfReader` instead.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">gap_aware</span> <span class="ow">and</span> <span class="p">(</span><span class="n">origin_sec</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">edf_is_discontinuous</span><span class="p">(</span><span class="n">edf_path</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="n">GapAwareEdfReader</span><span class="p">(</span><span class="n">edf_path</span><span class="p">,</span> <span class="n">origin_sec</span><span class="o">=</span><span class="n">origin_sec</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">pyedflib</span><span class="o">.</span><span class="n">EdfReader</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">edf_open_path</span><span class="p">(</span><span class="n">edf_path</span><span class="p">)))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">flat_channel_labels</span><span class="p">(</span>
+    <span class="n">reader</span><span class="p">,</span>
+    <span class="n">n_windows</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">12</span><span class="p">,</span>
+    <span class="n">window_sec</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">60.0</span><span class="p">,</span>
+    <span class="n">flat_std_uv</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-3</span><span class="p">,</span>
+    <span class="n">min_flat_fraction</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">,</span>
+    <span class="n">rail_fraction</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.99</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Labels of the signals that are flat although their header range is valid.</span>
+
+<span class="sd">    ``n_windows`` windows of ``window_sec`` are read, spread evenly over the</span>
+<span class="sd">    recording (centred at ``(k + 0.5) / n_windows`` of its length).  A window</span>
+<span class="sd">    is flat when its standard deviation, in µV for voltage dimensions</span>
+<span class="sd">    (physical units otherwise), is below ``flat_std_uv``; a signal is flat</span>
+<span class="sd">    when at least ``min_flat_fraction`` of its windows are.  A window is also</span>
+<span class="sd">    flat when at least ``rail_fraction`` of its digital samples sit at the</span>
+<span class="sd">    digital minimum or maximum (a saturated signal that only jumps between</span>
+<span class="sd">    the rails, whatever its physical range says).  ``reader`` is an open</span>
+<span class="sd">    pyedflib-like reader.</span>
+<span class="sd">    """</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">dur</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">reader</span><span class="o">.</span><span class="n">getFileDuration</span><span class="p">())</span>
+    <span class="n">labels</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">reader</span><span class="o">.</span><span class="n">getSignalLabels</span><span class="p">())</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">lab</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">labels</span><span class="p">):</span>
+        <span class="n">fs</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">reader</span><span class="o">.</span><span class="n">getSampleFrequency</span><span class="p">(</span><span class="n">i</span><span class="p">))</span>
+        <span class="n">n</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">window_sec</span> <span class="o">*</span> <span class="n">fs</span><span class="p">))</span>
+        <span class="n">total</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">dur</span> <span class="o">*</span> <span class="n">fs</span><span class="p">)</span>
+        <span class="n">scale</span> <span class="o">=</span> <span class="n">_unit_scale_to_uv</span><span class="p">(</span><span class="n">reader</span><span class="o">.</span><span class="n">getPhysicalDimension</span><span class="p">(</span><span class="n">i</span><span class="p">))</span>
+        <span class="n">rails</span> <span class="o">=</span> <span class="p">(</span><span class="n">reader</span><span class="o">.</span><span class="n">getDigitalMinimum</span><span class="p">(</span><span class="n">i</span><span class="p">),</span> <span class="n">reader</span><span class="o">.</span><span class="n">getDigitalMaximum</span><span class="p">(</span><span class="n">i</span><span class="p">))</span>
+        <span class="n">flat</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_windows</span><span class="p">):</span>
+            <span class="n">start</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="n">total</span> <span class="o">-</span> <span class="n">n</span><span class="p">,</span> <span class="nb">int</span><span class="p">((</span><span class="n">k</span> <span class="o">+</span> <span class="mf">0.5</span><span class="p">)</span> <span class="o">/</span> <span class="n">n_windows</span> <span class="o">*</span> <span class="n">total</span><span class="p">)</span> <span class="o">-</span> <span class="n">n</span> <span class="o">//</span> <span class="mi">2</span><span class="p">))</span>
+            <span class="n">d</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">reader</span><span class="o">.</span><span class="n">readSignal</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">digital</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">d</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="n">rails</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">rail_fraction</span><span class="p">:</span>
+                <span class="n">flat</span> <span class="o">+=</span> <span class="mi">1</span>
+                <span class="k">continue</span>
+            <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">reader</span><span class="o">.</span><span class="n">readSignal</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">n</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span> <span class="o">*</span> <span class="n">scale</span>
+            <span class="n">flat</span> <span class="o">+=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">x</span><span class="p">))</span> <span class="o">&lt;</span> <span class="n">flat_std_uv</span>
+        <span class="k">if</span> <span class="n">flat</span> <span class="o">&gt;=</span> <span class="n">min_flat_fraction</span> <span class="o">*</span> <span class="n">n_windows</span><span class="p">:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">lab</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
     <span class="k">return</span> <span class="n">out</span>
 </pre></div>
 

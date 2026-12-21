@@ -1,0 +1,36 @@
+﻿physioex.train.engine.TrainResult
+=================================
+
+.. currentmodule:: physioex.train.engine
+
+.. autoclass:: TrainResult
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~TrainResult.__init__
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~TrainResult.model
+      ~TrainResult.status
+      ~TrainResult.step
+      ~TrainResult.units
+      ~TrainResult.best_score
+      ~TrainResult.best_path
+      ~TrainResult.last_path
+      ~TrainResult.train_losses
+      ~TrainResult.validations
+   
+   

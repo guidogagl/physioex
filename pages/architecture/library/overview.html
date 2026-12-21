@@ -410,7 +410,7 @@ sync with the code: every class, its public methods and its relationships
 mirror <code class="docutils literal notranslate"><span class="pre">physioex/</span></code>. Each subpackage has its own page:</p>
 <ul class="simple">
 <li><p><a class="reference internal" href="data.html"><span class="std std-doc">Data</span></a>: datasets, preprocessing pipeline, cache, readers, events.</p></li>
-<li><p><a class="reference internal" href="models.html"><span class="std std-doc">Models</span></a>: foundation encoders, classic architectures, embeddings, pretrained loading.</p></li>
+<li><p><a class="reference internal" href="models.html"><span class="std std-doc">Models</span></a>: classic architectures, embeddings, pretrained loading, external-model contracts.</p></li>
 <li><p><a class="reference internal" href="train.html"><span class="std std-doc">Train</span></a>: training/evaluation loop, metrics, stats, logging, CLIs.</p></li>
 <li><p><a class="reference internal" href="explain.html"><span class="std std-doc">Explain</span></a>: post-hoc attribution, foundational (CSD), prototypes.</p></li>
 </ul>
@@ -426,7 +426,7 @@ mirror <code class="docutils literal notranslate"><span class="pre">physioex/</s
         RD[&quot;readers (EDF / annotations)&quot;]
     end
     subgraph models[&quot;physioex.models&quot;]
-        FE[&quot;FoundationEncoder (ABC)&quot;]
+        CON[&quot;SleepStager / ModelEntry\n(external-model contracts)&quot;]
         ARCH[&quot;classic architectures\n(SeqSleepNet, TinySleepNet, ...)&quot;]
         EMB[&quot;embed / pretrained&quot;]
     end
@@ -447,15 +447,14 @@ mirror <code class="docutils literal notranslate"><span class="pre">physioex/</s
     CACHE --&gt; BPD
     REG --&gt; BPD
     BPD --&gt; TR
-    FE --&gt; BPD
     ARCH --&gt; TR
-    FE --&gt; TR
+    CON --&gt; TR
     TR --&gt; MET
     TR --&gt; LOG
     CLI --&gt; TR
     TR --&gt; EMB
     ARCH --&gt; PH
-    FE --&gt; FO
+    EMB --&gt; FO
     EMB --&gt; PR
     </pre></section>
 <section id="principal-types-and-cross-cutting-relationships">
@@ -472,11 +471,6 @@ mirror <code class="docutils literal notranslate"><span class="pre">physioex/</s
     class MultiDataset
     class PreprocessingPipeline
     class ChannelCache
-    class FoundationEncoder {
-        &lt;&lt;abstract&gt;&gt;
-        +encode(x)
-        +get_dataset(name)
-    }
     class Trainer {
         +train(model, dataset)$
         +evaluate(model, dataset)$
@@ -489,18 +483,16 @@ mirror <code class="docutils literal notranslate"><span class="pre">physioex/</s
     BasePhysioDataset &quot;1&quot; *-- &quot;1&quot; PreprocessingPipeline : preprocess
     BasePhysioDataset &quot;1&quot; *-- &quot;1&quot; ChannelCache : memmap cache
     MultiDataset o-- BasePhysioDataset : wraps N
-    FoundationEncoder ..&gt; BasePhysioDataset : get_dataset()
     Trainer ..&gt; BasePhysioDataset : consumes .split()
     Trainer ..&gt; Logger : logs to
     </pre></section>
 <section id="design-patterns-used">
 <h2>Design patterns used<a class="headerlink" href="#design-patterns-used" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><strong>Abstract base classes</strong>: <code class="docutils literal notranslate"><span class="pre">BasePhysioDataset</span></code>, <code class="docutils literal notranslate"><span class="pre">PreprocessingStep</span></code>, <code class="docutils literal notranslate"><span class="pre">FoundationEncoder</span></code>, <code class="docutils literal notranslate"><span class="pre">Logger</span></code>, <code class="docutils literal notranslate"><span class="pre">SpecificityStrategy</span></code> define the extension points.</p></li>
-<li><p><strong>String registry</strong>: <code class="docutils literal notranslate"><span class="pre">physioex/data/datasets/__init__.py</span></code> maps names → dataset classes (<code class="docutils literal notranslate"><span class="pre">get_dataset</span></code>, <code class="docutils literal notranslate"><span class="pre">available_datasets</span></code>); <code class="docutils literal notranslate"><span class="pre">foundation_checkpoints</span></code>/<code class="docutils literal notranslate"><span class="pre">foundation_datasets</span></code> do the same for models.</p></li>
+<li><p><strong>Abstract base classes</strong>: <code class="docutils literal notranslate"><span class="pre">BasePhysioDataset</span></code>, <code class="docutils literal notranslate"><span class="pre">PreprocessingStep</span></code>, <code class="docutils literal notranslate"><span class="pre">Logger</span></code>, <code class="docutils literal notranslate"><span class="pre">SpecificityStrategy</span></code> define the extension points.</p></li>
+<li><p><strong>String registry</strong>: <code class="docutils literal notranslate"><span class="pre">physioex/data/datasets/__init__.py</span></code> maps names → dataset classes (<code class="docutils literal notranslate"><span class="pre">get_dataset</span></code>, <code class="docutils literal notranslate"><span class="pre">available_datasets</span></code>); the <code class="docutils literal notranslate"><span class="pre">physioex.models</span></code> entry-point group does the same for models in external packages.</p></li>
 <li><p><strong>Dynamic factory</strong> <code class="docutils literal notranslate"><span class="pre">&quot;module.path:ClassName&quot;</span></code>: resolved by <code class="docutils literal notranslate"><span class="pre">physioex/train/bin/_common.py:import_class</span></code> and <code class="docutils literal notranslate"><span class="pre">physioex/train/models/load.py</span></code>.</p></li>
-<li><p><strong>Strategy</strong>: <code class="docutils literal notranslate"><span class="pre">SpecificityStrategy</span></code> subclasses in <code class="docutils literal notranslate"><span class="pre">explain/foundational/specificity.py</span></code>; the <code class="docutils literal notranslate"><span class="pre">CHANNEL_STRATEGY</span></code> class attribute on encoders.</p></li>
-<li><p><strong>Template method / adapter</strong>: <code class="docutils literal notranslate"><span class="pre">FoundationEncoder</span></code> wraps heterogeneous pretrained backbones behind a uniform <code class="docutils literal notranslate"><span class="pre">(B,L,C,T)</span> <span class="pre">-&gt;</span> <span class="pre">(B,L,D)</span></code> <code class="docutils literal notranslate"><span class="pre">encode</span></code>.</p></li>
+<li><p><strong>Strategy</strong>: <code class="docutils literal notranslate"><span class="pre">SpecificityStrategy</span></code> subclasses in <code class="docutils literal notranslate"><span class="pre">explain/foundational/specificity.py</span></code>.</p></li>
 <li><p><strong>Content-addressed caching</strong>: <code class="docutils literal notranslate"><span class="pre">PreprocessingPipeline.hash()</span></code> keys the on-disk <code class="docutils literal notranslate"><span class="pre">ChannelCache</span></code>.</p></li>
 </ul>
 </section>
@@ -509,7 +501,7 @@ mirror <code class="docutils literal notranslate"><span class="pre">physioex/</s
 <ul class="simple">
 <li><p><strong>Data → tensor</strong>: <code class="docutils literal notranslate"><span class="pre">get_dataset(name)(channels,</span> <span class="pre">pipelines,</span> <span class="pre">sequence_length)</span></code> → <code class="docutils literal notranslate"><span class="pre">_list_subjects</span></code> + header probe + channel resolution → <code class="docutils literal notranslate"><span class="pre">__getitem__</span></code> reads channels, applies the compiled <code class="docutils literal notranslate"><span class="pre">PreprocessingPipeline</span></code> (cached in <code class="docutils literal notranslate"><span class="pre">ChannelCache</span></code>), returns a dict <code class="docutils literal notranslate"><span class="pre">{signals,</span> <span class="pre">labels,</span> <span class="pre">channel_order,</span> <span class="pre">subject,</span> <span class="pre">events,</span> <span class="pre">...}</span></code> collated by <code class="docutils literal notranslate"><span class="pre">dict_collate_fn</span></code>.</p></li>
 <li><p><strong>Training</strong>: <code class="docutils literal notranslate"><span class="pre">Trainer.train(model,</span> <span class="pre">dataset)</span></code> → <code class="docutils literal notranslate"><span class="pre">build_dataloaders</span></code> (uses <code class="docutils literal notranslate"><span class="pre">dataset.split(fold)</span></code>) → hand-written epoch loop → <code class="docutils literal notranslate"><span class="pre">evaluate</span></code>/<code class="docutils literal notranslate"><span class="pre">voting_evaluate</span></code> → metrics/stats, logged via a <code class="docutils literal notranslate"><span class="pre">Logger</span></code> backend. The three CLIs (<code class="docutils literal notranslate"><span class="pre">train</span></code>/<code class="docutils literal notranslate"><span class="pre">finetune</span></code>/<code class="docutils literal notranslate"><span class="pre">test_model</span></code>) share this path through <code class="docutils literal notranslate"><span class="pre">bin/_common.py</span></code>.</p></li>
-<li><p><strong>Foundation embeddings</strong>: <code class="docutils literal notranslate"><span class="pre">FoundationEncoder.get_dataset(name)</span></code> builds the matching preprocessing → <code class="docutils literal notranslate"><span class="pre">encode</span></code> → <code class="docutils literal notranslate"><span class="pre">extract_embeddings</span></code>/<code class="docutils literal notranslate"><span class="pre">linear_probe</span></code>.</p></li>
+<li><p><strong>Embeddings</strong>: an encoder with <code class="docutils literal notranslate"><span class="pre">encode</span></code> (e.g. a <code class="docutils literal notranslate"><span class="pre">physioex_zoo.foundation</span></code> encoder) → <code class="docutils literal notranslate"><span class="pre">extract_embeddings</span></code>/<code class="docutils literal notranslate"><span class="pre">linear_probe</span></code>.</p></li>
 <li><p><strong>Explainability</strong>: post-hoc gradient/DFT/STFT attributions over a trained classifier; <code class="docutils literal notranslate"><span class="pre">ConceptualSpectralDecomposition</span></code> over foundation embeddings; prototype discovery (NMF/VQ) over cached embeddings.</p></li>
 </ul>
 </section>

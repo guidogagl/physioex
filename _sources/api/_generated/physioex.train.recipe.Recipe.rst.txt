@@ -1,0 +1,28 @@
+﻿physioex.train.recipe.Recipe
+============================
+
+.. currentmodule:: physioex.train.recipe
+
+.. autoclass:: Recipe
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~Recipe.__init__
+      ~Recipe.eval_variants
+      ~Recipe.forward
+      ~Recipe.loss
+      ~Recipe.on_batch
+      ~Recipe.param_groups
+      ~Recipe.predictions
+   
+   
+
+   
+   
+   

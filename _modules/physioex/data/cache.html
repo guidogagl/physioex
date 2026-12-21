@@ -447,6 +447,7 @@ window.addEventListener("load", () => mermaid.run());
 
 
 <span class="n">DTYPE_MAP</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"float16"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">float16</span><span class="p">,</span>  <span class="c1"># clean-channel caches v2/v3 (protosleepnet-v3 cachefill)</span>
     <span class="s2">"float32"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">,</span>
     <span class="s2">"float64"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span>
     <span class="s2">"int16"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">int16</span><span class="p">,</span>
@@ -616,8 +617,9 @@ window.addEventListener("load", () => mermaid.run());
         <span class="n">meta_full</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"shape"</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">))</span>
         <span class="n">meta_full</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"dtype"</span><span class="p">,</span> <span class="n">_dtype_name</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">dtype</span><span class="p">))</span>
         <span class="n">meta_full</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"schema_version"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">SCHEMA_VERSION</span><span class="p">)</span>
-        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">meta_path</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
-            <span class="n">json</span><span class="o">.</span><span class="n">dump</span><span class="p">(</span><span class="n">meta_full</span><span class="p">,</span> <span class="n">f</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span></div>
+        <span class="c1"># atomic: another process (DataLoader worker, concurrent job) may build the same subject</span>
+        <span class="c1"># and read the sidecar as soon as the .npy exists; a plain open("w") exposes an empty file</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">save_json</span><span class="p">(</span><span class="n">meta_path</span><span class="p">,</span> <span class="n">meta_full</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="ChannelCache.save_json">

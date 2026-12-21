@@ -1,0 +1,6 @@
+﻿physioex.models.checkpoint.check\_cache\_compat
+===============================================
+
+.. currentmodule:: physioex.models.checkpoint
+
+.. autofunction:: check_cache_compat

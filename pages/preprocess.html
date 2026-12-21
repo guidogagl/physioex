@@ -355,11 +355,10 @@
 <li class="toctree-l1 has-children"><a class="reference internal" href="train/networks.html">Model architectures</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="train/networks/chambon2018.html"><code class="docutils literal notranslate"><span class="pre">Chambon2018</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="train/networks/protosleepnet.html"><code class="docutils literal notranslate"><span class="pre">ProtoSleepNet</span></code> and <code class="docutils literal notranslate"><span class="pre">ProtoSleepTransformer</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="train/networks/wav2sleep.html"><code class="docutils literal notranslate"><span class="pre">Wav2Sleep</span></code> (Carter &amp; Tarassenko, 2024)</a></li>
-<li class="toctree-l2"><a class="reference internal" href="train/networks/jones_ecg.html"><code class="docutils literal notranslate"><span class="pre">JonesECGNet</span></code> (Jones, Itti &amp; Sheth, 2024)</a></li>
-<li class="toctree-l2"><a class="reference internal" href="train/networks/sleepppgnet.html"><code class="docutils literal notranslate"><span class="pre">SleepPPGNet</span></code> (Kotzen et al., 2023) — replica weights</a></li>
 </ul>
 </details></li>
+<li class="toctree-l1"><a class="reference internal" href="models.html">Models</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tutorials/bring_your_own_model.html">Bring your own model</a></li>
 <li class="toctree-l1"><a class="reference internal" href="explain/explain.html">Explain Module</a></li>
 <li class="toctree-l1"><a class="reference internal" href="viz.html">Visualization</a></li>
 </ul>
@@ -451,8 +450,7 @@ yourself for full control.</p></li>
 <span class="c1">#           per-modality ('eeg', 'eog', 'emg', 'ecg'), 'coresleep',</span>
 <span class="c1">#           and foundation-model presets ('biot', 'bendr', 'cbramod',</span>
 <span class="c1">#           'labram', 'sleepfm', 'tfc', 'reve', 'sjepa', 'neurolm'),</span>
-<span class="c1">#           and cardiorespiratory presets ('wav2sleep', 'sleepppgnet',</span>
-<span class="c1">#           'jones_ecg')</span>
+<span class="c1">#           and cardiorespiratory presets ('wav2sleep', 'sleepppgnet')</span>
 
 <span class="n">pipe</span> <span class="o">=</span> <span class="n">get_preset</span><span class="p">(</span><span class="s2">"seqsleepnet"</span><span class="p">)</span>   <span class="c1"># a PreprocessingPipeline</span>
 </pre></div>
@@ -496,14 +494,10 @@ models; each is meant for whole nights (<code class="docutils literal notranslat
 <td><p>PPG</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">ChebyshevLowpass</span></code> (8 Hz) → <code class="docutils literal notranslate"><span class="pre">FFTResample</span></code> (1024 samples per epoch) → <code class="docutils literal notranslate"><span class="pre">Clip</span></code> (3 SD) → <code class="docutils literal notranslate"><span class="pre">ZScore</span></code> → <code class="docutils literal notranslate"><span class="pre">FixedLength</span></code> (10 h)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">jones_ecg</span></code></p></td>
-<td><p>ECG</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">JonesECGPreprocess</span></code>: port of the authors’ MATLAB pipeline, 256 Hz output in [-1, 1]</p></td>
-</tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">wav2sleep</span></code> is a per-modality bundle, the other two are single pipelines.</p>
+<p><code class="docutils literal notranslate"><span class="pre">wav2sleep</span></code> is a per-modality bundle, <code class="docutils literal notranslate"><span class="pre">sleepppgnet</span></code> a single pipeline. The <code class="docutils literal notranslate"><span class="pre">jones_ecg</span></code> preset and its <code class="docutils literal notranslate"><span class="pre">JonesECGPreprocess</span></code> step were removed in 2.2.0 with the third-party models.</p>
 </section>
 </section>
 <section id="composing-a-pipeline-manually">

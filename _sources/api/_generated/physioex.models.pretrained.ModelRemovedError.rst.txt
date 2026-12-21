@@ -1,0 +1,6 @@
+﻿physioex.models.pretrained.ModelRemovedError
+============================================
+
+.. currentmodule:: physioex.models.pretrained
+
+.. autoexception:: ModelRemovedError

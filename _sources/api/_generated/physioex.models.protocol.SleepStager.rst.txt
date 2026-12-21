@@ -1,0 +1,30 @@
+﻿physioex.models.protocol.SleepStager
+====================================
+
+.. currentmodule:: physioex.models.protocol
+
+.. autoclass:: SleepStager
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~SleepStager.__init__
+      ~SleepStager.stage
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~SleepStager.input_spec
+      ~SleepStager.n_classes
+   
+   

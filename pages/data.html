@@ -355,11 +355,10 @@
 <li class="toctree-l1 has-children"><a class="reference internal" href="train/networks.html">Model architectures</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="train/networks/chambon2018.html"><code class="docutils literal notranslate"><span class="pre">Chambon2018</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="train/networks/protosleepnet.html"><code class="docutils literal notranslate"><span class="pre">ProtoSleepNet</span></code> and <code class="docutils literal notranslate"><span class="pre">ProtoSleepTransformer</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="train/networks/wav2sleep.html"><code class="docutils literal notranslate"><span class="pre">Wav2Sleep</span></code> (Carter &amp; Tarassenko, 2024)</a></li>
-<li class="toctree-l2"><a class="reference internal" href="train/networks/jones_ecg.html"><code class="docutils literal notranslate"><span class="pre">JonesECGNet</span></code> (Jones, Itti &amp; Sheth, 2024)</a></li>
-<li class="toctree-l2"><a class="reference internal" href="train/networks/sleepppgnet.html"><code class="docutils literal notranslate"><span class="pre">SleepPPGNet</span></code> (Kotzen et al., 2023) — replica weights</a></li>
 </ul>
 </details></li>
+<li class="toctree-l1"><a class="reference internal" href="models.html">Models</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tutorials/bring_your_own_model.html">Bring your own model</a></li>
 <li class="toctree-l1"><a class="reference internal" href="explain/explain.html">Explain Module</a></li>
 <li class="toctree-l1"><a class="reference internal" href="viz.html">Visualization</a></li>
 </ul>
@@ -498,16 +497,51 @@ Danish hypersomnia cohort recordings). Labels from the Luna XML hypnograms (<cod
 <code class="docutils literal notranslate"><span class="pre">get_splits(split=&quot;stephansen2018&quot;)</span></code> returns the 251 SSC sleep-scoring test nights. SSC hypnograms are
 one epoch early when the EDF duration is not a whole number of epochs; <code class="docutils literal notranslate"><span class="pre">ssc_label_shift=&quot;auto&quot;</span></code>
 (default) corrects them, <code class="docutils literal notranslate"><span class="pre">&quot;none&quot;</span></code> keeps the published labels.</p></li>
-</ul>
-<p>Single electrodes are requested by name (<code class="docutils literal notranslate"><span class="pre">&quot;LOC&quot;</span></code>), any other pair with <code class="docutils literal notranslate"><span class="pre">{&quot;name&quot;:</span> <span class="pre">(&quot;LOC&quot;,</span> <span class="pre">&quot;ROC&quot;)}</span></code>, and a
-custom order with <code class="docutils literal notranslate"><span class="pre">{&quot;modality&quot;:</span> <span class="pre">&quot;EOG&quot;,</span> <span class="pre">&quot;preference&quot;:</span> <span class="pre">[(&quot;LOC&quot;,</span> <span class="pre">&quot;ROC&quot;)]}</span></code>.</p>
-<ul class="simple">
-<li><p><strong>CHAT, Childhood Adenotonsillectomy Trial</strong> (<code class="docutils literal notranslate"><span class="pre">chat</span></code>). Recordings of children at baseline and follow-up,
-plus the non-randomized baseline group.</p></li>
+<li><p><strong>PATS, Pediatric Adenotonsillectomy Trial for Snoring</strong> (<code class="docutils literal notranslate"><span class="pre">pats</span></code>). Children aged 3-12 with mild
+sleep-disordered breathing, randomized to adenotonsillectomy or watchful waiting; one unit per visit
+selected with <code class="docutils literal notranslate"><span class="pre">visit</span></code> (<code class="docutils literal notranslate"><span class="pre">pats_baseline</span></code> 499 screening, <code class="docutils literal notranslate"><span class="pre">pats_followup</span></code> 232 month-12 recordings; the same
+children appear in both). Labels from the Luna <code class="docutils literal notranslate"><span class="pre">.annot</span></code> files (<code class="docutils literal notranslate"><span class="pre">parse_luna_annot</span></code>, clock-time epochs read
+against the EDF start time). EEG already referenced (C3_M2, then C4_M1, F, O), EOG LOC/ROC, chin EMG, ECG,
+pleth; 200-512 Hz depending on the site. Subject metadata: the harmonized CSV row of the visit (age, sex,
+AHI, …) with site, randomized arm, PSG quality grades and scoring-reliability flags from the dataset CSV;
+the screening PSG has no age, so <code class="docutils literal notranslate"><span class="pre">nsrr_age</span></code> comes from the baseline visit (<code class="docutils literal notranslate"><span class="pre">age_timepoint</span></code>). The EEG is about
+twice adult amplitude, so adult-trained models without per-night normalisation transfer poorly.</p></li>
+<li><p><strong>CHAT, Childhood Adenotonsillectomy Trial</strong> (<code class="docutils literal notranslate"><span class="pre">chat</span></code>). Children aged 5-9 with obstructive sleep apnea,
+randomized to early adenotonsillectomy or watchful waiting; one unit per session group selected with
+<code class="docutils literal notranslate"><span class="pre">visit</span></code> (<code class="docutils literal notranslate"><span class="pre">chat_baseline</span></code> 453 randomized baseline, <code class="docutils literal notranslate"><span class="pre">chat_followup</span></code> 406 month-7 recordings of the same
+children, <code class="docutils literal notranslate"><span class="pre">chat_nonrandomized</span></code> 776 screened children who were not randomized). Labels from the NSRR XML
+(strict parser). EEG C3-M2 (then C4-M1, F, O; the few recordings stored as <code class="docutils literal notranslate"><span class="pre">C3-A2</span></code> are read too), EOG
+E1-M2, chin EMG Lchin-Rchin, ECG1 (with it the pretrained wav2sleep reproduces its paper kappa; the
+ECG1-ECG2 pair, requested by name, gives the cleaner heart rate on some nights), pleth, ABD and chest belts; 200-512 Hz depending on the site.
+Subject metadata: the harmonized CSV row of the visit (<code class="docutils literal notranslate"><span class="pre">vnum</span></code> 3 baseline, 10 follow-up) with arm, AHI and
+PSG quality grades from the visit’s dataset CSV; non-randomized children have only age (<code class="docutils literal notranslate"><span class="pre">age_nr</span></code>) and AHI,
+no sex. About 340 EDFs mark dead channels (ECG, chin) with physical minimum equal to maximum, which
+pyedflib refuses; the file is opened through a repaired copy (<code class="docutils literal notranslate"><span class="pre">edf_open_path</span></code>), and the dead channels
+are left out of the available channels (the next preference is used, e.g. Lchin-Cchin). No pleth channel is found
+in 216 of the 1635 nights (a PPG request is zero-filled there and logged at
+INFO level, not warned). In 32 recordings every channel is 8-15 times too large or too small (a
+calibration fault in the source files, kept as is). Four recordings are excluded by default: two scored
+wake/N2 only and two flat for most of the night (<code class="docutils literal notranslate"><span class="pre">exclude_subjects=[]</span></code> keeps them).</p></li>
+<li><p><strong>RASP, Retrospective Analysis of Sleep in Pediatric populations</strong> (<code class="docutils literal notranslate"><span class="pre">rasp</span></code>). Clinical paediatric PSGs; the
+three sites with a hypnogram are separate units selected with <code class="docutils literal notranslate"><span class="pre">site</span></code> (<code class="docutils literal notranslate"><span class="pre">rasp_nih</span></code> 320 recordings of 156
+children, several nights per child; <code class="docutils literal notranslate"><span class="pre">rasp_bch</span></code> 150; <code class="docutils literal notranslate"><span class="pre">rasp_nyu</span></code> 49). NIH splits keep all nights of a child
+together. Labels from the Luna <code class="docutils literal notranslate"><span class="pre">.annot</span></code> files in elapsed seconds (<code class="docutils literal notranslate"><span class="pre">parse_luna_annot_seconds</span></code>): <code class="docutils literal notranslate"><span class="pre">NR</span></code> (NREM
+without substage, infants), <code class="docutils literal notranslate"><span class="pre">?</span></code> and <code class="docutils literal notranslate"><span class="pre">N_A</span></code> are unscored; rows more than 1 s off the 30 s grid are dropped; the
+grid phase is measured per night, so the signal is not shifted. Most NYU files are EDF+D (recording paused):
+they are read with <code class="docutils literal notranslate"><span class="pre">GapAwareEdfReader</span></code>, gaps as zeros and their epochs unscored. EEG C4-M1 / C3-M2 (NIH:
+<code class="docutils literal notranslate"><span class="pre">C4_A1</span></code> / <code class="docutils literal notranslate"><span class="pre">C3_A2</span></code>, pre-referenced), EOG LOC/ROC, chin, ECG, legs, belts and pleth (BCH <code class="docutils literal notranslate"><span class="pre">PWAVE</span></code>: its <code class="docutils literal notranslate"><span class="pre">Pleth</span></code>
+sits at the digital rails all night and is treated as dead). 90 NIH recordings are EEG-only; they are listed
+only with <code class="docutils literal notranslate"><span class="pre">eeg_only=True</span></code>, with F7-F8 standing in for the horizontal EOG at the <code class="docutils literal notranslate"><span class="pre">poor</span></code> clean level. Two
+recordings are excluded by default (a 0.9 h recording, a night scored Wake / N3 only; <code class="docutils literal notranslate"><span class="pre">exclude_subjects=[]</span></code>
+keeps them). Stage alignment is checked by the N3-vs-N2 delta-power AUC, which peaks at lag 0 at every site
+(0.96 / 0.90 / 0.91). Adult-trained models transfer poorly here: zero-shot SeqSleepNet kappa 0.27 / 0.07 /
+0.06, falling with EEG amplitude; with each night rescaled to a robust standard deviation of 16 uV it scores 0.50 /
+0.43 / 0.48, so the cause is amplitude, not the labels.</p></li>
 <li><p><strong>HomePAP</strong> (<code class="docutils literal notranslate"><span class="pre">hpap</span></code>). A positive-airway-pressure study with three subsets, <code class="docutils literal notranslate"><span class="pre">lab-full</span></code>, <code class="docutils literal notranslate"><span class="pre">lab-split</span></code> and
 <code class="docutils literal notranslate"><span class="pre">home</span></code>, selected with the <code class="docutils literal notranslate"><span class="pre">subset</span></code> argument.</p></li>
 </ul>
-<p>The <code class="docutils literal notranslate"><span class="pre">chat</span></code> reader follows the other NSRR readers but has not yet been tested on the real recordings.</p>
+<p>Single electrodes are requested by name (<code class="docutils literal notranslate"><span class="pre">&quot;LOC&quot;</span></code>), any other pair with <code class="docutils literal notranslate"><span class="pre">{&quot;name&quot;:</span> <span class="pre">(&quot;LOC&quot;,</span> <span class="pre">&quot;ROC&quot;)}</span></code>, and a
+custom order with <code class="docutils literal notranslate"><span class="pre">{&quot;modality&quot;:</span> <span class="pre">&quot;EOG&quot;,</span> <span class="pre">&quot;preference&quot;:</span> <span class="pre">[(&quot;LOC&quot;,</span> <span class="pre">&quot;ROC&quot;)]}</span></code>.</p>
 </section>
 <section id="other-datasets">
 <h3>Other datasets<a class="headerlink" href="#other-datasets" title="Link to this heading">#</a></h3>
@@ -544,12 +578,13 @@ read from the event annotations. Cohort variants share one cache.</p></li>
 </section>
 <section id="resolving-a-dataset-by-name">
 <h2>Resolving a dataset by name<a class="headerlink" href="#resolving-a-dataset-by-name" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">physioex.data.datasets</span></code> exposes a registry of the 19 concrete datasets:</p>
+<p><code class="docutils literal notranslate"><span class="pre">physioex.data.datasets</span></code> exposes a registry of the 20 concrete datasets:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_dataset</span><span class="p">,</span> <span class="n">available_datasets</span>
 
 <span class="n">available_datasets</span><span class="p">()</span>
 <span class="c1"># ['abc', 'alzheimers', 'ccshs', 'cfs', 'chat', 'dcsm', 'hmc', 'hpap', 'hsp_challenge',</span>
-<span class="c1">#  'hsp_i0003', 'mass', 'mesa', 'mnc', 'mros', 'parkinsons', 'shhs', 'sleepedf', 'stages', 'wsc']</span>
+<span class="c1">#  'hsp_i0003', 'mass', 'mesa', 'mnc', 'mros', 'parkinsons', 'pats', 'rasp', 'shhs', 'sleepedf', 'stages',</span>
+<span class="c1">#  'wsc']</span>
 
 <span class="n">HMCDataset</span> <span class="o">=</span> <span class="n">get_dataset</span><span class="p">(</span><span class="s2">"hmc"</span><span class="p">)</span>   <span class="c1"># the class, not an instance</span>
 </pre></div>
@@ -642,9 +677,10 @@ export (<code class="docutils literal notranslate"><span class="pre">physioex.vi
 <h2>Whole nights and cardiorespiratory signals<a class="headerlink" href="#whole-nights-and-cardiorespiratory-signals" title="Link to this heading">#</a></h2>
 <p>With <code class="docutils literal notranslate"><span class="pre">sequence_length=0</span></code> (or any value <code class="docutils literal notranslate"><span class="pre">&lt;=</span> <span class="pre">0</span></code>) an item is one whole night, and
 item <code class="docutils literal notranslate"><span class="pre">i</span></code> is subject <code class="docutils literal notranslate"><span class="pre">i</span></code>. Channels a subject lacks are zero-filled and flagged
-with <code class="docutils literal notranslate"><span class="pre">channel_info[key][&quot;available&quot;]</span> <span class="pre">=</span> <span class="pre">False</span></code>. This mode is used by the
-cardiorespiratory models (wav2sleep, Jones et al. 2024, SleepPPG-Net), which
-stage the full night at once.</p>
+with <code class="docutils literal notranslate"><span class="pre">channel_info[key][&quot;available&quot;]</span> <span class="pre">=</span> <span class="pre">False</span></code>. This mode is used by
+whole-night cardiorespiratory models (such as wav2sleep, Jones et al. 2024 or
+SleepPPG-Net, provided by model packages since physioex 2.2), which stage the
+full night at once.</p>
 <ul class="simple">
 <li><p><strong>Channels.</strong> Besides EEG/EOG/EMG, the NSRR datasets resolve <code class="docutils literal notranslate"><span class="pre">ECG</span></code>, <code class="docutils literal notranslate"><span class="pre">PPG</span></code>
 (its own modality, no longer grouped with SpO2) and the respiratory
@@ -740,8 +776,8 @@ See the <a class="reference internal" href="train/train.html"><span class="std s
 <h2>API<a class="headerlink" href="#api" title="Link to this heading">#</a></h2>
 <dl class="py class">
 <dt class="sig sig-object py">
-<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">physioex.data.</span></span><span class="sig-name descname"><span class="pre">BasePhysioDataset</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">channels</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pipelines</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'raw'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sequence_length</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">21</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subset</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cache_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cache_enabled</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">epoch_length_sec</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">label_transform</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skip_corrupt</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skip_subjects_without_channels</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stage_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">trim_excess_wake</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">memmap_cache_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1000</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physioex/data/base.html#BasePhysioDataset"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
-<dd><p>Bases: <a class="reference external" href="https://docs.pytorch.org/docs/stable/data.html#torch.utils.data.Dataset" title="(in PyTorch v2.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Dataset</span></code></a></p>
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">physioex.data.</span></span><span class="sig-name descname"><span class="pre">BasePhysioDataset</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">channels</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pipelines</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'raw'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sequence_length</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">21</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subset</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cache_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cache_enabled</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">epoch_length_sec</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">label_transform</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skip_corrupt</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skip_subjects_without_channels</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stage_map</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">trim_excess_wake</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">trim_mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'excess_wake'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">memmap_cache_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1000</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cache_only</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physioex/data/base.html#BasePhysioDataset"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.pytorch.org/docs/stable/utils/data.html#torch.utils.data.Dataset" title="(in PyTorch v2.16)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Dataset</span></code></a></p>
 <p>Abstract base class for lazy-loading EDF-based sleep datasets.</p>
 <dl class="simple">
 <dt>Subclasses must implement:</dt><dd><ul class="simple">
@@ -776,16 +812,33 @@ See the <a class="reference internal" href="train/train.html"><span class="std s
 <li><p><strong>skip_subjects_without_channels</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>)</p></li>
 <li><p><strong>stage_map</strong> (<em>Optional</em><em>[</em><em>Dict</em><em>]</em>)</p></li>
 <li><p><strong>trim_excess_wake</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>)</p></li>
+<li><p><strong>trim_mode</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p></li>
 <li><p><strong>memmap_cache_size</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>)</p></li>
+<li><p><strong>cache_only</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>)</p></li>
 </ul>
 </dd>
 </dl>
+<dl class="py attribute">
+<dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">CACHE_CLEAN_NIGHT</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></em><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></em></dt>
+<dd><p>Keep the cleaned night itself (all outputs, float32) in the cache, besides the per-channel
+arrays. False halves the disk of a cache fill that requests every clean channel of a
+subject at once; the diagnostics are cached either way.</p>
+</dd></dl>
+
 <dl class="py attribute">
 <dt class="sig sig-object py">
 <span class="sig-name descname"><span class="pre">CACHE_NAME</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></em><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></em></dt>
 <dd><p>Cache directory for headers and preprocessed signals. <code class="docutils literal notranslate"><span class="pre">None</span></code> (default) uses <code class="docutils literal notranslate"><span class="pre">DATASET_NAME</span></code>. Set it
 when several variants of one release (group, site or cohort filters) read the same files: they then
 share one cache instead of preprocessing every night again under each variant name.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">CLEAN_MONTAGE</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></em></dt>
+<dd><p>Recipe of the clean channels (physioex.data.cleaning.montage.CleanMontage), None when the
+dataset has none. Independent of CHANNEL_PREFERENCES, which it does not change.</p>
 </dd></dl>
 
 <dl class="py attribute">
@@ -801,6 +854,12 @@ variant reads different annotations of the same signals.</p>
 <dd><p>Revision of the label reader. Cached labels store the revision they were computed with; a cache with a
 LOWER revision is stale (the reader changed how labels are built) and is recomputed. Caches without the
 key count as revision 1. Bump it in a subclass whenever a fix changes the labels it returns.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">NIGHT_MARGIN_SEC</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></em><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1800.0</span></em></dt>
+<dd><p>Wake kept around the sleep period in the night window of the clean channels (seconds).</p>
 </dd></dl>
 
 <dl class="py method">
@@ -825,6 +884,28 @@ that have it.</p>
 <dd><p>Directory name of the header and signal cache.</p>
 </dd></dl>
 
+<dl class="py property">
+<dt class="sig sig-object py">
+<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">cache_only</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></em></dt>
+<dd><p>True when the dataset reads only the v2 cache (no raw access).</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py">
+<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">clean_night_cache_name</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></em></dt>
+<dd><p>Directory name of the cleaned night (<code class="docutils literal notranslate"><span class="pre">NIGHT_&lt;tag&gt;</span></code> and its outputs).</p>
+<p>Keyed on the class attributes, not on the overridable properties: variants that set <code class="docutils literal notranslate"><span class="pre">CACHE_NAME</span></code>
+(site, group or cohort filters of one release) share the night of that cache; aliases that only
+override the <code class="docutils literal notranslate"><span class="pre">cache_name</span></code> property (e.g. the <code class="docutils literal notranslate"><span class="pre">*_wear</span></code> / <code class="docutils literal notranslate"><span class="pre">*_wearwin</span></code> readers of downstream
+repos) keep <code class="docutils literal notranslate"><span class="pre">DATASET_NAME</span></code> and so read the night of the dataset they extend. A plain dataset uses
+<code class="docutils literal notranslate"><span class="pre">DATASET_NAME</span></code>, as before.</p>
+<p>Known issue: the night window comes from the labels, so a variant on other annotations
+(<code class="docutils literal notranslate"><span class="pre">LABELS_CACHE_NAME</span></code>, e.g. <code class="docutils literal notranslate"><span class="pre">hsp_challenge</span></code> caisr) should have its own night. It does not, on
+purpose: the processed clean channels are still keyed by <code class="docutils literal notranslate"><span class="pre">cache_name</span></code>, so splitting only the night
+would re-clean every night into a new folder while still reading the old channels. Split both
+together, or neither.</p>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py">
 <span class="sig-name descname"><span class="pre">close</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physioex/data/base.html#BasePhysioDataset.close"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
@@ -846,6 +927,20 @@ but useful for explicit cleanup or when reusing the same dataset object.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Dict" title="(in Python v3.15)"><em>Dict</em></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Dict" title="(in Python v3.15)"><em>Dict</em></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><em>Any</em></a>]]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">get_clean_diagnostics</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">subject_id</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physioex/data/base.html#BasePhysioDataset.get_clean_diagnostics"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<dd><p>Level and diagnostics of the clean channels of a subject (cleans the night if needed).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>subject_id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Dict" title="(in Python v3.15)"><em>Dict</em></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><em>Any</em></a>]</p>
 </dd>
 </dl>
 </dd></dl>
@@ -943,6 +1038,12 @@ Subclasses can override to provide custom benchmark folds.</p>
 </dl>
 </dd></dl>
 
+<dl class="py property">
+<dt class="sig sig-object py">
+<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">night_cleaner</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">NightCleaner</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></em></dt>
+<dd><p>The NightCleaner built from <code class="docutils literal notranslate"><span class="pre">CLEAN_MONTAGE</span></code> (None if the dataset has no recipe).</p>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py">
 <span class="sig-name descname"><span class="pre">probe</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">subject</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physioex/data/base.html#BasePhysioDataset.probe"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
@@ -1010,7 +1111,7 @@ for all subjects.</p>
 <dl class="py class">
 <dt class="sig sig-object py">
 <em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">physioex.data.</span></span><span class="sig-name descname"><span class="pre">MultiDataset</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">datasets</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">memmap_cache_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1000</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/physioex/data/multi.html#MultiDataset"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
-<dd><p>Bases: <a class="reference external" href="https://docs.pytorch.org/docs/stable/data.html#torch.utils.data.Dataset" title="(in PyTorch v2.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Dataset</span></code></a></p>
+<dd><p>Bases: <a class="reference external" href="https://docs.pytorch.org/docs/stable/utils/data.html#torch.utils.data.Dataset" title="(in PyTorch v2.16)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Dataset</span></code></a></p>
 <p>Wraps multiple BasePhysioDataset instances into a single unified dataset.</p>
 <p>Provides ConcatDataset-like flat indexing across all datasets, with:
 - Unified __getitem__ returning the same dict format as BasePhysioDataset

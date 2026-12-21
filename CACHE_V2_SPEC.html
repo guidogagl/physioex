@@ -1,0 +1,1257 @@
+
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="./" data-theme="light">
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>physioex cache v2 — specification &#8212; PhysioEx</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "light";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "light";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="_static/styles/theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="_static/mystnb.4510f1fc1dee50b3e5859aac5469c37c29e427902b24a333a5f9fcb2f0b3ac41.css" />
+    <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="_static/plot_directive.css" />
+    <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="_static/custom.css?v=885a8570" />
+  
+  <!-- So that users can add custom icons -->
+  <script src="_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
+
+    <script src="_static/documentation_options.js?v=5929fcd5"></script>
+    <script src="_static/doctools.js?v=9bcbadda"></script>
+    <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="_static/copybutton.js?v=f281be69"></script>
+    <script src="_static/design-tabs.js?v=f930bc37"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'CACHE_V2_SPEC';</script>
+    <link rel="icon" href="_static/logo_bar.svg"/>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="" />
+  </head>
+  
+  
+  <body data-bs-spy="scroll" data-bs-target=".bd-toc-nav" data-offset="180" data-bs-root-margin="0px 0px -60%" data-default-mode="light">
+
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="index.html">
+  
+  
+  
+  
+  
+    
+    
+    
+    <img src="_static/logo_bar.svg" class="logo__image only-light" alt="PhysioEx - Home"/>
+    <img src="_static/logo_bar.svg" class="logo__image only-dark pst-js-only" alt="PhysioEx - Home"/>
+  
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="pages/user_guide.html">
+    User Guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="related/index.html">
+    Related Works
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="api/index.html">
+    API Reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="pages/contribute.html">
+    Contributing to PhysioEx
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="Light"></i>
+  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="Dark"></i>
+  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+</button></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/guidogagl/physioex" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">GitHub</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://guidogagl.github.io/" title="Website" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-globe fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">Website</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+        
+      
+      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar hide-on-wide">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="pages/user_guide.html">
+    User Guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="related/index.html">
+    Related Works
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="api/index.html">
+    API Reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="pages/contribute.html">
+    Contributing to PhysioEx
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="Light"></i>
+  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="Dark"></i>
+  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+</button></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/guidogagl/physioex" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">GitHub</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://guidogagl.github.io/" title="Website" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-globe fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">Website</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-home"></i>
+      </a>
+    </li>
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">physioex cache v2 — specification</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section class="tex2jax_ignore mathjax_ignore" id="physioex-cache-v2-specification">
+<span id="physioex-cache-v2--specification"></span><h1>physioex cache v2 — specification<a class="headerlink" href="#physioex-cache-v2-specification" title="Link to this heading">#</a></h1>
+<p>Status: frozen for implementation (branch <code class="docutils literal notranslate"><span class="pre">cache-v2</span></code>, 19.12.2026). Every task of the cache-v2 plan codes
+against this document. Changes need a new revision of this file.</p>
+<section id="purpose">
+<span id="1-purpose"></span><h2>1. Purpose<a class="headerlink" href="#purpose" title="Link to this heading">#</a></h2>
+<p>One default on-disk cache for physioex 2.x that</p>
+<ol class="arabic simple">
+<li><p>is read <strong>without the raw data</strong> (cache-only mode);</p></li>
+<li><p>offers the <strong>clean channels</strong> of every supported sensor: EEG, EOG, EMG, EMG_ENV, LEG_L, LEG_R (NightCleaner
+v3, existing) and ECG, PPG, THX, ABD (new, minimal cleaning);</p></li>
+<li><p>stores each dataset in <strong>a few packed <code class="docutils literal notranslate"><span class="pre">.npy</span></code> memmaps</strong> instead of ~30 files per night;</p></li>
+<li><p>is <strong>bit-identical</strong> to the v1 clean cache (<code class="docutils literal notranslate"><span class="pre">702cb90947921189</span></code>) inside the night window, so the current
+model-zoo inputs do not change;</p></li>
+<li><p>stores <strong>only the night window</strong>: from 30 min before the first sleep epoch to 30 min after the last one.</p></li>
+</ol>
+<p>Out of scope: SpO2, POS, SOUND, HR, ACCEL, TEMP, airflow (can be added later as optional channels); model-
+specific transforms (STFT, dB, asinh, wav2sleep resampling: runtime, in the consumer); deleting v1.</p>
+<p>The v1 code path is not modified: v2 lives in <code class="docutils literal notranslate"><span class="pre">physioex/data/cache_v2/</span></code>, plus targeted fixes in <code class="docutils literal notranslate"><span class="pre">base.py</span></code>
+and <code class="docutils literal notranslate"><span class="pre">cache.py</span></code> listed in §8.</p>
+</section>
+<section id="measured-facts-this-spec-relies-on-sofia-19-12-2026">
+<span id="2-measured-facts-this-spec-relies-on-sofia-19122026"></span><h2>2. Measured facts this spec relies on (Sofia, 19.12.2026)<a class="headerlink" href="#measured-facts-this-spec-relies-on-sofia-19-12-2026" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>fact</p></th>
+<th class="head"><p>evidence</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>v1 clean window = <code class="docutils literal notranslate"><span class="pre">NightCleaner</span></code> diagnostics <code class="docutils literal notranslate"><span class="pre">window_s</span></code>, computed by <code class="docutils literal notranslate"><span class="pre">BaseDataset._night_window</span></code> (<code class="docutils literal notranslate"><span class="pre">base.py</span></code> on <code class="docutils literal notranslate"><span class="pre">feat/clean-all</span></code>): lights-off/on (else first/last scored epoch) intersected with [first sleep epoch − 1800 s, last sleep epoch end + 1800 s]</p></td>
+<td><p>code</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">window_s</span></code> equals the label-derived window in 48/54 nights (9 datasets, 6 each); the 6 differences are all HMC, which has lights markers in seconds (not epoch-aligned, e.g. <code class="docutils literal notranslate"><span class="pre">[41.81,</span> <span class="pre">22324.59]</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">outputs/lab-infra/2026-12-19_cleanup/t0_window.py</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">window_s</span></code> is stored in <code class="docutils literal notranslate"><span class="pre">signals/&lt;subj&gt;/NIGHT_&lt;tag&gt;/night/signal.meta.json</span></code> → <code class="docutils literal notranslate"><span class="pre">diagnostics.window_s</span></code></p></td>
+<td><p>read</p></td>
+</tr>
+<tr class="row-odd"><td><p>outside the window the clean channel is <strong>not zero</strong> in v1: the cleaner writes zeros, then RobustScale maps them to the constant <code class="docutils literal notranslate"><span class="pre">-median/scale</span></code></p></td>
+<td><p>t0_window.py (<code class="docutils literal notranslate"><span class="pre">nz</span></code> = whole night)</p></td>
+</tr>
+<tr class="row-even"><td><p>RobustScale statistics skip exact zeros, and subsample with stride <code class="docutils literal notranslate"><span class="pre">max(1,</span> <span class="pre">len</span> <span class="pre">//</span> <span class="pre">2_000_000)</span></code> of the <strong>whole-night</strong> array</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">steps/normalize.py:135</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>signal epoch count and label count can differ by one (WSC, MASS: signal = labels + 1)</p></td>
+<td><p>t0_window.py</p></td>
+</tr>
+<tr class="row-even"><td><p>EEG/EOG clean are written at 100 Hz (cleaner works at <code class="docutils literal notranslate"><span class="pre">fs=100</span></code>, band 0.3–35 Hz); EMG/EMG_ENV/LEG clean at the native rate, which varies inside a dataset (WSC_visit1 EMG over all 1121 metas: 1011 at 100 Hz, 106 at 200 Hz, 4 at 128 Hz → groups <code class="docutils literal notranslate"><span class="pre">EMG&#64;100</span></code>, <code class="docutils literal notranslate"><span class="pre">EMG&#64;200</span></code>, <code class="docutils literal notranslate"><span class="pre">EMG&#64;128</span></code>)</p></td>
+<td><p>meta files</p></td>
+</tr>
+<tr class="row-odd"><td><p>clean-channel coverage per dataset: see §9</p></td>
+<td><p>P0 manifests</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="directory-layout">
+<span id="3-directory-layout"></span><h2>3. Directory layout<a class="headerlink" href="#directory-layout" title="Link to this heading">#</a></h2>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>$PHYSIOEX_CACHE_DIR/v2/&lt;DATASET_NAME&gt;/&lt;profile&gt;/
+  index.json
+  labels.i8.npy                 # int8, all kept nights concatenated, -1 = unscored
+  events.jsonl                  # one JSON object per kept subject, also when empty; `events_line` in the index is the pointer (after a filling append, lines follow write order)
+  &lt;CHANNEL&gt;@&lt;fs&gt;.f16.npy        # float16, shape (n_epochs_total, fs*30); e.g. EEG@100, EMG@125, EMG@200
+  &lt;CHANNEL&gt;@&lt;fs&gt;.f16.&lt;NNN&gt;.npy  # append shards (NNN = 001, 002, ...) for subjects added later
+  MANIFEST.sha256               # sha256 of every file above except itself
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">&lt;profile&gt;</span></code> = <code class="docutils literal notranslate"><span class="pre">clean</span></code> for the default profile. A user-defined preprocessing writes under <code class="docutils literal notranslate"><span class="pre">p-&lt;hash12&gt;</span></code>,
+where <code class="docutils literal notranslate"><span class="pre">hash12</span></code> is the first 12 hex chars of sha256 over the profile spec (§5.3).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&lt;CHANNEL&gt;</span></code> names: <code class="docutils literal notranslate"><span class="pre">EEG</span></code>, <code class="docutils literal notranslate"><span class="pre">EOG</span></code>, <code class="docutils literal notranslate"><span class="pre">EMG</span></code>, <code class="docutils literal notranslate"><span class="pre">EMG_ENV</span></code>, <code class="docutils literal notranslate"><span class="pre">LEG_L</span></code>, <code class="docutils literal notranslate"><span class="pre">LEG_R</span></code>, <code class="docutils literal notranslate"><span class="pre">ECG</span></code>, <code class="docutils literal notranslate"><span class="pre">PPG</span></code>, <code class="docutils literal notranslate"><span class="pre">THX</span></code>, <code class="docutils literal notranslate"><span class="pre">ABD</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&lt;fs&gt;</span></code> is written without decimals when integral (<code class="docutils literal notranslate"><span class="pre">100</span></code>, <code class="docutils literal notranslate"><span class="pre">256</span></code>); otherwise with <code class="docutils literal notranslate"><span class="pre">p</span></code> for the point
+(<code class="docutils literal notranslate"><span class="pre">128p5</span></code>).</p></li>
+<li><p>Every array file is a genuine <code class="docutils literal notranslate"><span class="pre">.npy</span></code> (numpy header), opened with <code class="docutils literal notranslate"><span class="pre">np.load(path,</span> <span class="pre">mmap_mode=&quot;r&quot;)</span></code>.
+Files are written once (temporary name, <code class="docutils literal notranslate"><span class="pre">fsync</span></code>, atomic rename) and never modified in place; appends go
+to a new shard.</p></li>
+<li><p>A dataset therefore has <code class="docutils literal notranslate"><span class="pre">3</span> <span class="pre">+</span> <span class="pre">n_channel_fs_groups</span> <span class="pre">×</span> <span class="pre">n_shards</span> <span class="pre">+</span> <span class="pre">1</span></code> files (target &lt; 50).</p></li>
+</ul>
+</section>
+<section id="index-json">
+<span id="4-indexjson"></span><h2>4. <code class="docutils literal notranslate"><span class="pre">index.json</span></code><a class="headerlink" href="#index-json" title="Link to this heading">#</a></h2>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>{
+  "schema": "physioex-cache-v2",
+  "schema_version": 1,
+  "dataset": "wsc_visit1",
+  "profile": "clean",
+  "created_utc": "...",
+  "provenance": {
+    "physioex_version": "2.1.0", "physioex_sha": "&lt;git sha or null&gt;",
+    "cleaner_spec": "NightCleaner:&lt;tag&gt;", "pipe_hash": "702cb90947921189",
+    "pipe_spec": ["NanToZero()", "RobustScale(clip=20,eps=1e-06,k=1.349)"],
+    "dtype": "float16", "labels_revision": 3, "epoch_sec": 30.0,
+    "night_margin_sec": 1800.0, "source": "built" | "converted-v1"
+  },
+  "raw_fingerprint": {"&lt;relative raw path&gt;": &lt;size in bytes&gt;, "...": 0},
+  "subjects": [
+    {
+      "id": "wsc-visit1-57122",
+      "excluded": null,
+      "external_meta": {"age": 51, "sex": "M"},
+      "header": {"duration_sec": 30930.0, "available_channels": ["..."], "channel_fs": {}, "patient_meta": {}},
+      "window": {"rec_first_epoch": 78, "n_epochs": 951, "window_s": [2340.0, 30840.0]},
+      "labels": {"offset": 0, "n": 951},
+      "channels": {
+        "EEG": {"file": "EEG@100.f16.npy", "offset": 0, "n": 951, "fs": 100.0},
+        "EMG": {"file": "EMG@200.f16.npy", "offset": 0, "n": 951, "fs": 200.0}
+      },
+      "clean_level": "poor",
+      "events_line": 0,
+      "events_source": true
+    }
+  ],
+  "splits": {"0": {"train": ["..."], "valid": ["..."], "test": ["..."]}, "1": {}, "2": {}, "3": {}, "4": {}},
+  "n_folds": 5
+}
+</pre></div>
+</div>
+<p>Rules:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">subjects</span></code> is in the <strong>canonical order</strong> = the order of <code class="docutils literal notranslate"><span class="pre">BaseDataset._subjects</span></code> at build time. A cache-only
+dataset iterates subjects in this order.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">splits</span></code> stores the <strong>result</strong> of <code class="docutils literal notranslate"><span class="pre">get_splits(fold)</span></code> for every fold the dataset supports (default 0..4;
+datasets with fixed benchmark folds store theirs). Cache-only <code class="docutils literal notranslate"><span class="pre">get_splits</span></code> returns these lists unchanged,
+restricted to non-excluded subjects. This reproduces every dataset-specific split override exactly.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">external_meta</span></code> = <code class="docutils literal notranslate"><span class="pre">SubjectSpec.external_meta</span></code> (only the CSV fields physioex already attaches; audit Q8).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">header</span></code> = the cached EDF header fields <code class="docutils literal notranslate"><span class="pre">probe()</span></code> returns, so <code class="docutils literal notranslate"><span class="pre">probe()</span></code> and channel resolution work
+without raw.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">raw_fingerprint</span></code> = size in bytes of every raw file the subject was built from (audit Q2: size only, no
+hashing). Used only to report staleness when the raw is present; ignored in cache-only mode.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">row_sec</span></code> and <code class="docutils literal notranslate"><span class="pre">row_origin_sec</span></code> (T7 amendment) are written only when they differ from the plain case
+(<code class="docutils literal notranslate"><span class="pre">row_sec</span> <span class="pre">=</span> <span class="pre">epoch_sec</span></code>, <code class="docutils literal notranslate"><span class="pre">row_origin_sec</span> <span class="pre">=</span> <span class="pre">0</span></code>), so existing indexes are unchanged. Padded-row datasets
+(MASS SS2/SS4/SS5: 20-s scoring epochs, 30-s rows) store <code class="docutils literal notranslate"><span class="pre">epoch_sec:</span> <span class="pre">20.0</span></code> (the stride),
+<code class="docutils literal notranslate"><span class="pre">row_sec:</span> <span class="pre">30.0</span></code> (samples per row = <code class="docutils literal notranslate"><span class="pre">row_sec</span> <span class="pre">*</span> <span class="pre">fs</span></code>) and <code class="docutils literal notranslate"><span class="pre">row_origin_sec:</span> <span class="pre">20.0</span></code> (start of the scoring
+epoch of row 0, seconds from recording start). Both keys are part of the append-provenance check.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">labels_revision</span></code> is part of the provenance of <strong>signals and labels</strong>: the window depends on the labels.
+If the dataset class has a higher <code class="docutils literal notranslate"><span class="pre">LABELS_REVISION</span></code> than the index, the whole profile is stale.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">events_source</span></code> = whether the event annotation source (file) existed at build time; <code class="docutils literal notranslate"><span class="pre">false</span></code> with an
+empty list means “unknown, rebuild when the file arrives”, not “no events”.</p></li>
+<li><p>Excluded subjects keep their entry with <code class="docutils literal notranslate"><span class="pre">&quot;excluded&quot;:</span> <span class="pre">&quot;&lt;reason&gt;&quot;</span></code> (<code class="docutils literal notranslate"><span class="pre">no_sleep</span></code>, <code class="docutils literal notranslate"><span class="pre">no_labels</span></code>, <code class="docutils literal notranslate"><span class="pre">failed:&lt;msg&gt;</span></code>)
+and no <code class="docutils literal notranslate"><span class="pre">window</span></code>/<code class="docutils literal notranslate"><span class="pre">labels</span></code>/<code class="docutils literal notranslate"><span class="pre">channels</span></code>.</p></li>
+<li><p>A channel absent for a subject has no key in <code class="docutils literal notranslate"><span class="pre">channels</span></code> (never a zero array).</p></li>
+</ul>
+<section id="provenance-channel-spec-per-channel-recipe-physioex-2-2">
+<span id="41-provenancechannel_spec-per-channel-recipe-physioex--22"></span><h3>4.1 <code class="docutils literal notranslate"><span class="pre">provenance.channel_spec</span></code> (per-channel recipe, physioex &gt;= 2.2)<a class="headerlink" href="#provenance-channel-spec-per-channel-recipe-physioex-2-2" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">cleaner_spec</span></code> hashes the whole NightCleaner, montage included, so a change for one channel (for
+example adding the leg derivations) changes it for every channel. A trained model reads only some
+channels; its compatibility with a cache is therefore checked <strong>per channel</strong>
+(<code class="docutils literal notranslate"><span class="pre">physioex.models.checkpoint.check_cache_compat</span></code>) against an additive provenance field:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="nt">"channel_spec"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"EEG"</span><span class="p">:</span><span class="w"> </span><span class="s2">"cs1:&lt;16 hex&gt;"</span><span class="p">,</span><span class="w"> </span><span class="nt">"EOG"</span><span class="p">:</span><span class="w"> </span><span class="s2">"cs1:&lt;16 hex&gt;"</span><span class="p">,</span><span class="w"> </span><span class="nt">"EMG"</span><span class="p">:</span><span class="w"> </span><span class="s2">"cs1:&lt;16 hex&gt;"</span><span class="p">,</span><span class="w"> </span><span class="nt">"labels"</span><span class="p">:</span><span class="w"> </span><span class="s2">"cs1:&lt;16 hex&gt;"</span><span class="p">}</span>
+</pre></div>
+</div>
+<p>Each value is <code class="docutils literal notranslate"><span class="pre">cs1:</span></code> + the first 16 hex chars of sha256 over the canonical JSON (sorted keys, no
+spaces) of the channel recipe (<code class="docutils literal notranslate"><span class="pre">physioex/data/cache_v2/channel_spec.py</span></code>):</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>part</p></th>
+<th class="head"><p>EEG, EOG, EMG, EMG_ENV</p></th>
+<th class="head"><p>LEG_L, LEG_R</p></th>
+<th class="head"><p>ECG, PPG, THX, ABD</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>producer</p></td>
+<td><p>every NightCleaner parameter <strong>except the montage</strong></p></td>
+<td><p>NightCleaner <code class="docutils literal notranslate"><span class="pre">version</span></code> only (<code class="docutils literal notranslate"><span class="pre">clean_emg</span></code> has no cleaner parameter)</p></td>
+<td><p>the entries of <code class="docutils literal notranslate"><span class="pre">cardioresp_spec</span></code> for that channel (its high-pass, its clip, the ECG notch, order, scaling, outside-window rule)</p></td>
+</tr>
+<tr class="row-odd"><td><p>stored rate rule</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cleaner.fs</span></code> (EEG, EOG), envelope rate (EMG_ENV), <code class="docutils literal notranslate"><span class="pre">native</span></code> (EMG)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">native</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">native</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>scaling</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">pipe_spec</span></code> of the channel</p></td>
+<td><p>idem</p></td>
+<td><p>none (the scale is in the recipe)</p></td>
+</tr>
+<tr class="row-odd"><td><p>common</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">dtype</span></code>, <code class="docutils literal notranslate"><span class="pre">night_margin_sec</span></code></p></td>
+<td><p>idem</p></td>
+<td><p>idem</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">labels</span></code> hashes <code class="docutils literal notranslate"><span class="pre">labels_revision</span></code>, <code class="docutils literal notranslate"><span class="pre">epoch_sec</span></code>, <code class="docutils literal notranslate"><span class="pre">row_sec</span></code>, <code class="docutils literal notranslate"><span class="pre">row_origin_sec</span></code> and the dataset key (a
+revision number is meaningful only within its dataset). The row layout is part of the labels hash
+only: it says how a dataset is scored (MASS SS2/SS4/SS5 store 30-s rows at a 20-s stride), not how
+a channel is processed, and a model states its own <code class="docutils literal notranslate"><span class="pre">epoch_sec</span></code> in its input spec.</p>
+<p>The montage is left out on purpose: it says which electrodes a dataset has, not how they are
+processed, so the same model is compatible with every dataset cleaned by the same recipe, and a
+montage change for one channel does not touch the hash of the others. Montage changes still make a
+profile stale through <code class="docutils literal notranslate"><span class="pre">cleaner_spec</span></code>.</p>
+<ul class="simple">
+<li><p>The writer stores <code class="docutils literal notranslate"><span class="pre">channel_spec</span></code> for every channel requested at build time.</p></li>
+<li><p>An index written before 2.2 has no field. <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">physioex.data.cache_v2.reindex</span> <span class="pre">--root</span> <span class="pre">&lt;profile&gt;</span></code> adds it without touching shards, labels or events: it rewrites <code class="docutils literal notranslate"><span class="pre">index.json</span></code>
+atomically and updates its line in <code class="docutils literal notranslate"><span class="pre">MANIFEST.sha256</span></code>. The NightCleaner parameters are not stored
+in the index, so the command rebuilds the cleaner of the dataset class (found by v2 key, or
+<code class="docutils literal notranslate"><span class="pre">--dataset-class</span> <span class="pre">module:Class</span></code>) and refuses unless its <code class="docutils literal notranslate"><span class="pre">spec()</span></code> equals the stored <code class="docutils literal notranslate"><span class="pre">cleaner_spec</span></code>.
+Only <code class="docutils literal notranslate"><span class="pre">clean</span></code> profiles can be reindexed; a user profile (<code class="docutils literal notranslate"><span class="pre">p-&lt;hash12&gt;</span></code>) is rebuilt.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">check_cache_compat</span></code> with an index that has no <code class="docutils literal notranslate"><span class="pre">channel_spec</span></code> raises <code class="docutils literal notranslate"><span class="pre">CacheNotIndexedError</span></code>,
+whose message gives the reindex command.</p></li>
+</ul>
+</section>
+<section id="profile-eeg-multi-every-eeg-derivation-physioex-2-2">
+<span id="42-profile-eeg_multi-every-eeg-derivation-physioex--22"></span><h3>4.2 Profile <code class="docutils literal notranslate"><span class="pre">eeg_multi</span></code> (every EEG derivation, physioex &gt;= 2.2)<a class="headerlink" href="#profile-eeg-multi-every-eeg-derivation-physioex-2-2" title="Link to this heading">#</a></h3>
+<p>The input of the foundation models (in physioex-zoo since physioex 2.2): all EEG derivations of the recording, under 10-20 names, at
+native rate. Built on demand, one dataset at a time, never for the whole corpus:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>physioex.data.cache_v2.build<span class="w"> </span>--dataset<span class="w"> </span>dcsm<span class="w"> </span>--profile<span class="w"> </span>eeg_multi<span class="w"> </span>--dry-run
+python<span class="w"> </span>-m<span class="w"> </span>physioex.data.cache_v2.build<span class="w"> </span>--dataset<span class="w"> </span>dcsm<span class="w"> </span>--profile<span class="w"> </span>eeg_multi<span class="w"> </span>--workers<span class="w"> </span><span class="m">8</span><span class="w"> </span>--max-gb<span class="w"> </span><span class="m">45</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>Folder</strong>: <code class="docutils literal notranslate"><span class="pre">v2/&lt;key&gt;/eeg_multi/</span></code>, a stable profile name next to <code class="docutils literal notranslate"><span class="pre">clean/</span></code>. The <code class="docutils literal notranslate"><span class="pre">clean</span></code> profile
+of the same key must exist.</p></li>
+<li><p><strong>Channels</strong>: the derivations listed for the dataset in
+<code class="docutils literal notranslate"><span class="pre">physioex/data/cache_v2/profiles/eeg_multi_channels.py</span></code> (the table that was
+<code class="docutils literal notranslate"><span class="pre">physioex.models.foundation_datasets</span></code> up to physioex 2.1), resolved per recording through the dataset class. Each
+is stored as <code class="docutils literal notranslate"><span class="pre">&lt;electrode&gt;-&lt;reference&gt;</span></code> (<code class="docutils literal notranslate"><span class="pre">C4-M1</span></code>, <code class="docutils literal notranslate"><span class="pre">Fpz-Cz</span></code>, <code class="docutils literal notranslate"><span class="pre">C3-CLE</span></code>; the electrode alone when the
+label declares no reference). The names match <code class="docutils literal notranslate"><span class="pre">^[A-Z][A-Za-z0-9]*(-[A-Z][A-Za-z0-9]*)?$</span></code> and are
+valid only in this profile; the <code class="docutils literal notranslate"><span class="pre">clean</span></code> channels of §3 are refused here, and derivation names are
+refused in every other profile. Two requests resolving to the same derivation keep one copy.</p></li>
+<li><p><strong>Signal</strong>: the raw derivation in µV as <code class="docutils literal notranslate"><span class="pre">BasePhysioDataset._read_subject_channel</span></code> returns it: no
+filter, no scaling, no source separation, no cleaner. A derivation above 256 Hz is resampled to
+256 Hz with <code class="docutils literal notranslate"><span class="pre">resample_night</span></code> (<code class="docutils literal notranslate"><span class="pre">resample_poly</span></code>, ratio <code class="docutils literal notranslate"><span class="pre">limit_denominator(4096)</span></code>, float32); at or
+below 256 Hz the native rate is kept. Non-finite samples become 0 and magnitudes above 65504 are
+clipped to the float16 range; both counts are in the entry.</p></li>
+<li><p><strong>Rows</strong>: subjects, exclusions, <code class="docutils literal notranslate"><span class="pre">window</span></code> (<code class="docutils literal notranslate"><span class="pre">rec_first_epoch</span></code>, <code class="docutils literal notranslate"><span class="pre">n_epochs</span></code>, <code class="docutils literal notranslate"><span class="pre">window_s</span></code>), labels,
+<code class="docutils literal notranslate"><span class="pre">nonwake_span</span></code> and splits are copied from the <code class="docutils literal notranslate"><span class="pre">clean</span></code> index, so a night joins across the two
+profiles by subject id and row. A subject with no resolved derivation is excluded <code class="docutils literal notranslate"><span class="pre">no_signal:...</span></code>.
+Events stay in <code class="docutils literal notranslate"><span class="pre">clean</span></code> (<code class="docutils literal notranslate"><span class="pre">events.jsonl</span></code> holds empty lists).</p></li>
+<li><p><strong>Entry</strong>: <code class="docutils literal notranslate"><span class="pre">eeg_multi:</span> <span class="pre">{&lt;name&gt;:</span> <span class="pre">{label,</span> <span class="pre">electrode,</span> <span class="pre">reference,</span> <span class="pre">fs_native,</span> <span class="pre">n_nonfinite,</span> <span class="pre">n_clipped}}</span></code> per kept subject.</p></li>
+<li><p><strong>Provenance</strong>: <code class="docutils literal notranslate"><span class="pre">profile_spec</span></code> (<code class="docutils literal notranslate"><span class="pre">em1:&lt;16</span> <span class="pre">hex&gt;</span></code> of the recipe), <code class="docutils literal notranslate"><span class="pre">eeg_multi</span></code> (the recipe: units,
+<code class="docutils literal notranslate"><span class="pre">fs_cap</span></code>, resampler, dtype, <code class="docutils literal notranslate"><span class="pre">epoch_sec</span></code>, <code class="docutils literal notranslate"><span class="pre">night_margin_sec</span></code>), <code class="docutils literal notranslate"><span class="pre">clean_ref</span></code> (the <code class="docutils literal notranslate"><span class="pre">cleaner_spec</span></code>,
+<code class="docutils literal notranslate"><span class="pre">created_utc</span></code> and labels hash of the <code class="docutils literal notranslate"><span class="pre">clean</span></code> index the rows came from), <code class="docutils literal notranslate"><span class="pre">cleaner_spec:</span> <span class="pre">null</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">channel_spec</span></code> with one <code class="docutils literal notranslate"><span class="pre">cs1:</span></code> hash per derivation (dataset key, name, electrode, reference,
+recipe) plus <code class="docutils literal notranslate"><span class="pre">labels</span></code>, equal to the <code class="docutils literal notranslate"><span class="pre">clean</span></code> labels hash. <code class="docutils literal notranslate"><span class="pre">check_cache_compat</span></code> works per channel
+as in §4.1.</p></li>
+<li><p><strong>Size</strong>: nights x derivations x fs x 30 s x 2 bytes; <code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> prints it. About 100 MB per
+night for 6 derivations at 256 Hz (DCSM: 255 nights, 6 x 256 Hz, about 38 GB).</p></li>
+</ul>
+</section>
+</section>
+<section id="contents">
+<span id="5-contents"></span><h2>5. Contents<a class="headerlink" href="#contents" title="Link to this heading">#</a></h2>
+<section id="the-night-window-physical-trim">
+<span id="51-the-night-window-physical-trim"></span><h3>5.1 The night window (physical trim)<a class="headerlink" href="#the-night-window-physical-trim" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">window_s</span> <span class="pre">=</span> <span class="pre">BaseDataset._night_window(spec)</span></code> (unchanged v1 definition, including lights markers).</p></li>
+<li><p>Epoch range kept: <code class="docutils literal notranslate"><span class="pre">rec_first_epoch</span> <span class="pre">=</span> <span class="pre">floor(window_s[0]</span> <span class="pre">/</span> <span class="pre">30)</span></code>,
+<code class="docutils literal notranslate"><span class="pre">rec_end_epoch</span> <span class="pre">=</span> <span class="pre">ceil(window_s[1]</span> <span class="pre">/</span> <span class="pre">30)</span></code> (general form below), then clipped to <code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">min(n_signal_epochs,</span> <span class="pre">n_label_epochs))</span></code>
+of <strong>that</strong> subject (signal and labels share the same range; the extra signal epoch of WSC/MASS is
+dropped). <code class="docutils literal notranslate"><span class="pre">n_epochs</span> <span class="pre">=</span> <span class="pre">rec_end_epoch</span> <span class="pre">-</span> <span class="pre">rec_first_epoch</span></code>.</p></li>
+<li><p>General form (T7 amendment, <code class="docutils literal notranslate"><span class="pre">layout.window_rows</span></code>): with stride <code class="docutils literal notranslate"><span class="pre">ep</span> <span class="pre">=</span> <span class="pre">epoch_sec</span></code>, origin
+<code class="docutils literal notranslate"><span class="pre">o</span> <span class="pre">=</span> <span class="pre">row_origin_sec</span></code> and pad <code class="docutils literal notranslate"><span class="pre">p</span> <span class="pre">=</span> <span class="pre">(row_sec</span> <span class="pre">-</span> <span class="pre">ep)</span> <span class="pre">/</span> <span class="pre">2</span></code>, row <code class="docutils literal notranslate"><span class="pre">r</span></code> holds scoring epoch
+<code class="docutils literal notranslate"><span class="pre">[o</span> <span class="pre">+</span> <span class="pre">r*ep,</span> <span class="pre">o</span> <span class="pre">+</span> <span class="pre">(r+1)*ep)</span></code> and spans <code class="docutils literal notranslate"><span class="pre">[o</span> <span class="pre">+</span> <span class="pre">r*ep</span> <span class="pre">-</span> <span class="pre">p,</span> <span class="pre">o</span> <span class="pre">+</span> <span class="pre">(r+1)*ep</span> <span class="pre">+</span> <span class="pre">p]</span></code>. Kept rows are those whose
+span overlaps the window: <code class="docutils literal notranslate"><span class="pre">rec_first_epoch</span> <span class="pre">=</span> <span class="pre">floor((w0</span> <span class="pre">-</span> <span class="pre">o</span> <span class="pre">-</span> <span class="pre">ep</span> <span class="pre">-</span> <span class="pre">p)</span> <span class="pre">/</span> <span class="pre">ep)</span> <span class="pre">+</span> <span class="pre">1</span></code>,
+<code class="docutils literal notranslate"><span class="pre">rec_end_epoch</span> <span class="pre">=</span> <span class="pre">ceil((w1</span> <span class="pre">-</span> <span class="pre">o</span> <span class="pre">+</span> <span class="pre">p)</span> <span class="pre">/</span> <span class="pre">ep)</span></code>. With <code class="docutils literal notranslate"><span class="pre">o</span> <span class="pre">=</span> <span class="pre">p</span> <span class="pre">=</span> <span class="pre">0</span></code> this is the floor/ceil rule above.
+MASS 20-s cohorts (<code class="docutils literal notranslate"><span class="pre">o</span> <span class="pre">=</span> <span class="pre">20,</span> <span class="pre">ep</span> <span class="pre">=</span> <span class="pre">20,</span> <span class="pre">p</span> <span class="pre">=</span> <span class="pre">5</span></code>; windows <code class="docutils literal notranslate"><span class="pre">range(1,</span> <span class="pre">n-1)</span></code>, labels <code class="docutils literal notranslate"><span class="pre">labels[1:-1]</span></code>, so row
+<code class="docutils literal notranslate"><span class="pre">r</span></code> = scoring epoch <code class="docutils literal notranslate"><span class="pre">r+1</span></code>): the kept rows are exactly the v1 rows that are not entirely the outside
+constant (measured on all 85 v1 nights of SS2/SS4/SS5), i.e. the rows the zoo loader keeps after
+trimming fully flat rows; the one or two rows that straddle each window edge stay partly flat.</p></li>
+<li><p>If <code class="docutils literal notranslate"><span class="pre">_night_window</span></code> is None or the subject has no sleep epoch (<code class="docutils literal notranslate"><span class="pre">labels</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>): <code class="docutils literal notranslate"><span class="pre">excluded</span> <span class="pre">=</span> <span class="pre">&quot;no_sleep&quot;</span></code>.</p></li>
+<li><p>Labels stored = <code class="docutils literal notranslate"><span class="pre">_load_or_compute_labels(spec)</span></code> (the on-disk labels at the current <code class="docutils literal notranslate"><span class="pre">LABELS_REVISION</span></code>,
+no runtime transform) sliced to the same range. The runtime label options <code class="docutils literal notranslate"><span class="pre">trim_mode</span></code>
+(<code class="docutils literal notranslate"><span class="pre">excess_wake</span></code> / <code class="docutils literal notranslate"><span class="pre">main_period</span></code>) and <code class="docutils literal notranslate"><span class="pre">trim_excess_wake</span></code> stay runtime: the reader applies them after
+loading, exactly as <code class="docutils literal notranslate"><span class="pre">_get_labels</span></code> does today; they are not part of the profile hash.
+T7 amendment: each subject entry stores <code class="docutils literal notranslate"><span class="pre">nonwake_span</span> <span class="pre">=</span> <span class="pre">[first,</span> <span class="pre">last]</span></code>, the recording epochs of the
+first / last label &gt; 0 of the whole night. <code class="docutils literal notranslate"><span class="pre">trim_excess_wake</span></code> is anchored on them in cache-only mode,
+because they can lie outside the window (Sleep-EDF: sleep before lights-off, 7/153 nights); without
+the key the window alone is trimmed. <code class="docutils literal notranslate"><span class="pre">trim_mode=&quot;main_period&quot;</span></code> is still computed on the window only.</p></li>
+<li><p>Events keep their <strong>original times</strong> (seconds from recording start); the reader converts with
+<code class="docutils literal notranslate"><span class="pre">rec_first_epoch</span> <span class="pre">*</span> <span class="pre">epoch_sec</span></code> (<code class="docutils literal notranslate"><span class="pre">rec_first_epoch</span> <span class="pre">*</span> <span class="pre">30</span></code> for plain rows), as v1 does. <code class="docutils literal notranslate"><span class="pre">row_origin_sec</span></code>
+is not added: v1 maps events to rows from t=0 on the stride, so on padded-row datasets an event
+lands one row before the row of its scoring epoch; v2 reproduces this v1 behaviour (open point). Events entirely outside the window are kept in <code class="docutils literal notranslate"><span class="pre">events.jsonl</span></code> (they are few and
+needed for whole-record statistics).</p></li>
+</ul>
+</section>
+<section id="scale-compute-on-the-whole-night-then-slice">
+<span id="52-scale-compute-on-the-whole-night-then-slice"></span><h3>5.2 Scale: compute on the whole night, then slice<a class="headerlink" href="#scale-compute-on-the-whole-night-then-slice" title="Link to this heading">#</a></h3>
+<p>To stay bit-identical with v1 (and between converted and newly built datasets), the per-night pipeline
+(<code class="docutils literal notranslate"><span class="pre">NanToZero</span></code> + <code class="docutils literal notranslate"><span class="pre">RobustScale(clip=20)</span></code>) runs <strong>on the full-length night</strong> exactly as v1 does (cleaner output
+zero outside the window, statistics over the whole array with v1’s zero-skipping and stride), then the
+result is cast to float16 and sliced to the window. This is a known quirk (the stride depends on recording
+length) kept on purpose for compatibility; changing it is deferred to the model-zoo plan.</p>
+</section>
+<section id="profiles">
+<span id="53-profiles"></span><h3>5.3 Profiles<a class="headerlink" href="#profiles" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">clean</span></code> (default): channels of §5.4 with the pipe <code class="docutils literal notranslate"><span class="pre">702cb90947921189</span></code> (<code class="docutils literal notranslate"><span class="pre">clean_pipelines()</span></code> in
+<code class="docutils literal notranslate"><span class="pre">steps/normalize.py</span></code>) for the NightCleaner channels and the pipes of §5.4 for the new ones.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">p-&lt;hash12&gt;</span></code>: any <code class="docutils literal notranslate"><span class="pre">{channel:</span> <span class="pre">PreprocessingPipeline}</span></code> mapping the user passes; hash over the sorted
+<code class="docutils literal notranslate"><span class="pre">(channel,</span> <span class="pre">source</span> <span class="pre">channel</span> <span class="pre">request,</span> <span class="pre">pipeline.spec())</span></code> list plus <code class="docutils literal notranslate"><span class="pre">epoch_sec</span></code> and <code class="docutils literal notranslate"><span class="pre">night_margin_sec</span></code>.
+The same writer/reader is used.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">eeg_multi</span></code>: every EEG derivation at native rate for the foundation models (§4.2).</p></li>
+</ul>
+</section>
+<section id="channel-contract-profile-clean">
+<span id="54-channel-contract-profile-clean"></span><h3>5.4 Channel contract (profile <code class="docutils literal notranslate"><span class="pre">clean</span></code>)<a class="headerlink" href="#channel-contract-profile-clean" title="Link to this heading">#</a></h3>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>channel</p></th>
+<th class="head"><p>source</p></th>
+<th class="head"><p>cleaning</p></th>
+<th class="head"><p>fs stored</p></th>
+<th class="head"><p>scale</p></th>
+<th class="head"><p>absent if</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>EEG, EOG</p></td>
+<td><p>NightCleaner v3 outputs <code class="docutils literal notranslate"><span class="pre">EEG_clean</span></code>, <code class="docutils literal notranslate"><span class="pre">EOG_clean</span></code></p></td>
+<td><p>as v1</p></td>
+<td><p>100</p></td>
+<td><p>RobustScale clip 20</p></td>
+<td><p>not produced by the cleaner</p></td>
+</tr>
+<tr class="row-odd"><td><p>EMG, LEG_L, LEG_R</p></td>
+<td><p>NightCleaner v3</p></td>
+<td><p>as v1</p></td>
+<td><p>native (as v1 <code class="docutils literal notranslate"><span class="pre">fs_out</span></code>)</p></td>
+<td><p>RobustScale clip 20</p></td>
+<td><p>idem</p></td>
+</tr>
+<tr class="row-even"><td><p>EMG_ENV</p></td>
+<td><p>NightCleaner v3 (RMS envelope)</p></td>
+<td><p>as v1</p></td>
+<td><p>as v1 <code class="docutils literal notranslate"><span class="pre">fs_out</span></code> (cleaner <code class="docutils literal notranslate"><span class="pre">env_fs</span></code>, 10 Hz, or native when the EMG is already an envelope)</p></td>
+<td><p>RobustScale clip 20</p></td>
+<td><p>idem</p></td>
+</tr>
+<tr class="row-odd"><td><p>ECG</p></td>
+<td><p>raw ECG lead resolved by the dataset (<code class="docutils literal notranslate"><span class="pre">ECG</span></code> modality)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cleaning/cardioresp.py</span></code>: NaN→0, mains notch (<code class="docutils literal notranslate"><span class="pre">notch_mains</span></code>), high-pass 0.5 Hz zero phase (baseline wander); no low-pass; polarity unchanged</p></td>
+<td><p>native</p></td>
+<td><p>RobustScale, clip chosen by T3 so that the saturated fraction is ≤ 1e-4</p></td>
+<td><p>flat (§5.5)</p></td>
+</tr>
+<tr class="row-even"><td><p>PPG</p></td>
+<td><p>raw pleth (<code class="docutils literal notranslate"><span class="pre">PPG</span></code> modality)</p></td>
+<td><p>NaN→0, high-pass 0.05 Hz zero phase (drift only), no low-pass</p></td>
+<td><p>native</p></td>
+<td><p>idem</p></td>
+<td><p>flat</p></td>
+</tr>
+<tr class="row-odd"><td><p>THX, ABD</p></td>
+<td><p>respiratory belts (<code class="docutils literal notranslate"><span class="pre">RESP</span></code> modality, thoracic / abdominal)</p></td>
+<td><p>NaN→0, high-pass 0.05 Hz zero phase (drift only), no low-pass</p></td>
+<td><p>native</p></td>
+<td><p>idem</p></td>
+<td><p>flat</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The wav2sleep preset (<code class="docutils literal notranslate"><span class="pre">presets.py:355</span></code>) has <strong>no filter</strong>: physical scale → linear interpolation to
+1024/256 samples per epoch → 10 h pad → z-score including the padding. The new channels therefore get
+no low-pass and only drift-removing high-passes; the runtime wav2sleep adapter (T3) does the
+interpolation, padding and z-score. <code class="docutils literal notranslate"><span class="pre">PhysicalScale</span></code> is not needed because RobustScale is scale-invariant.
+All cleaning of the new channels is label-free and runs on the whole night; then the samples <strong>outside
+<code class="docutils literal notranslate"><span class="pre">window_s</span></code> are set to exactly 0</strong> (as the NightCleaner does), so RobustScale’s zero-skipping gives the same
+statistics basis as the brain channels; then scale, cast, slice (§5.2). dtype float16 always (no
+<code class="docutils literal notranslate"><span class="pre">recommended_dtype()</span></code>).</p>
+<p><strong>T3 calibration</strong> (Sofia job 1777811, 60 random nights per cohort, MESA / SHHS-1 / CCSHS / WSC visit 1;
+PPG only in MESA and CCSHS). Saturated fraction = share of the inside-window samples with
+<code class="docutils literal notranslate"><span class="pre">|RobustScale(clip=inf)|</span> <span class="pre">&gt;=</span> <span class="pre">clip</span></code>, pooled over the kept nights. Defaults in <code class="docutils literal notranslate"><span class="pre">CARDIORESP_CLIP</span></code>: the
+smallest clip with a pooled fraction &lt;= 1e-4.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>channel</p></th>
+<th class="head"><p>kept / nights</p></th>
+<th class="head"><p>20</p></th>
+<th class="head"><p>50</p></th>
+<th class="head"><p>100</p></th>
+<th class="head"><p>200</p></th>
+<th class="head"><p>500</p></th>
+<th class="head"><p>clip</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>ECG</p></td>
+<td><p>240 / 240</p></td>
+<td><p>7.3e-3</p></td>
+<td><p>1.1e-3</p></td>
+<td><p>3.0e-4</p></td>
+<td><p>9.6e-5</p></td>
+<td><p>3.3e-5</p></td>
+<td><p><strong>200</strong></p></td>
+</tr>
+<tr class="row-odd"><td><p>PPG</p></td>
+<td><p>120 / 240 (SHHS, WSC: no pleth)</p></td>
+<td><p>4.1e-4</p></td>
+<td><p>8.5e-5</p></td>
+<td><p>5.1e-6</p></td>
+<td><p>0</p></td>
+<td><p>0</p></td>
+<td><p><strong>50</strong></p></td>
+</tr>
+<tr class="row-even"><td><p>THX</p></td>
+<td><p>234 / 240</p></td>
+<td><p>3.6e-3</p></td>
+<td><p>5.7e-4</p></td>
+<td><p>7.2e-5</p></td>
+<td><p>1.0e-5</p></td>
+<td><p>1.7e-8</p></td>
+<td><p><strong>100</strong></p></td>
+</tr>
+<tr class="row-odd"><td><p>ABD</p></td>
+<td><p>234 / 240</p></td>
+<td><p>2.4e-3</p></td>
+<td><p>7.2e-4</p></td>
+<td><p>2.2e-4</p></td>
+<td><p>8.9e-7</p></td>
+<td><p>0</p></td>
+<td><p><strong>200</strong></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>ECG R peaks reach 100-200 robust sd (MESA alone is 2.7e-4 at 200). The flat rule (§5.5) is applied in
+the wav2sleep physical scale (ECG mV, PPG / belts divided by the header half range; <code class="docutils literal notranslate"><span class="pre">read_channel</span></code>
+returns voltages in µV). With the rule on the raw signal in that scale (<code class="docutils literal notranslate"><span class="pre">cardioresp.is_absent</span></code>), 6 THX and 6
+ABD nights of 240 are absent (<code class="docutils literal notranslate"><span class="pre">flat_frac</span></code>), no ECG; the writer applies the same thresholds to the
+filtered <code class="docutils literal notranslate"><span class="pre">unscaled</span></code> night (<code class="docutils literal notranslate"><span class="pre">writer.flat_check</span></code>).</p>
+</section>
+<section id="flat-absent-rule">
+<span id="55-flat--absent-rule"></span><h3>5.5 Flat / absent rule<a class="headerlink" href="#flat-absent-rule" title="Link to this heading">#</a></h3>
+<p>A channel is absent for a subject (no entry, no data) when the whole-night signal before scaling has
+<code class="docutils literal notranslate"><span class="pre">std</span> <span class="pre">&lt;</span> <span class="pre">1e-3</span></code> (PPGSleep rule) or more than 20 % of its epochs inside the window have <code class="docutils literal notranslate"><span class="pre">std</span> <span class="pre">&lt;</span> <span class="pre">1e-3</span></code>
+(clinical <code class="docutils literal notranslate"><span class="pre">flat_epoch_frac</span></code>). The decision and the fraction are written in the subject entry as
+<code class="docutils literal notranslate"><span class="pre">&quot;absent&quot;:</span> <span class="pre">{&quot;ECG&quot;:</span> <span class="pre">&quot;flat_frac=0.63&quot;}</span></code>.</p>
+</section>
+<section id="mapping-from-basedataset-and-from-v1">
+<span id="56-mapping-from-basedataset-and-from-v1"></span><h3>5.6 Mapping from <code class="docutils literal notranslate"><span class="pre">BaseDataset</span></code> and from v1<a class="headerlink" href="#mapping-from-basedataset-and-from-v1" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Channel requests: <code class="docutils literal notranslate"><span class="pre">EEG_clean→EEG</span></code>, <code class="docutils literal notranslate"><span class="pre">EOG_clean→EOG</span></code>, <code class="docutils literal notranslate"><span class="pre">EMG_clean→EMG</span></code>, <code class="docutils literal notranslate"><span class="pre">EMG_ENV_clean→EMG_ENV</span></code>,
+<code class="docutils literal notranslate"><span class="pre">LEG_L_clean→LEG_L</span></code>, <code class="docutils literal notranslate"><span class="pre">LEG_R_clean→LEG_R</span></code>; new channels are requested as <code class="docutils literal notranslate"><span class="pre">ECG_clean</span></code>, <code class="docutils literal notranslate"><span class="pre">PPG_clean</span></code>,
+<code class="docutils literal notranslate"><span class="pre">THX_clean</span></code>, <code class="docutils literal notranslate"><span class="pre">ABD_clean</span></code> and stored as <code class="docutils literal notranslate"><span class="pre">ECG</span></code>, <code class="docutils literal notranslate"><span class="pre">PPG</span></code>, <code class="docutils literal notranslate"><span class="pre">THX</span></code>, <code class="docutils literal notranslate"><span class="pre">ABD</span></code>.</p></li>
+<li><p><strong>v2 folder key</strong> = <code class="docutils literal notranslate"><span class="pre">v2_dataset_key(dataset)</span></code> = <code class="docutils literal notranslate"><span class="pre">dataset.labels_cache_name</span></code> (= <code class="docutils literal notranslate"><span class="pre">LABELS_CACHE_NAME</span> <span class="pre">or</span> <span class="pre">CACHE_NAME</span> <span class="pre">or</span> <span class="pre">DATASET_NAME</span></code>): one folder per label source, because the folder holds the labels and the
+label-derived trim. Variants that share labels and signals but differ in their subject subset (HSP
+site/group and cohort variants: instance <code class="docutils literal notranslate"><span class="pre">DATASET_NAME</span></code> differs, <code class="docutils literal notranslate"><span class="pre">CACHE_NAME</span></code> shared) share one folder;
+<code class="docutils literal notranslate"><span class="pre">index.json</span></code> then carries <code class="docutils literal notranslate"><span class="pre">&quot;variants&quot;:</span> <span class="pre">{&lt;DATASET_NAME&gt;:</span> <span class="pre">{&quot;subjects&quot;:</span> <span class="pre">[...],</span> <span class="pre">&quot;splits&quot;:</span> <span class="pre">{...}}}</span></code> and the
+reader selects the instance’s variant (default variant = the folder key itself). Annotation variants
+(<code class="docutils literal notranslate"><span class="pre">LABELS_CACHE_NAME</span></code>, e.g. <code class="docutils literal notranslate"><span class="pre">hsp_challenge_caisr</span></code>) get their own folder.</p></li>
+<li><p>v1 NIGHT key (T1, <code class="docutils literal notranslate"><span class="pre">BaseDataset.clean_night_cache_name</span></code> = <code class="docutils literal notranslate"><span class="pre">CACHE_NAME</span> <span class="pre">or</span> <span class="pre">DATASET_NAME</span></code>) is only for the
+v1 clean-night cache.</p></li>
+<li><p>Alias datasets of downstream projects that only override the <code class="docutils literal notranslate"><span class="pre">cache_name</span></code> property (cardioresp
+<code class="docutils literal notranslate"><span class="pre">*_wear</span></code>): same label source → same v2 folder. <strong><code class="docutils literal notranslate"><span class="pre">*_wearwin</span></code> is excluded</strong>: it shifts the time origin of
+signal and labels (reported by T1, unverified), so it is not an alias of the base dataset for v2.</p></li>
+<li><p>Only the pipe <code class="docutils literal notranslate"><span class="pre">702cb90947921189</span></code> is converted from v1. <code class="docutils literal notranslate"><span class="pre">edaae228bc3dfefb</span></code> (DCSM EMG resampled to 200 Hz)
+and <code class="docutils literal notranslate"><span class="pre">096054b7d626624c</span></code> (DCSM/DREAMS experiment, 88 nights) are experiments and are not converted.</p></li>
+<li><p><strong>Converter window</strong>: the v1→v2 converter slices with the stored <code class="docutils literal notranslate"><span class="pre">diagnostics.window_s</span></code> of the v1
+<code class="docutils literal notranslate"><span class="pre">NIGHT_&lt;tag&gt;</span></code> meta, never a recomputed window (labels were revised after some caches were built:
+<code class="docutils literal notranslate"><span class="pre">labels.old</span></code> holds 2,848 old label files). It also recomputes <code class="docutils literal notranslate"><span class="pre">_night_window</span></code> when the raw is present; if
+the two differ by more than one epoch at either end the subject gets <code class="docutils literal notranslate"><span class="pre">&quot;window_stale&quot;:</span> <span class="pre">true</span></code> and is
+listed in the conversion report (rebuilt in the final phase). Labels are stored at the current revision
+sliced to the stored window.</p></li>
+<li><p><strong>Splits on append</strong>: appending subjects recomputes <code class="docutils literal notranslate"><span class="pre">splits</span></code> from the dataset class over the full new
+listing and writes them; the conversion report lists subjects that changed split. Comparisons v1/v2
+are made after removing excluded subjects from both sides.</p></li>
+</ul>
+</section>
+</section>
+<section id="writer">
+<span id="6-writer"></span><h2>6. Writer<a class="headerlink" href="#writer" title="Link to this heading">#</a></h2>
+<ol class="arabic simple">
+<li><p>Plan pass (cheap): per subject, window, <code class="docutils literal notranslate"><span class="pre">n_epochs</span></code> and the fs of each channel (from the v1 meta or the
+header), so every offset is known up front.</p></li>
+<li><p>Preallocate each shard with <code class="docutils literal notranslate"><span class="pre">np.lib.format.open_memmap</span></code> (temporary name) and let workers (one per
+subject, parallel) write their disjoint slices directly; no per-subject temporaries, no 2x transient
+disk, no file-count spike. A subject that fails is marked <code class="docutils literal notranslate"><span class="pre">excluded:</span> <span class="pre">failed:&lt;msg&gt;</span></code>; its slice stays
+zero and is never referenced.</p></li>
+<li><p>Finalize (single process): flush, atomic rename of the shards, write <code class="docutils literal notranslate"><span class="pre">index.json</span></code> and
+<code class="docutils literal notranslate"><span class="pre">MANIFEST.sha256</span></code> atomically.</p></li>
+<li><p>Append: plan and write new <code class="docutils literal notranslate"><span class="pre">.&lt;NNN&gt;</span></code> shards for the new subjects only, rewrite <code class="docutils literal notranslate"><span class="pre">index.json</span></code>
+(subjects appended in canonical order of the new listing; existing offsets unchanged).</p></li>
+<li><p>Before writing, check free space and files against the caller’s limits; refuse when the estimate
+(<code class="docutils literal notranslate"><span class="pre">n_epochs</span> <span class="pre">×</span> <span class="pre">fs</span> <span class="pre">×</span> <span class="pre">30</span> <span class="pre">×</span> <span class="pre">2</span> <span class="pre">bytes</span></code> summed) exceeds them.</p></li>
+<li><p>Events are written for every subject, also when the list is empty (audit Q7).</p></li>
+</ol>
+</section>
+<section id="reader-and-public-api">
+<span id="7-reader-and-public-api"></span><h2>7. Reader and public API<a class="headerlink" href="#reader-and-public-api" title="Link to this heading">#</a></h2>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.cache_v2</span><span class="w"> </span><span class="kn">import</span> <span class="n">open_cache</span><span class="p">,</span> <span class="n">load_night</span><span class="p">,</span> <span class="n">CacheOnlyError</span>
+<span class="n">c</span> <span class="o">=</span> <span class="n">open_cache</span><span class="p">(</span><span class="n">dataset</span><span class="o">=</span><span class="s2">"wsc_visit1"</span><span class="p">,</span> <span class="n">profile</span><span class="o">=</span><span class="s2">"clean"</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>  <span class="c1"># root default $PHYSIOEX_CACHE_DIR</span>
+<span class="n">c</span><span class="o">.</span><span class="n">subjects</span>            <span class="c1"># kept subject ids, canonical order</span>
+<span class="n">c</span><span class="o">.</span><span class="n">splits</span><span class="p">(</span><span class="n">fold</span><span class="p">)</span>        <span class="c1"># (train, valid, test) from index</span>
+<span class="n">x</span><span class="p">,</span> <span class="n">fs</span> <span class="o">=</span> <span class="n">c</span><span class="o">.</span><span class="n">signal</span><span class="p">(</span><span class="n">subject</span><span class="p">,</span> <span class="s2">"EEG"</span><span class="p">)</span>       <span class="c1"># memmap (n_epochs, fs*30) float16, read-only, zero-copy</span>
+<span class="n">y</span> <span class="o">=</span> <span class="n">c</span><span class="o">.</span><span class="n">labels</span><span class="p">(</span><span class="n">subject</span><span class="p">)</span>                   <span class="c1"># int8 (n_epochs,)</span>
+<span class="n">ev</span> <span class="o">=</span> <span class="n">c</span><span class="o">.</span><span class="n">events</span><span class="p">(</span><span class="n">subject</span><span class="p">)</span>                  <span class="c1"># list of dicts, times relative to the window start</span>
+<span class="n">load_night</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">subject</span><span class="p">,</span> <span class="n">channel</span><span class="p">,</span> <span class="n">profile</span><span class="o">=</span><span class="s2">"clean"</span><span class="p">)</span>  <span class="c1"># convenience</span>
+<span class="n">resample_night</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">fs_in</span><span class="p">,</span> <span class="n">fs_out</span><span class="p">)</span>        <span class="c1"># whole-night or overlapping windows; wraps cleaning.night.resample</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>Cache-only mode: <code class="docutils literal notranslate"><span class="pre">BaseDataset(...,</span> <span class="pre">cache_only=True)</span></code> or <code class="docutils literal notranslate"><span class="pre">PHYSIOEX_CACHE_ONLY=1</span></code> or CLI <code class="docutils literal notranslate"><span class="pre">--cache_only</span></code>.
+The dataset reads subjects, splits, headers, labels, events and signals only from <code class="docutils literal notranslate"><span class="pre">index.json</span></code> and the
+shards; any access to the raw raises <code class="docutils literal notranslate"><span class="pre">CacheOnlyError</span></code> naming the dataset, subject and missing item
+(header, labels at the current revision, channel, profile).</p></li>
+<li><p>Handles: one memmap per shard file per process, opened lazily, reopened after fork (no LRU needed).</p></li>
+<li><p>v1 stays readable; when both exist, v1 stays the default unless cache_only is set.</p></li>
+</ul>
+</section>
+<section id="fixes-outside-cache-v2">
+<span id="8-fixes-outside-cache_v2"></span><h2>8. Fixes outside <code class="docutils literal notranslate"><span class="pre">cache_v2/</span></code><a class="headerlink" href="#fixes-outside-cache-v2" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>NIGHT meta key: <code class="docutils literal notranslate"><span class="pre">DATASET_NAME</span></code> vs <code class="docutils literal notranslate"><span class="pre">cache_name</span></code> mismatch in <code class="docutils literal notranslate"><span class="pre">_clean_night</span></code> (<code class="docutils literal notranslate"><span class="pre">base.py</span></code>), so that <code class="docutils literal notranslate"><span class="pre">_wear</span></code>
+and other aliases find their clean night.</p></li>
+<li><p>dtype in the pipeline: v2 writes float16 always; v1 keeps <code class="docutils literal notranslate"><span class="pre">recommended_dtype()</span></code> (unchanged behaviour).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">base.py:658</span></code>: empty events are cached (also in v1).</p></li>
+<li><p>Datasets missing from <code class="docutils literal notranslate"><span class="pre">feat/clean-all</span></code>: LeuvenSleepEpilepsyChildren reader (<code class="docutils literal notranslate"><span class="pre">feat/lsec-dataset</span></code>
+<code class="docutils literal notranslate"><span class="pre">c5c250a</span></code>) is merged into <code class="docutils literal notranslate"><span class="pre">cache-v2</span></code>.</p></li>
+</ul>
+</section>
+<section id="clean-channel-coverage-in-v1-nights-with-the-channel-p0-manifests-19-12-2026">
+<span id="9-clean-channel-coverage-in-v1-nights-with-the-channel-p0-manifests-19122026"></span><h2>9. Clean-channel coverage in v1 (nights with the channel; P0 manifests, 19.12.2026)<a class="headerlink" href="#clean-channel-coverage-in-v1-nights-with-the-channel-p0-manifests-19-12-2026" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>dataset</p></th>
+<th class="head"><p>EEG</p></th>
+<th class="head"><p>EOG</p></th>
+<th class="head"><p>EMG</p></th>
+<th class="head"><p>EMG_ENV</p></th>
+<th class="head"><p>LEG_L</p></th>
+<th class="head"><p>LEG_R</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>abc baseline / m09 / m18</p></td>
+<td><p>49 / 43 / 40</p></td>
+<td><p>same</p></td>
+<td><p>same</p></td>
+<td><p>same</p></td>
+<td><p>–</p></td>
+<td><p>–</p></td>
+</tr>
+<tr class="row-odd"><td><p>alzheimers ad / hc</p></td>
+<td><p>37 / 32</p></td>
+<td><p>same</p></td>
+<td><p>same</p></td>
+<td><p>same</p></td>
+<td><p>–</p></td>
+<td><p>27 / 9</p></td>
+</tr>
+<tr class="row-even"><td><p>ccshs</p></td>
+<td><p>504</p></td>
+<td><p>504</p></td>
+<td><p>504</p></td>
+<td><p>504</p></td>
+<td><p>481</p></td>
+<td><p>481</p></td>
+</tr>
+<tr class="row-odd"><td><p>cfs</p></td>
+<td><p>722</p></td>
+<td><p>722</p></td>
+<td><p>722</p></td>
+<td><p>722</p></td>
+<td><p>–</p></td>
+<td><p>–</p></td>
+</tr>
+<tr class="row-even"><td><p>chat baseline / followup / nonrandomized</p></td>
+<td><p>453 / 406 / 776</p></td>
+<td><p>same</p></td>
+<td><p>452 / 406 / 776</p></td>
+<td><p>same as EMG</p></td>
+<td><p>–</p></td>
+<td><p>–</p></td>
+</tr>
+<tr class="row-odd"><td><p>dcsm</p></td>
+<td><p>255</p></td>
+<td><p>255</p></td>
+<td><p>255</p></td>
+<td><p>255</p></td>
+<td><p>255</p></td>
+<td><p>255</p></td>
+</tr>
+<tr class="row-even"><td><p>dreams</p></td>
+<td><p>18</p></td>
+<td><p>18</p></td>
+<td><p>18</p></td>
+<td><p>–</p></td>
+<td><p>–</p></td>
+<td><p>–</p></td>
+</tr>
+<tr class="row-odd"><td><p>hmc</p></td>
+<td><p>151</p></td>
+<td><p>151</p></td>
+<td><p>151</p></td>
+<td><p>151</p></td>
+<td><p>–</p></td>
+<td><p>–</p></td>
+</tr>
+<tr class="row-even"><td><p>hpap</p></td>
+<td><p>241</p></td>
+<td><p>241</p></td>
+<td><p>233</p></td>
+<td><p>233</p></td>
+<td><p>227</p></td>
+<td><p>227</p></td>
+</tr>
+<tr class="row-odd"><td><p>hsp_challenge / hsp_i0003</p></td>
+<td><p>6453 / 8464</p></td>
+<td><p>same</p></td>
+<td><p>6405 / 8464</p></td>
+<td><p>same as EMG</p></td>
+<td><p>–</p></td>
+<td><p>–</p></td>
+</tr>
+<tr class="row-even"><td><p>lsec</p></td>
+<td><p>175</p></td>
+<td><p>175</p></td>
+<td><p>175</p></td>
+<td><p>175</p></td>
+<td><p>175</p></td>
+<td><p>175</p></td>
+</tr>
+<tr class="row-odd"><td><p>mass_ss01 … ss05</p></td>
+<td><p>53 / 19 / 62 / 40 / 26</p></td>
+<td><p>same</p></td>
+<td><p>same</p></td>
+<td><p>same</p></td>
+<td><p>ss01: 53</p></td>
+<td><p>ss01: 53</p></td>
+</tr>
+<tr class="row-even"><td><p>mesa</p></td>
+<td><p>2056</p></td>
+<td><p>2056</p></td>
+<td><p>2056</p></td>
+<td><p>2056</p></td>
+<td><p>2056</p></td>
+<td><p>–</p></td>
+</tr>
+<tr class="row-odd"><td><p>mnc cnc / dhc / ssc</p></td>
+<td><p>78 / 83 / 768</p></td>
+<td><p>same</p></td>
+<td><p>78 / 82 / 768</p></td>
+<td><p>same as EMG</p></td>
+<td><p>–</p></td>
+<td><p>–</p></td>
+</tr>
+<tr class="row-even"><td><p>mros</p></td>
+<td><p>2895</p></td>
+<td><p>2895</p></td>
+<td><p>2895</p></td>
+<td><p>2895</p></td>
+<td><p>2895</p></td>
+<td><p>2895</p></td>
+</tr>
+<tr class="row-odd"><td><p>parkinsons nap hoa / pd, night hoa / pd</p></td>
+<td><p>34 / 37 / 40 / 46</p></td>
+<td><p>same</p></td>
+<td><p>same</p></td>
+<td><p>same</p></td>
+<td><p>–</p></td>
+<td><p>–</p></td>
+</tr>
+<tr class="row-even"><td><p>pats baseline / followup</p></td>
+<td><p>497 / 232</p></td>
+<td><p>same</p></td>
+<td><p>same</p></td>
+<td><p>same</p></td>
+<td><p>–</p></td>
+<td><p>–</p></td>
+</tr>
+<tr class="row-odd"><td><p>shhs_visit1 / visit2</p></td>
+<td><p>5793 / 2651</p></td>
+<td><p>same</p></td>
+<td><p>same</p></td>
+<td><p>same</p></td>
+<td><p>–</p></td>
+<td><p>–</p></td>
+</tr>
+<tr class="row-even"><td><p>sleepedf</p></td>
+<td><p>153</p></td>
+<td><p>153</p></td>
+<td><p>–</p></td>
+<td><p>153</p></td>
+<td><p>–</p></td>
+<td><p>–</p></td>
+</tr>
+<tr class="row-odd"><td><p>wsc_visit1 / visit2</p></td>
+<td><p>1122 / 757</p></td>
+<td><p>same</p></td>
+<td><p>1121 / 756</p></td>
+<td><p>same as EMG</p></td>
+<td><p>1122 / 757</p></td>
+<td><p>–</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Missing clean caches (built in the final rebuild phase, not in this plan): STAGES, RASP, the remaining
+PATS/CHAT parts, MNC DHC mains check, 12 failed nights (8 PATS, 4 HSP). Cardiorespiratory coverage is
+produced by T3/T7 on the validation datasets and by the final rebuild elsewhere.</p>
+</section>
+<section id="acceptance-validation-datasets-hmc-dcsm-wsc-subset-with-both-emg-rates-mass-read-only">
+<span id="10-acceptance-validation-datasets-hmc-dcsm-wsc-subset-with-both-emg-rates-mass-read-only"></span><h2>10. Acceptance (validation datasets: HMC, DCSM, WSC subset with both EMG rates, MASS read-only)<a class="headerlink" href="#acceptance-validation-datasets-hmc-dcsm-wsc-subset-with-both-emg-rates-mass-read-only" title="Link to this heading">#</a></h2>
+<ol class="arabic simple">
+<li><p>v1 vs v2 with and without raw: same subjects and order, same <code class="docutils literal notranslate"><span class="pre">get_splits</span></code> folds 0–4, labels equal inside
+the window, 200 random samples bit-identical inside the window, events realigned, metadata equal.</p></li>
+<li><p>Trim: first and last sleep epoch lie 60 epochs from the stored bounds (or at the recording edge, or at
+the lights markers); no stored epoch lies outside <code class="docutils literal notranslate"><span class="pre">window_s</span></code> by more than one epoch.</p></li>
+<li><p>Cache-only negatives: missing header, stale labels revision, missing channel, missing profile →
+<code class="docutils literal notranslate"><span class="pre">CacheOnlyError</span></code> naming the item.</p></li>
+<li><p>Zoo: <code class="docutils literal notranslate"><span class="pre">lstm-gru</span></code> and <code class="docutils literal notranslate"><span class="pre">tf-tf</span></code> (MASS, branch <code class="docutils literal notranslate"><span class="pre">39-zoo</span></code> code through a temporary adapter outside physioex)
+give the same test κ on v1 and v2.</p></li>
+<li><p>Cardioresp: an ECG and a PPG sleep-staging checkpoint (wav2sleep-style U-Net experts) on MESA test, fed through a runtime
+wav2sleep adapter from the v2 clean channels, within 0.01 κ of the same checkpoint on the wav2sleep cache.</p></li>
+<li><p>Mixed EMG rate (WSC): same samples and same zoo <code class="docutils literal notranslate"><span class="pre">offset_db</span></code> as v1 for 100 Hz and 200 Hz nights.</p></li>
+<li><p>&lt; 50 files per dataset; DataLoader throughput ≥ v1.</p></li>
+<li><p>Saturated fraction ≤ 1e-4 per new modality with the chosen clip.</p></li>
+</ol>
+</section>
+<section id="accepted-implementation-notes-t2-19-12-2026">
+<span id="11-accepted-implementation-notes-t2-19122026"></span><h2>11. Accepted implementation notes (T2, 19.12.2026)<a class="headerlink" href="#accepted-implementation-notes-t2-19-12-2026" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>Entry point: <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">physioex.data.cache_v2.build</span></code> (physioex has no console script).</p></li>
+<li><p>Append rewrites <code class="docutils literal notranslate"><span class="pre">labels.i8.npy</span></code> and <code class="docutils literal notranslate"><span class="pre">events.jsonl</span></code> atomically with the old content as prefix (no shards
+for them); <code class="docutils literal notranslate"><span class="pre">events.jsonl</span></code> lines are <code class="docutils literal notranslate"><span class="pre">{&quot;id&quot;:</span> <span class="pre">...,</span> <span class="pre">&quot;events&quot;:</span> <span class="pre">[...]}</span></code> with original times.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">header</span></code> stores the full <code class="docutils literal notranslate"><span class="pre">EDFHeader.to_dict()</span></code> (superset of §4).</p></li>
+<li><p>Extra <code class="docutils literal notranslate"><span class="pre">absent</span></code> reasons: <code class="docutils literal notranslate"><span class="pre">not_produced</span></code>, <code class="docutils literal notranslate"><span class="pre">flat_night</span></code>. A subject whose signal is shorter than its
+planned window becomes <code class="docutils literal notranslate"><span class="pre">excluded:</span> <span class="pre">failed:&lt;msg&gt;</span></code>, never padded. Subjects dropped by the dataset
+constructor do not appear.</p></li>
+<li><p>Window rule: when arrays come from the v1 NIGHT cache the index window is the stored
+<code class="docutils literal notranslate"><span class="pre">diagnostics.window_s</span></code>; <code class="docutils literal notranslate"><span class="pre">window_stale</span></code> is only a flag. From raw, the current <code class="docutils literal notranslate"><span class="pre">_night_window</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">events_source</span></code>: <code class="docutils literal notranslate"><span class="pre">null</span></code> = class has no event reader, <code class="docutils literal notranslate"><span class="pre">true</span></code> = source existed, <code class="docutils literal notranslate"><span class="pre">false</span></code> = missing.
+The existence test uses <code class="docutils literal notranslate"><span class="pre">label_path</span></code> and is wrong for WSC <code class="docutils literal notranslate"><span class="pre">.sco</span></code> and MASS extra event files: a
+per-dataset hook is needed before the final rebuild.</p></li>
+<li><p>Variant builds into an existing folder need <code class="docutils literal notranslate"><span class="pre">append=True</span></code>; <code class="docutils literal notranslate"><span class="pre">*_wearwin</span></code> is refused.</p></li>
+<li><p>Workers use <code class="docutils literal notranslate"><span class="pre">forkserver</span></code> by default (<code class="docutils literal notranslate"><span class="pre">--start-method</span></code>). Validation: HMC 151 nights from v1 nights
+bit-equal (604 channel-nights); DCSM 10 nights with 1499-1645 epochs trimmed, from raw, bit-equal for all
+6 brain channels.</p></li>
+<li><p>Absent cardiorespiratory channels may leave unused zero rows in a shard (preallocation); they are never referenced by the index.</p></li>
+</ul>
+</section>
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav class="bd-toc-nav page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="visible nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#purpose">1. Purpose</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#measured-facts-this-spec-relies-on-sofia-19-12-2026">2. Measured facts this spec relies on (Sofia, 19.12.2026)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#directory-layout">3. Directory layout</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#index-json">4. <code class="docutils literal notranslate"><span class="pre">index.json</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#provenance-channel-spec-per-channel-recipe-physioex-2-2">4.1 <code class="docutils literal notranslate"><span class="pre">provenance.channel_spec</span></code> (per-channel recipe, physioex &gt;= 2.2)</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#profile-eeg-multi-every-eeg-derivation-physioex-2-2">4.2 Profile <code class="docutils literal notranslate"><span class="pre">eeg_multi</span></code> (every EEG derivation, physioex &gt;= 2.2)</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#contents">5. Contents</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#the-night-window-physical-trim">5.1 The night window (physical trim)</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#scale-compute-on-the-whole-night-then-slice">5.2 Scale: compute on the whole night, then slice</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#profiles">5.3 Profiles</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#channel-contract-profile-clean">5.4 Channel contract (profile <code class="docutils literal notranslate"><span class="pre">clean</span></code>)</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#flat-absent-rule">5.5 Flat / absent rule</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#mapping-from-basedataset-and-from-v1">5.6 Mapping from <code class="docutils literal notranslate"><span class="pre">BaseDataset</span></code> and from v1</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#writer">6. Writer</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reader-and-public-api">7. Reader and public API</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#fixes-outside-cache-v2">8. Fixes outside <code class="docutils literal notranslate"><span class="pre">cache_v2/</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#clean-channel-coverage-in-v1-nights-with-the-channel-p0-manifests-19-12-2026">9. Clean-channel coverage in v1 (nights with the channel; P0 manifests, 19.12.2026)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#acceptance-validation-datasets-hmc-dcsm-wsc-subset-with-both-emg-rates-mass-read-only">10. Acceptance (validation datasets: HMC, DCSM, WSC subset with both EMG rates, MASS read-only)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#accepted-implementation-notes-t2-19-12-2026">11. Accepted implementation notes (T2, 19.12.2026)</a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+  <div role="note" aria-label="source link">
+    <h3>This Page</h3>
+    <ul class="this-page-menu">
+      <li><a href="_sources/CACHE_V2_SPEC.md.txt"
+            rel="nofollow">Show Source</a></li>
+    </ul>
+   </div></div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2023, Guido Gagliardi.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.1.3.
+    <br/>
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.16.1.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

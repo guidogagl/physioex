@@ -73,14 +73,15 @@ classDiagram
     _NSRRBaseDataset <|-- CFSDataset
     _NSRRBaseDataset <|-- CHATDataset
     _NSRRBaseDataset <|-- ABCDataset
+    _NSRRBaseDataset <|-- PATSDataset
     BasePhysioDataset <|-- MNCDataset
     MultiDataset o-- "N" BasePhysioDataset
     BasePhysioDataset ..> SubjectSpec : yields
 ```
 
-The 19 concrete datasets are resolved by name from a string registry in
+The 20 concrete datasets are resolved by name from a string registry in
 `physioex/data/datasets/__init__.py` (`get_dataset(name)` / `available_datasets()`);
-keys: `hmc, sleepedf, dcsm, mesa, mros, hpap, ccshs, cfs, abc, mnc, chat, wsc, mass, alzheimers, parkinsons, shhs, stages, hsp_challenge, hsp_i0003`.
+keys: `hmc, sleepedf, dcsm, mesa, mros, hpap, ccshs, cfs, abc, mnc, pats, chat, wsc, mass, alzheimers, parkinsons, shhs, stages, hsp_challenge, hsp_i0003`.
 
 ### Legacy (deprecated)
 

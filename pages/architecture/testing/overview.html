@@ -522,17 +522,16 @@ indexing/split/accessors), <code class="docutils literal notranslate"><span clas
 <li><p><code class="docutils literal notranslate"><span class="pre">tests/train/</span></code>: <code class="docutils literal notranslate"><span class="pre">test_stats.py</span></code> (per-subject aggregation + CM figures),
 <code class="docutils literal notranslate"><span class="pre">test_logger.py</span></code> (<code class="docutils literal notranslate"><span class="pre">Logger</span></code>/<code class="docutils literal notranslate"><span class="pre">NoOpLogger</span></code>/<code class="docutils literal notranslate"><span class="pre">build_logger</span></code> + CLI helpers),
 <code class="docutils literal notranslate"><span class="pre">test_progress.py</span></code> (progress-bar state, non-TTY path).</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">tests/models/</span></code>: <code class="docutils literal notranslate"><span class="pre">test_foundation_base.py</span></code> (wrapper contract via a fake
-subclass), <code class="docutils literal notranslate"><span class="pre">test_foundation_preproc.py</span></code> (all pure-torch ops),
-<code class="docutils literal notranslate"><span class="pre">test_foundation_encoders.py</span></code> (9 encoders: cheap contract + <code class="docutils literal notranslate"><span class="pre">&#64;hf</span></code> build),
-<code class="docutils literal notranslate"><span class="pre">test_architectures.py</span></code> (Chambon/Tsinalis/SleepTransformer/LSeqSleepNet
-forward shapes), <code class="docutils literal notranslate"><span class="pre">test_sleep_tokenizer.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_pretrained_embed_helpers.py</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">tests/models/</span></code>: <code class="docutils literal notranslate"><span class="pre">test_fm_removed.py</span></code> (the foundation encoders’ old names
+raise <code class="docutils literal notranslate"><span class="pre">ModelRemovedError</span></code>), <code class="docutils literal notranslate"><span class="pre">test_architectures.py</span></code> (Chambon/Tsinalis/SleepTransformer/LSeqSleepNet
+forward shapes), <code class="docutils literal notranslate"><span class="pre">test_pretrained_embed_helpers.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_plugin_registry.py</span></code>
+(C2/C3 with a fake installed plugin), <code class="docutils literal notranslate"><span class="pre">test_deprecations.py</span></code>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">tests/explain/</span></code>: <code class="docutils literal notranslate"><span class="pre">foundational/test_specificity.py</span></code>,
 <code class="docutils literal notranslate"><span class="pre">foundational/test_sleep_bands.py</span></code>, <code class="docutils literal notranslate"><span class="pre">prototypes/posthoc/test_nmf_vq.py</span></code>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">tests/test_api_surface.py</span></code>: every <code class="docutils literal notranslate"><span class="pre">__all__</span></code> export importable + console
 scripts resolve.</p></li>
 </ul>
-<p>Heavy paths are gated: foundation-encoder builds are <code class="docutils literal notranslate"><span class="pre">&#64;hf</span></code>/<code class="docutils literal notranslate"><span class="pre">&#64;slow</span></code>;
+<p>Heavy paths are gated: HuggingFace downloads are <code class="docutils literal notranslate"><span class="pre">&#64;hf</span></code>, long builds <code class="docutils literal notranslate"><span class="pre">&#64;slow</span></code>;
 GPU-specific paths <code class="docutils literal notranslate"><span class="pre">&#64;gpu</span></code>; real-data smoke <code class="docutils literal notranslate"><span class="pre">&#64;real_data</span></code>. All deselected by
 default and run on bio-gpu via <code class="docutils literal notranslate"><span class="pre">dispatch</span></code>.</p>
 </section>

@@ -355,11 +355,10 @@
 <li class="toctree-l1 has-children"><a class="reference internal" href="train/networks.html">Model architectures</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="train/networks/chambon2018.html"><code class="docutils literal notranslate"><span class="pre">Chambon2018</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="train/networks/protosleepnet.html"><code class="docutils literal notranslate"><span class="pre">ProtoSleepNet</span></code> and <code class="docutils literal notranslate"><span class="pre">ProtoSleepTransformer</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="train/networks/wav2sleep.html"><code class="docutils literal notranslate"><span class="pre">Wav2Sleep</span></code> (Carter &amp; Tarassenko, 2024)</a></li>
-<li class="toctree-l2"><a class="reference internal" href="train/networks/jones_ecg.html"><code class="docutils literal notranslate"><span class="pre">JonesECGNet</span></code> (Jones, Itti &amp; Sheth, 2024)</a></li>
-<li class="toctree-l2"><a class="reference internal" href="train/networks/sleepppgnet.html"><code class="docutils literal notranslate"><span class="pre">SleepPPGNet</span></code> (Kotzen et al., 2023) — replica weights</a></li>
 </ul>
 </details></li>
+<li class="toctree-l1"><a class="reference internal" href="models.html">Models</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tutorials/bring_your_own_model.html">Bring your own model</a></li>
 <li class="toctree-l1"><a class="reference internal" href="explain/explain.html">Explain Module</a></li>
 <li class="toctree-l1 current active"><a class="current reference internal" href="#">Visualization</a></li>
 </ul>
@@ -542,8 +541,7 @@ turn an item into a <code class="docutils literal notranslate"><span class="pre"
 a normalising pipeline (<code class="docutils literal notranslate"><span class="pre">ZScore</span></code>, spectrogram presets), or without <code class="docutils literal notranslate"><span class="pre">dataset=</span></code>,
 they are shown as “a.u.”. Spectrogram-pipeline channels <code class="docutils literal notranslate"><span class="pre">(L,</span> <span class="pre">T,</span> <span class="pre">F)</span></code> are kept as
 images and drawn by <code class="docutils literal notranslate"><span class="pre">plot_night</span></code> as the pipeline output.</p>
-<p>viz never runs a model. Whole-night models expose <code class="docutils literal notranslate"><span class="pre">predict_night</span></code>
-(wav2sleep, SleepPPG-Net, Jones ECG); for a sequence model, run it over the
+<p>viz never runs a model. For a whole-night model, use its own prediction method; for a sequence model, run it over the
 item and apply <code class="docutils literal notranslate"><span class="pre">softmax</span></code> to the logits before calling <code class="docutils literal notranslate"><span class="pre">plot_hypnodensity</span></code>
 (logits are refused).</p>
 <section id="from-the-raw-recording">

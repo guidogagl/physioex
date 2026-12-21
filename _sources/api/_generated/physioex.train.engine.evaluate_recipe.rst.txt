@@ -1,0 +1,6 @@
+﻿physioex.train.engine.evaluate\_recipe
+======================================
+
+.. currentmodule:: physioex.train.engine
+
+.. autofunction:: evaluate_recipe

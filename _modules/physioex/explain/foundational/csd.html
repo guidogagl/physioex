@@ -421,10 +421,10 @@ window.addEventListener("load", () => mermaid.run());
 
 <span class="sd">    from physioex.explain.foundational import ConceptualSpectralDecomposition</span>
 <span class="sd">    from physioex.explain.foundational import MarginSpecificity</span>
-<span class="sd">    from physioex.models.embed import load_probe</span>
 
-<span class="sd">    # Load encoder + trained probe</span>
-<span class="sd">    model, probe_weights = load_probe("cbramod", "hmc", probe_path="...")</span>
+<span class="sd">    # Any embedding encoder (e.g. a physioex_zoo.foundation encoder) and its trained</span>
+<span class="sd">    # linear probe: {"ln": LayerNorm state, "W": Linear weights}</span>
+<span class="sd">    model, probe_weights = ..., ...</span>
 
 <span class="sd">    csd = ConceptualSpectralDecomposition(</span>
 <span class="sd">        model=model, probe_weights=probe_weights,</span>
@@ -549,7 +549,7 @@ window.addEventListener("load", () => mermaid.run());
 <span class="sd">    attribution map. The class-level map is the weighted sum of all concept maps.</span>
 
 <span class="sd">    Args:</span>
-<span class="sd">        model: FoundationEncoder (pure encoder without head).</span>
+<span class="sd">        model: Embedding encoder without head (e.g. a ``physioex_zoo`` foundation encoder).</span>
 <span class="sd">        probe_weights: Dictionary containing 'ln' (LayerNorm) and 'W' (Linear weights)</span>
 <span class="sd">            from the trained linear probe.</span>
 <span class="sd">        fs: Sampling rate of the preprocessed signal (Hz).</span>

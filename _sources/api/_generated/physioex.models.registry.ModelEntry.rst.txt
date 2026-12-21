@@ -1,0 +1,37 @@
+﻿physioex.models.registry.ModelEntry
+===================================
+
+.. currentmodule:: physioex.models.registry
+
+.. autoclass:: ModelEntry
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~ModelEntry.__init__
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~ModelEntry.build
+      ~ModelEntry.card_url
+      ~ModelEntry.from_pretrained
+      ~ModelEntry.input_spec
+      ~ModelEntry.license
+      ~ModelEntry.load_weights
+      ~ModelEntry.n_classes
+      ~ModelEntry.reference
+      ~ModelEntry.source
+      ~ModelEntry.name
+   
+   

@@ -17,6 +17,7 @@
       ~Trainer.build_dataloaders
       ~Trainer.ddp_train_worker
       ~Trainer.evaluate
+      ~Trainer.fit
       ~Trainer.load_checkpoint
       ~Trainer.save_checkpoint
       ~Trainer.train

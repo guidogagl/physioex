@@ -1,0 +1,6 @@
+﻿physioex.models.checkpoint.CacheNotIndexedError
+===============================================
+
+.. currentmodule:: physioex.models.checkpoint
+
+.. autoexception:: CacheNotIndexedError

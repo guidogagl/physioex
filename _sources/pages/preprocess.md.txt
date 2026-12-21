@@ -31,8 +31,7 @@ available_presets()
 #           per-modality ('eeg', 'eog', 'emg', 'ecg'), 'coresleep',
 #           and foundation-model presets ('biot', 'bendr', 'cbramod',
 #           'labram', 'sleepfm', 'tfc', 'reve', 'sjepa', 'neurolm'),
-#           and cardiorespiratory presets ('wav2sleep', 'sleepppgnet',
-#           'jones_ecg')
+#           and cardiorespiratory presets ('wav2sleep', 'sleepppgnet')
 
 pipe = get_preset("seqsleepnet")   # a PreprocessingPipeline
 ```
@@ -67,9 +66,8 @@ models; each is meant for whole nights (`sequence_length=0`):
 |---|---|---|
 | `wav2sleep` | ECG, PPG, ABD, THX, EOG | `PhysicalScale` (mV or physical range) → `InterpResample` (1024 samples per epoch; 256 for ABD/THX, 4096 for EOG) → `FixedLength` (10 h, zero fill) → `ZScore` over the whole grid |
 | `sleepppgnet` | PPG | `ChebyshevLowpass` (8 Hz) → `FFTResample` (1024 samples per epoch) → `Clip` (3 SD) → `ZScore` → `FixedLength` (10 h) |
-| `jones_ecg` | ECG | `JonesECGPreprocess`: port of the authors' MATLAB pipeline, 256 Hz output in [-1, 1] |
 
-`wav2sleep` is a per-modality bundle, the other two are single pipelines.
+`wav2sleep` is a per-modality bundle, `sleepppgnet` a single pipeline. The `jones_ecg` preset and its `JonesECGPreprocess` step were removed in 2.2.0 with the third-party models.
 
 ## Composing a pipeline manually
 

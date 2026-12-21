@@ -595,6 +595,12 @@ window.addEventListener("load", () => mermaid.run());
     <span class="p">)</span>
 
     <span class="nb">print</span><span class="p">(</span><span class="n">results</span><span class="p">)</span>
+
+
+<span class="c1"># Deprecated in physioex 2.2: warns on instantiation, the class itself is unchanged.</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">physioex.models._deprecation</span><span class="w"> </span><span class="kn">import</span> <span class="n">deprecate_init</span> <span class="k">as</span> <span class="n">_deprecate_init</span>  <span class="c1"># noqa: E402</span>
+
+<span class="n">_deprecate_init</span><span class="p">(</span><span class="n">TinySleepNet</span><span class="p">)</span>
 </pre></div>
 
                 </article>

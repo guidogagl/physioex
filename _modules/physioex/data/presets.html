@@ -443,7 +443,6 @@ window.addEventListener("load", () => mermaid.run());
     <span class="n">Clip</span><span class="p">,</span>
     <span class="n">ZScore</span><span class="p">,</span>
     <span class="n">PhysicalScale</span><span class="p">,</span>
-    <span class="n">JonesECGPreprocess</span><span class="p">,</span>
 <span class="p">)</span>
 
 
@@ -678,6 +677,9 @@ window.addEventListener("load", () => mermaid.run());
 <span class="k">def</span><span class="w"> </span><span class="nf">_foundation_pipeline</span><span class="p">(</span><span class="n">target_fs</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PreprocessingPipeline</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Foundation model pipeline: highpass 0.5 Hz + notch 50 Hz + resample.</span>
 
+<span class="sd">    Signal-level only: these presets mirror the published preprocessing of each foundation model;</span>
+<span class="sd">    the encoders themselves live in physioex_zoo (physioex does not import it).</span>
+
 <span class="sd">    Matches EEGBenchmarks' pipeline registry exactly so that cache hashes</span>
 <span class="sd">    are compatible and preprocessed data is shared across both systems.</span>
 <span class="sd">    """</span>
@@ -829,19 +831,6 @@ window.addEventListener("load", () => mermaid.run());
     <span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">jones_ecg_preset</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">PreprocessingPipeline</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""ECG preset for Jones, Itti &amp; Sheth (2024).</span>
-
-<span class="sd">    The full reference ECG pipeline (clip-mask removal, Chebyshev-II</span>
-<span class="sd">    high-pass 0.5/0.25 Hz, 60 Hz line notch + iterative extra-noise</span>
-<span class="sd">    notches, resample to 256 Hz, R-wave normalization, clip to</span>
-<span class="sd">    ``[-1, 1]``) as a single step.  Output is 7680 samples per 30 s</span>
-<span class="sd">    epoch (256 Hz), the input layout of</span>
-<span class="sd">    :class:`physioex.models.jones_ecg.JonesECGNet`.</span>
-<span class="sd">    """</span>
-    <span class="k">return</span> <span class="n">PreprocessingPipeline</span><span class="p">([</span><span class="n">JonesECGPreprocess</span><span class="p">()])</span>
-
-
 <span class="n">PRESETS</span> <span class="o">=</span> <span class="p">{</span>
     <span class="c1"># uniform (single-pipeline) presets</span>
     <span class="s2">"raw"</span><span class="p">:</span> <span class="n">raw_pipeline</span><span class="p">,</span>
@@ -860,7 +849,6 @@ window.addEventListener("load", () => mermaid.run());
     <span class="c1"># cardiorespiratory sleep-staging presets</span>
     <span class="s2">"wav2sleep"</span><span class="p">:</span> <span class="n">wav2sleep_preset</span><span class="p">,</span>
     <span class="s2">"sleepppgnet"</span><span class="p">:</span> <span class="n">sleepppgnet_preset</span><span class="p">,</span>
-    <span class="s2">"jones_ecg"</span><span class="p">:</span> <span class="n">jones_ecg_preset</span><span class="p">,</span>
     <span class="c1"># foundation model presets (HP 0.5Hz + Notch 50Hz + Resample, matching EEGBenchmarks)</span>
     <span class="s2">"biot"</span><span class="p">:</span> <span class="n">biot_pipeline</span><span class="p">,</span>
     <span class="s2">"bendr"</span><span class="p">:</span> <span class="n">bendr_pipeline</span><span class="p">,</span>

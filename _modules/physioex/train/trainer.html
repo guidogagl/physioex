@@ -1039,6 +1039,8 @@ window.addEventListener("load", () => mermaid.run());
         <span class="k">return</span> <span class="n">results</span></div>
 
 
+<div class="viewcode-block" id="Trainer.train">
+<a class="viewcode-back" href="../../../pages/train/train.html#physioex.train.trainer.Trainer.train">[docs]</a>
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">train</span><span class="p">(</span>
         <span class="bp">cls</span><span class="p">,</span>
@@ -1063,6 +1065,7 @@ window.addEventListener("load", () => mermaid.run());
         <span class="n">log_device</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
         <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">42</span><span class="p">,</span>
         <span class="n">accumulate_grad_batches</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+        <span class="n">grad_clip</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>  <span class="c1"># max gradient norm before the optimizer step (None = no clipping)</span>
         <span class="n">early_stopping_patience</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">logger</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Logger</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"tensorboard"</span><span class="p">,</span>
         <span class="n">log_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -1071,7 +1074,98 @@ window.addEventListener("load", () => mermaid.run());
         <span class="n">log_graph</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
         <span class="n">log_hist_every</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
         <span class="n">log_confusion_matrix</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="n">recipe</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">max_steps</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">val_every</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">patience</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">min_vals</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
+        <span class="n">select</span><span class="o">=</span><span class="s2">"loss"</span><span class="p">,</span>
+        <span class="n">validate_at_start</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="n">scheduler_interval</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">lr_schedule</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">nonfinite</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">max_minutes</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">suspend_minutes</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">suspend_at_step</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">checkpoint_every_minutes</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">resume</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="n">restore_best</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Train ``model``; returns the trained model.</span>
+
+<span class="sd">        With ``recipe=None`` and none of the step-engine arguments (``max_steps`` and the ones</span>
+<span class="sd">        after ``recipe``), this is the epoch loop of physioex &lt;= 2.1, unchanged. With a recipe or</span>
+<span class="sd">        any of those arguments the run goes through :meth:`fit` (step engine, see</span>
+<span class="sd">        :mod:`physioex.train.engine`) with :class:`~physioex.train.recipe.DefaultRecipe` when no</span>
+<span class="sd">        recipe is given; call :meth:`fit` directly to get the</span>
+<span class="sd">        :class:`~physioex.train.engine.TrainResult` (status ``"suspended"`` and so on).</span>
+<span class="sd">        """</span>
+        <span class="n">engine_args</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
+            <span class="n">max_steps</span><span class="o">=</span><span class="n">max_steps</span><span class="p">,</span>
+            <span class="n">val_every</span><span class="o">=</span><span class="n">val_every</span><span class="p">,</span>
+            <span class="n">patience</span><span class="o">=</span><span class="n">patience</span><span class="p">,</span>
+            <span class="n">min_vals</span><span class="o">=</span><span class="n">min_vals</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">select</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">select</span> <span class="o">==</span> <span class="s2">"loss"</span> <span class="k">else</span> <span class="n">select</span><span class="p">,</span>
+            <span class="n">validate_at_start</span><span class="o">=</span><span class="n">validate_at_start</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">scheduler_interval</span><span class="o">=</span><span class="n">scheduler_interval</span><span class="p">,</span>
+            <span class="n">lr_schedule</span><span class="o">=</span><span class="n">lr_schedule</span><span class="p">,</span>
+            <span class="n">nonfinite</span><span class="o">=</span><span class="n">nonfinite</span><span class="p">,</span>
+            <span class="n">max_minutes</span><span class="o">=</span><span class="n">max_minutes</span><span class="p">,</span>
+            <span class="n">suspend_minutes</span><span class="o">=</span><span class="n">suspend_minutes</span><span class="p">,</span>
+            <span class="n">suspend_at_step</span><span class="o">=</span><span class="n">suspend_at_step</span><span class="p">,</span>
+            <span class="n">checkpoint_every_minutes</span><span class="o">=</span><span class="n">checkpoint_every_minutes</span><span class="p">,</span>
+            <span class="n">resume</span><span class="o">=</span><span class="n">resume</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">restore_best</span><span class="o">=</span><span class="n">restore_best</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">recipe</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="n">v</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">engine_args</span><span class="o">.</span><span class="n">values</span><span class="p">()):</span>
+            <span class="k">if</span> <span class="n">early_stopping_patience</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="s2">"early_stopping_patience counts epochs of the legacy loop; with a recipe use "</span>
+                    <span class="s2">"patience (validations without improvement) and min_vals"</span>
+                <span class="p">)</span>
+            <span class="k">return</span> <span class="bp">cls</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+                <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+                <span class="n">dataset</span><span class="o">=</span><span class="n">dataset</span><span class="p">,</span>
+                <span class="n">recipe</span><span class="o">=</span><span class="n">recipe</span><span class="p">,</span>
+                <span class="n">loss</span><span class="o">=</span><span class="n">loss</span><span class="p">,</span>
+                <span class="n">checkpoint_path</span><span class="o">=</span><span class="n">checkpoint_path</span><span class="p">,</span>
+                <span class="n">max_epochs</span><span class="o">=</span><span class="n">max_epochs</span><span class="p">,</span>
+                <span class="n">optimizer</span><span class="o">=</span><span class="n">optimizer</span><span class="p">,</span>
+                <span class="n">lr</span><span class="o">=</span><span class="n">lr</span><span class="p">,</span>
+                <span class="n">weight_decay</span><span class="o">=</span><span class="n">weight_decay</span><span class="p">,</span>
+                <span class="n">scheduler</span><span class="o">=</span><span class="n">scheduler</span><span class="p">,</span>
+                <span class="n">valid_interval_ratio</span><span class="o">=</span><span class="n">valid_interval_ratio</span><span class="p">,</span>
+                <span class="n">train_batch_size</span><span class="o">=</span><span class="n">train_batch_size</span><span class="p">,</span>
+                <span class="n">eval_batch_size</span><span class="o">=</span><span class="n">eval_batch_size</span><span class="p">,</span>
+                <span class="n">num_workers</span><span class="o">=</span><span class="n">num_workers</span><span class="p">,</span>
+                <span class="n">pin_memory</span><span class="o">=</span><span class="n">pin_memory</span><span class="p">,</span>
+                <span class="n">prefetch_factor</span><span class="o">=</span><span class="n">prefetch_factor</span><span class="p">,</span>
+                <span class="n">persistent_workers</span><span class="o">=</span><span class="n">persistent_workers</span><span class="p">,</span>
+                <span class="n">fold</span><span class="o">=</span><span class="n">fold</span><span class="p">,</span>
+                <span class="n">gpu_id</span><span class="o">=</span><span class="n">gpu_id</span><span class="p">,</span>
+                <span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">,</span>
+                <span class="n">accumulate_grad_batches</span><span class="o">=</span><span class="n">accumulate_grad_batches</span><span class="p">,</span>
+                <span class="n">grad_clip</span><span class="o">=</span><span class="n">grad_clip</span><span class="p">,</span>
+                <span class="n">logger</span><span class="o">=</span><span class="n">logger</span><span class="p">,</span>
+                <span class="n">log_dir</span><span class="o">=</span><span class="n">log_dir</span><span class="p">,</span>
+                <span class="n">run_name</span><span class="o">=</span><span class="n">run_name</span><span class="p">,</span>
+                <span class="n">tags</span><span class="o">=</span><span class="n">tags</span><span class="p">,</span>
+                <span class="n">max_steps</span><span class="o">=</span><span class="n">max_steps</span><span class="p">,</span>
+                <span class="n">val_every</span><span class="o">=</span><span class="n">val_every</span><span class="p">,</span>
+                <span class="n">patience</span><span class="o">=</span><span class="n">patience</span><span class="p">,</span>
+                <span class="n">min_vals</span><span class="o">=</span><span class="n">min_vals</span><span class="p">,</span>
+                <span class="n">select</span><span class="o">=</span><span class="n">select</span><span class="p">,</span>
+                <span class="n">validate_at_start</span><span class="o">=</span><span class="n">validate_at_start</span><span class="p">,</span>
+                <span class="n">scheduler_interval</span><span class="o">=</span><span class="n">scheduler_interval</span> <span class="ow">or</span> <span class="s2">"validation"</span><span class="p">,</span>
+                <span class="n">lr_schedule</span><span class="o">=</span><span class="n">lr_schedule</span><span class="p">,</span>
+                <span class="n">nonfinite</span><span class="o">=</span><span class="n">nonfinite</span> <span class="ow">or</span> <span class="s2">"skip"</span><span class="p">,</span>
+                <span class="n">max_minutes</span><span class="o">=</span><span class="n">max_minutes</span><span class="p">,</span>
+                <span class="n">suspend_minutes</span><span class="o">=</span><span class="n">suspend_minutes</span><span class="p">,</span>
+                <span class="n">suspend_at_step</span><span class="o">=</span><span class="n">suspend_at_step</span><span class="p">,</span>
+                <span class="n">checkpoint_every_minutes</span><span class="o">=</span><span class="n">checkpoint_every_minutes</span><span class="p">,</span>
+                <span class="n">resume</span><span class="o">=</span><span class="n">resume</span><span class="p">,</span>
+                <span class="n">restore_best</span><span class="o">=</span><span class="n">restore_best</span><span class="p">,</span>
+            <span class="p">)</span><span class="o">.</span><span class="n">model</span>
 
         <span class="k">if</span> <span class="n">seed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">seed_everything</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
@@ -1249,6 +1343,7 @@ window.addEventListener("load", () => mermaid.run());
             <span class="s2">"train_batch_size"</span><span class="p">:</span> <span class="n">train_batch_size</span><span class="p">,</span>
             <span class="s2">"eval_batch_size"</span><span class="p">:</span> <span class="n">eval_batch_size</span><span class="p">,</span>
             <span class="s2">"accumulate_grad_batches"</span><span class="p">:</span> <span class="n">accumulate_grad_batches</span><span class="p">,</span>
+            <span class="s2">"grad_clip"</span><span class="p">:</span> <span class="n">grad_clip</span><span class="p">,</span>
             <span class="s2">"seed"</span><span class="p">:</span> <span class="n">seed</span><span class="p">,</span>
             <span class="s2">"fold"</span><span class="p">:</span> <span class="n">fold</span><span class="p">,</span>
         <span class="p">}</span>
@@ -1293,6 +1388,7 @@ window.addEventListener("load", () => mermaid.run());
                 <span class="n">progress</span><span class="o">=</span><span class="n">progress</span><span class="p">,</span>
                 <span class="n">logger</span><span class="o">=</span><span class="n">logger</span><span class="p">,</span>
                 <span class="n">accumulate_grad_batches</span><span class="o">=</span><span class="n">accumulate_grad_batches</span><span class="p">,</span>
+                <span class="n">grad_clip</span><span class="o">=</span><span class="n">grad_clip</span><span class="p">,</span>
                 <span class="n">eval_sequence_length</span><span class="o">=</span><span class="n">_eval_seq_len</span><span class="p">,</span>
                 <span class="n">log_hist_every</span><span class="o">=</span><span class="n">log_hist_every</span><span class="p">,</span>
                 <span class="n">log_confusion_matrix</span><span class="o">=</span><span class="n">log_confusion_matrix</span><span class="p">,</span>
@@ -1318,7 +1414,118 @@ window.addEventListener("load", () => mermaid.run());
 
         <span class="n">logger</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
 
-        <span class="k">return</span> <span class="n">model</span>
+        <span class="k">return</span> <span class="n">model</span></div>
+
+
+<div class="viewcode-block" id="Trainer.fit">
+<a class="viewcode-back" href="../../../pages/train/train.html#physioex.train.trainer.Trainer.fit">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span>
+        <span class="bp">cls</span><span class="p">,</span>
+        <span class="n">model</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">,</span>
+        <span class="n">dataset</span><span class="p">,</span>
+        <span class="n">recipe</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">loss</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">checkpoint_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">max_epochs</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10</span><span class="p">,</span>
+        <span class="n">valid_interval_ratio</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.1</span><span class="p">,</span>
+        <span class="n">train_batch_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">32</span><span class="p">,</span>
+        <span class="n">eval_batch_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+        <span class="n">num_workers</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
+        <span class="n">pin_memory</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="n">prefetch_factor</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span><span class="p">,</span>
+        <span class="n">persistent_workers</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="n">fold</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
+        <span class="n">gpu_id</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">voting_L</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">,</span>
+        <span class="n">logger</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">log_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">run_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">tags</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">val_every</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">engine_kwargs</span><span class="p">,</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Step-engine training (C5); returns a :class:`~physioex.train.engine.TrainResult`.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            dataset: a ``(train, valid)`` pair of iterables (DataLoaders, samplers yielding</span>
+<span class="sd">                batches; ``valid`` may be None), or a dataset accepted by :meth:`train`.</span>
+<span class="sd">            recipe: a :class:`~physioex.train.recipe.Recipe`; default</span>
+<span class="sd">                ``DefaultRecipe(loss)`` (today's ``_step``).</span>
+<span class="sd">            voting_L: validation by voting over windows of this length (whole-night valid</span>
+<span class="sd">                batches); ``"auto"`` = the dataset's ``sequence_length`` for a dataset input</span>
+<span class="sd">                (as :meth:`train`), None for a pair of iterables.</span>
+<span class="sd">            val_every: validation period in budget units, or increasing thresholds; default 10 %</span>
+<span class="sd">                of a pass (``valid_interval_ratio``).</span>
+<span class="sd">            logger: ``None`` (no logger), a name or a :class:`Logger`, as in :meth:`train`.</span>
+<span class="sd">            **engine_kwargs: the arguments of :func:`physioex.train.engine.fit` (``optimizer``,</span>
+<span class="sd">                ``lr``, ``weight_decay``, ``adam_eps``, ``scheduler``, ``scheduler_interval``,</span>
+<span class="sd">                ``lr_schedule``, ``max_steps``, ``budget``, ``patience``, ``min_vals``,</span>
+<span class="sd">                ``select``, ``validate_at_start``, ``start_competes``, ``accumulate_grad_batches``,</span>
+<span class="sd">                ``grad_clip``, ``nonfinite``, ``max_minutes``, ``suspend_minutes``,</span>
+<span class="sd">                ``suspend_at_step``, ``checkpoint_every_minutes``, ``resume``, ``restore_best``,</span>
+<span class="sd">                ``seed``, ``clock``).</span>
+<span class="sd">        """</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.train.engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">fit</span> <span class="k">as</span> <span class="n">_fit</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.train.recipe</span><span class="w"> </span><span class="kn">import</span> <span class="n">DefaultRecipe</span>
+
+        <span class="k">if</span> <span class="n">recipe</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">recipe</span> <span class="o">=</span> <span class="n">DefaultRecipe</span><span class="p">(</span><span class="n">loss</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">checkpoint_path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">checkpoint_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">getcwd</span><span class="p">(),</span> <span class="s2">"checkpoints"</span><span class="p">,</span> <span class="s2">"fit"</span><span class="p">)</span>
+        <span class="n">device</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">(</span><span class="sa">f</span><span class="s2">"cuda:</span><span class="si">{</span><span class="n">gpu_id</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">gpu_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">is_available</span><span class="p">()</span>
+            <span class="k">else</span> <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">(</span><span class="s2">"cpu"</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
+            <span class="n">train_loader</span><span class="p">,</span> <span class="n">valid_loader</span> <span class="o">=</span> <span class="n">dataset</span>
+            <span class="k">if</span> <span class="n">voting_L</span> <span class="o">==</span> <span class="s2">"auto"</span><span class="p">:</span>
+                <span class="n">voting_L</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">train_loader</span><span class="p">,</span> <span class="n">valid_loader</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">build_dataloaders</span><span class="p">(</span>
+                <span class="n">dataset</span><span class="o">=</span><span class="n">dataset</span><span class="p">,</span>
+                <span class="n">train_batch_size</span><span class="o">=</span><span class="n">train_batch_size</span><span class="p">,</span>
+                <span class="n">eval_batch_size</span><span class="o">=</span><span class="n">eval_batch_size</span><span class="p">,</span>
+                <span class="n">num_workers</span><span class="o">=</span><span class="n">num_workers</span><span class="p">,</span>
+                <span class="n">pin_memory</span><span class="o">=</span><span class="n">pin_memory</span><span class="p">,</span>
+                <span class="n">prefetch_factor</span><span class="o">=</span><span class="n">prefetch_factor</span><span class="p">,</span>
+                <span class="n">persistent_workers</span><span class="o">=</span><span class="n">persistent_workers</span><span class="p">,</span>
+                <span class="n">fold</span><span class="o">=</span><span class="n">fold</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">voting_L</span> <span class="o">==</span> <span class="s2">"auto"</span><span class="p">:</span>
+                <span class="n">voting_L</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="s2">"sequence_length"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">val_every</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">val_every</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">train_loader</span><span class="p">)</span> <span class="o">*</span> <span class="n">valid_interval_ratio</span><span class="p">))</span>
+            <span class="k">except</span> <span class="ne">TypeError</span><span class="p">:</span>
+                <span class="n">val_every</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">logger</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">logger</span> <span class="o">=</span> <span class="n">build_logger</span><span class="p">(</span>
+                <span class="n">logger</span><span class="p">,</span>
+                <span class="n">log_dir</span><span class="o">=</span><span class="n">log_dir</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">checkpoint_path</span><span class="p">,</span> <span class="s2">"tb"</span><span class="p">),</span>
+                <span class="n">run_name</span><span class="o">=</span><span class="n">run_name</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">normpath</span><span class="p">(</span><span class="n">checkpoint_path</span><span class="p">)),</span>
+                <span class="n">hparams</span><span class="o">=</span><span class="p">{</span><span class="s2">"model"</span><span class="p">:</span> <span class="nb">type</span><span class="p">(</span><span class="n">model</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span> <span class="s2">"recipe"</span><span class="p">:</span> <span class="nb">type</span><span class="p">(</span><span class="n">recipe</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">},</span>
+                <span class="n">tags</span><span class="o">=</span><span class="n">tags</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">_fit</span><span class="p">(</span>
+                <span class="n">model</span><span class="p">,</span>
+                <span class="n">train_loader</span><span class="p">,</span>
+                <span class="n">valid_loader</span><span class="p">,</span>
+                <span class="n">recipe</span><span class="p">,</span>
+                <span class="n">checkpoint_path</span><span class="p">,</span>
+                <span class="n">device</span><span class="p">,</span>
+                <span class="n">max_epochs</span><span class="o">=</span><span class="n">max_epochs</span><span class="p">,</span>
+                <span class="n">val_every</span><span class="o">=</span><span class="n">val_every</span><span class="p">,</span>
+                <span class="n">voting_L</span><span class="o">=</span><span class="n">voting_L</span><span class="p">,</span>
+                <span class="n">logger</span><span class="o">=</span><span class="n">logger</span><span class="p">,</span>
+                <span class="o">**</span><span class="n">engine_kwargs</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">finally</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">logger</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">close</span><span class="p">()</span></div>
+
 
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_run_epoch</span><span class="p">(</span>
@@ -1336,6 +1543,7 @@ window.addEventListener("load", () => mermaid.run());
         <span class="n">progress</span><span class="p">:</span> <span class="n">PhysioExTrainProgressBar</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">logger</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Optional</span><span class="p">[</span><span class="n">Logger</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">accumulate_grad_batches</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+        <span class="n">grad_clip</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">eval_sequence_length</span> <span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">log_hist_every</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
         <span class="n">log_confusion_matrix</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
@@ -1368,6 +1576,7 @@ window.addEventListener("load", () => mermaid.run());
                 <span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">,</span>
                 <span class="n">step</span><span class="o">=</span><span class="n">step</span><span class="p">,</span>
                 <span class="n">accumulate_grad_batches</span><span class="o">=</span><span class="n">accumulate_grad_batches</span><span class="p">,</span>
+                <span class="n">grad_clip</span><span class="o">=</span><span class="n">grad_clip</span><span class="p">,</span>
             <span class="p">)</span>
 
             <span class="n">step_time_ms</span> <span class="o">=</span> <span class="p">(</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">t0</span><span class="p">)</span> <span class="o">*</span> <span class="mi">1000</span>
@@ -1566,6 +1775,7 @@ window.addEventListener("load", () => mermaid.run());
         <span class="n">device</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">,</span>
         <span class="n">step</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
         <span class="n">accumulate_grad_batches</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+        <span class="n">grad_clip</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
 
         <span class="c1"># Only zero_grad at start of accumulation cycle</span>
@@ -1591,6 +1801,8 @@ window.addEventListener("load", () => mermaid.run());
 
         <span class="c1"># Only step at end of accumulation cycle</span>
         <span class="k">if</span> <span class="p">(</span><span class="n">step</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">%</span> <span class="n">accumulate_grad_batches</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">grad_clip</span><span class="p">:</span>
+                <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">utils</span><span class="o">.</span><span class="n">clip_grad_norm_</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">parameters</span><span class="p">(),</span> <span class="n">grad_clip</span><span class="p">)</span>
             <span class="n">optimizer</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
 
         <span class="n">loss_value</span> <span class="o">=</span> <span class="p">(</span>

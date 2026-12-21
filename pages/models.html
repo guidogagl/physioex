@@ -1,0 +1,751 @@
+
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" data-theme="light">
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Models &#8212; PhysioEx</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "light";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "light";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="../_static/mystnb.4510f1fc1dee50b3e5859aac5469c37c29e427902b24a333a5f9fcb2f0b3ac41.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/plot_directive.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=885a8570" />
+  
+  <!-- So that users can add custom icons -->
+  <script src="../_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
+
+    <script src="../_static/documentation_options.js?v=5929fcd5"></script>
+    <script src="../_static/doctools.js?v=9bcbadda"></script>
+    <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=f281be69"></script>
+    <script src="../_static/design-tabs.js?v=f930bc37"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'pages/models';</script>
+    <link rel="icon" href="../_static/logo_bar.svg"/>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Bring your own model" href="tutorials/bring_your_own_model.html" />
+    <link rel="prev" title="ProtoSleepNet and ProtoSleepTransformer" href="train/networks/protosleepnet.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="" />
+  </head>
+  
+  
+  <body data-bs-spy="scroll" data-bs-target=".bd-toc-nav" data-offset="180" data-bs-root-margin="0px 0px -60%" data-default-mode="light">
+
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+    
+    
+    
+    <img src="../_static/logo_bar.svg" class="logo__image only-light" alt="PhysioEx - Home"/>
+    <img src="../_static/logo_bar.svg" class="logo__image only-dark pst-js-only" alt="PhysioEx - Home"/>
+  
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="user_guide.html">
+    User Guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../related/index.html">
+    Related Works
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../api/index.html">
+    API Reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="contribute.html">
+    Contributing to PhysioEx
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="Light"></i>
+  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="Dark"></i>
+  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+</button></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/guidogagl/physioex" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">GitHub</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://guidogagl.github.io/" title="Website" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-globe fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">Website</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="user_guide.html">
+    User Guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../related/index.html">
+    Related Works
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../api/index.html">
+    API Reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="contribute.html">
+    Contributing to PhysioEx
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="Light"></i>
+  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="Dark"></i>
+  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+</button></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/guidogagl/physioex" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">GitHub</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://guidogagl.github.io/" title="Website" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-solid fa-globe fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">Website</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item">
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="data.html">Data</a></li>
+<li class="toctree-l1"><a class="reference internal" href="preprocess.html">Preprocessing</a></li>
+<li class="toctree-l1"><a class="reference internal" href="train/train.html">Training (programmatic API)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="train/cli.html">Command-line interface of the train module</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="train/networks.html">Model architectures</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="train/networks/chambon2018.html"><code class="docutils literal notranslate"><span class="pre">Chambon2018</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="train/networks/protosleepnet.html"><code class="docutils literal notranslate"><span class="pre">ProtoSleepNet</span></code> and <code class="docutils literal notranslate"><span class="pre">ProtoSleepTransformer</span></code></a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 current active"><a class="current reference internal" href="#">Models</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tutorials/bring_your_own_model.html">Bring your own model</a></li>
+<li class="toctree-l1"><a class="reference internal" href="explain/explain.html">Explain Module</a></li>
+<li class="toctree-l1"><a class="reference internal" href="viz.html">Visualization</a></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-home"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="user_guide.html" class="nav-link">User Guide</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Models</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section class="tex2jax_ignore mathjax_ignore" id="models">
+<h1>Models<a class="headerlink" href="#models" title="Link to this heading">#</a></h1>
+<p>physioex owns the signal; model packages own the models. physioex reads,
+cleans and caches the recordings, and trains, evaluates and explains models
+through a small set of stable contracts. Its own model zoo is not part of the
+library: trained architectures and their weights live in packages that depend
+on physioex, never the other way round. The reference package is the
+<strong>physioex model zoo</strong>: <a class="reference external" href="https://xmai-lab.github.io/physioex-model-zoo">https://xmai-lab.github.io/physioex-model-zoo</a>.</p>
+<p>physioex never imports a model package. It finds installed packages at run
+time through Python entry points, so it installs, tests and documents itself
+alone, and any package (yours included) plugs in the same way.</p>
+<p>What is still in <code class="docutils literal notranslate"><span class="pre">physioex.models</span></code>:</p>
+<ul class="simple">
+<li><p>the generic tools: <code class="docutils literal notranslate"><span class="pre">load_from_pretrained</span></code>, <code class="docutils literal notranslate"><span class="pre">list_pretrained</span></code>, the embedding
+helpers (<code class="docutils literal notranslate"><span class="pre">extract_embeddings</span></code>, <code class="docutils literal notranslate"><span class="pre">linear_probe</span></code>) and the contracts below;</p></li>
+<li><p>the eight historical staging classes behind the <code class="docutils literal notranslate"><span class="pre">4rooms/physioex</span></code> pretrained
+entries (TinySleepNet, Tsinalis CNN, SeqSleepNet, SleepTransformer,
+ProtoSleepNet, Chambon 2018, CoRe-Sleep, L-SeqSleepNet). They are <strong>deprecated</strong>
+and frozen for the whole 2.x line: same module paths, same weights; creating
+one emits a <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>.</p></li>
+</ul>
+<p>The foundation encoders (CBraMod, BENDR, LaBraM, BIOT, SleepFM, TF-C, REVE,
+S-JEPA, NeuroLM) moved to the zoo in 2.2.0:
+<a class="reference external" href="https://xmai-lab.github.io/physioex-model-zoo/foundation.html">physioex-zoo foundation encoders</a>
+(<code class="docutils literal notranslate"><span class="pre">physioex_zoo.foundation</span></code>, same class names, weights loaded from their original
+sources). Their old names, <code class="docutils literal notranslate"><span class="pre">from</span> <span class="pre">physioex.models</span> <span class="pre">import</span> <span class="pre">CBraModEncoder</span></code> or
+<code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">physioex.models.cbramod</span></code>, raise <code class="docutils literal notranslate"><span class="pre">ModelRemovedError</span></code> with that pointer.
+physioex keeps their input: the cache v2 profile <code class="docutils literal notranslate"><span class="pre">eeg_multi</span></code> (every EEG
+derivation of a night, see <code class="docutils literal notranslate"><span class="pre">physioex.data.cache_v2.profiles.eeg_multi_channels</span></code>).</p>
+<p>The third-party cardiorespiratory models served up to physioex 2.1.0
+(wav2sleep, SleepPPG-Net, Jones ECG) and the research modules (MSAE, MSVQ, VQ
+lexicons, Q-Former stager) were removed in 2.2.0; see the
+<a class="reference external" href="https://github.com/guidogagl/physioex/blob/main/CHANGELOG.md">changelog</a> and
+the <a class="reference internal" href="tutorials/bring_your_own_model.html"><span class="std std-doc">Bring your own model</span></a> tutorial.</p>
+<section id="c2-the-model-contract">
+<h2>C2: the model contract<a class="headerlink" href="#c2-the-model-contract" title="Link to this heading">#</a></h2>
+<p>A model is usable by physioex when it satisfies <code class="docutils literal notranslate"><span class="pre">SleepStager</span></code>, a structural
+<code class="docutils literal notranslate"><span class="pre">typing.Protocol</span></code>: no base class to inherit.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">torch</span><span class="w"> </span><span class="kn">import</span> <span class="n">nn</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">physioex.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">InputSpec</span><span class="p">,</span> <span class="n">SleepStager</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">TinyStager</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+    <span class="c1"># which cache channels, at which rates; None = the cache's native rate</span>
+    <span class="n">input_spec</span> <span class="o">=</span> <span class="n">InputSpec</span><span class="p">(</span><span class="n">channels</span><span class="o">=</span><span class="p">(</span><span class="s2">"EEG"</span><span class="p">,</span> <span class="s2">"EOG"</span><span class="p">),</span> <span class="n">fs</span><span class="o">=</span><span class="p">{</span><span class="s2">"EEG"</span><span class="p">:</span> <span class="mf">100.0</span><span class="p">,</span> <span class="s2">"EOG"</span><span class="p">:</span> <span class="mf">100.0</span><span class="p">},</span> <span class="n">seq_len</span><span class="o">=</span><span class="mi">21</span><span class="p">)</span>
+    <span class="n">n_classes</span> <span class="o">=</span> <span class="mi">5</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">head</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="mi">3000</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_classes</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">eeg</span><span class="p">,</span> <span class="n">eog</span><span class="p">):</span>  <span class="c1"># free signature</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">cat</span><span class="p">([</span><span class="n">eeg</span><span class="p">,</span> <span class="n">eog</span><span class="p">],</span> <span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">stage</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">batch</span><span class="p">):</span>  <span class="c1"># the only method physioex calls: logits (B, L, n_classes)</span>
+        <span class="n">s</span> <span class="o">=</span> <span class="n">batch</span><span class="p">[</span><span class="s2">"signals"</span><span class="p">]</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="s2">"EEG"</span><span class="p">],</span> <span class="n">s</span><span class="p">[</span><span class="s2">"EOG"</span><span class="p">])</span>
+
+
+<span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">TinyStager</span><span class="p">(),</span> <span class="n">SleepStager</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">InputSpec</span></code> also says whether the model needs the per-night <code class="docutils literal notranslate"><span class="pre">offset_db</span></code> or the
+sequence <code class="docutils literal notranslate"><span class="pre">lengths</span></code> (variable-length whole nights), the cache profile and the
+dtype. It serialises with <code class="docutils literal notranslate"><span class="pre">to_dict()</span></code> / <code class="docutils literal notranslate"><span class="pre">InputSpec.from_dict()</span></code>.</p>
+</section>
+<section id="c3-plugins">
+<h2>C3: plugins<a class="headerlink" href="#c3-plugins" title="Link to this heading">#</a></h2>
+<p>A package registers its models under the entry point group <code class="docutils literal notranslate"><span class="pre">physioex.models</span></code>.
+The entry point resolves to a callable returning <code class="docutils literal notranslate"><span class="pre">{name:</span> <span class="pre">ModelEntry}</span></code>:</p>
+<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span class="c1"># pyproject.toml of the package</span>
+<span class="k">[project.entry-points.</span><span class="s2">"physioex.models"</span><span class="k">]</span>
+<span class="n">mypkg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"mypkg.registry:entries"</span>
+
+<span class="k">[project.entry-points.</span><span class="s2">"physioex.lrp_adapters"</span><span class="k">]</span><span class="w">   </span><span class="c1"># optional</span>
+<span class="n">mypkg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"mypkg.registry:lrp_adapters"</span>
+</pre></div>
+</div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># mypkg/registry.py</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">physioex.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">ModelEntry</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">entries</span><span class="p">():</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"tiny"</span><span class="p">:</span> <span class="n">ModelEntry</span><span class="p">(</span>
+            <span class="n">name</span><span class="o">=</span><span class="s2">"tiny"</span><span class="p">,</span>
+            <span class="n">build</span><span class="o">=</span><span class="n">TinyStager</span><span class="p">,</span>                      <span class="c1"># untrained model</span>
+            <span class="n">load_weights</span><span class="o">=</span><span class="n">load_tiny_weights</span><span class="p">,</span>        <span class="c1"># (model) -&gt; model, or give from_pretrained(device=...)</span>
+            <span class="n">input_spec</span><span class="o">=</span><span class="n">TinyStager</span><span class="o">.</span><span class="n">input_spec</span><span class="p">,</span>
+            <span class="n">license</span><span class="o">=</span><span class="s2">"CC-BY-4.0"</span><span class="p">,</span>
+            <span class="n">source</span><span class="o">=</span><span class="s2">"hf: myorg/mypkg@&lt;revision&gt;"</span><span class="p">,</span>
+            <span class="n">card_url</span><span class="o">=</span><span class="s2">"https://myorg.github.io/mypkg/tiny"</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">lrp_adapters</span><span class="p">():</span>                                <span class="c1"># custom blocks for physioex.explain.lrp</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">MyAttentionBlock</span><span class="p">:</span> <span class="n">my_lrp_adapter</span><span class="p">}</span>
+</pre></div>
+</div>
+<p>Then, with the package installed:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">physioex.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">list_pretrained</span><span class="p">,</span> <span class="n">load_from_pretrained</span>
+
+<span class="n">model</span> <span class="o">=</span> <span class="n">load_from_pretrained</span><span class="p">(</span><span class="s2">"mypkg/tiny"</span><span class="p">)</span>  <span class="c1"># or "tiny" when only one plugin offers it</span>
+<span class="p">[</span><span class="n">e</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">list_pretrained</span><span class="p">()]</span>      <span class="c1"># plugin models appear as "&lt;plugin&gt;/&lt;model&gt;"</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">load_from_pretrained</span></code> asks the plugins first and then falls through to the
+<code class="docutils literal notranslate"><span class="pre">4rooms/physioex</span></code> Hugging Face entries, unchanged. A plugin that fails to load
+is skipped with a warning. LRP adapters are registered lazily, the first time
+<code class="docutils literal notranslate"><span class="pre">physioex.explain.lrp</span></code> looks one up.</p>
+</section>
+<section id="c4-checkpoints-and-cache-compatibility">
+<h2>C4: checkpoints and cache compatibility<a class="headerlink" href="#c4-checkpoints-and-cache-compatibility" title="Link to this heading">#</a></h2>
+<p>A trained model ships a <code class="docutils literal notranslate"><span class="pre">config.json</span></code> written from <code class="docutils literal notranslate"><span class="pre">ModelConfig</span></code>: the model
+class, its constructor kwargs, the input spec, the recipe hashes of the cache it
+was trained on (<code class="docutils literal notranslate"><span class="pre">cache_spec</span></code>), the minimum physioex version and the pinned
+weights revision.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.cache_v2</span><span class="w"> </span><span class="kn">import</span> <span class="n">open_cache</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">physioex.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">ModelConfig</span><span class="p">,</span> <span class="n">check_cache_compat</span>
+
+<span class="n">cfg</span> <span class="o">=</span> <span class="n">ModelConfig</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s2">"config.json"</span><span class="p">)</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">cfg</span><span class="o">.</span><span class="n">build</span><span class="p">()</span>                       <span class="c1"># model_class(**model_kwargs), no weights</span>
+<span class="n">check_cache_compat</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="n">open_cache</span><span class="p">(</span><span class="s2">"hmc"</span><span class="p">))</span>
+</pre></div>
+</div>
+<p>Every cache v2 profile stores, per channel, a hash of the recipe that produced
+it (<code class="docutils literal notranslate"><span class="pre">provenance.channel_spec</span></code>, see <code class="docutils literal notranslate"><span class="pre">docs/CACHE_V2_SPEC.md</span></code> §4.1). The check
+compares <strong>only the channels of the model’s input spec</strong>, so a change to a
+channel the model does not read never invalidates it. A mismatch raises
+<code class="docutils literal notranslate"><span class="pre">CacheCompatError</span></code> naming the channel. A cache written before physioex 2.2 has
+no hashes; the error gives the command that adds them without touching the
+data:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>physioex.data.cache_v2.reindex<span class="w"> </span>--root<span class="w"> </span><span class="nv">$PHYSIOEX_CACHE_DIR</span>/v2/hmc/clean
+</pre></div>
+</div>
+</section>
+<section id="c5-training-recipes">
+<h2>C5: training recipes<a class="headerlink" href="#c5-training-recipes" title="Link to this heading">#</a></h2>
+<p>physioex has one training engine, <code class="docutils literal notranslate"><span class="pre">Trainer</span></code>. What differs between models lives
+in a <em>recipe</em>: how a batch reaches the model, which outputs enter the loss, which
+parameters train at which learning rate, what to evaluate.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">physioex.train.trainer</span><span class="w"> </span><span class="kn">import</span> <span class="n">Trainer</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">FusionRecipe</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Dict inputs, tuple outputs, an auxiliary loss, a frozen branch."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">aux</span><span class="o">=</span><span class="mf">0.3</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">aux</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">ce</span> <span class="o">=</span> <span class="n">aux</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">CrossEntropyLoss</span><span class="p">(</span><span class="n">ignore_index</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">param_groups</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">model</span><span class="o">.</span><span class="n">eeg_branch</span><span class="o">.</span><span class="n">parameters</span><span class="p">():</span>
+            <span class="n">p</span><span class="o">.</span><span class="n">requires_grad_</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">[{</span><span class="s2">"params"</span><span class="p">:</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">model</span><span class="o">.</span><span class="n">parameters</span><span class="p">()</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">requires_grad</span><span class="p">],</span> <span class="s2">"lr"</span><span class="p">:</span> <span class="mf">1e-3</span><span class="p">}]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">on_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">batch</span><span class="p">,</span> <span class="n">step</span><span class="p">):</span>              <span class="c1"># e.g. random modality occlusion</span>
+        <span class="k">return</span> <span class="n">batch</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">batch</span><span class="p">,</span> <span class="n">variant</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">model</span><span class="p">(</span><span class="n">batch</span><span class="p">[</span><span class="s2">"signals"</span><span class="p">],</span> <span class="n">batch</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"lengths"</span><span class="p">))</span>   <span class="c1"># -&gt; (logits, aux_logits)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">loss</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">outputs</span><span class="p">,</span> <span class="n">batch</span><span class="p">):</span>
+        <span class="n">logits</span><span class="p">,</span> <span class="n">aux</span> <span class="o">=</span> <span class="n">outputs</span>
+        <span class="n">y</span> <span class="o">=</span> <span class="n">batch</span><span class="p">[</span><span class="s2">"labels"</span><span class="p">]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">main</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ce</span><span class="p">(</span><span class="n">logits</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">logits</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]),</span> <span class="n">y</span><span class="p">)</span>
+        <span class="n">extra</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ce</span><span class="p">(</span><span class="n">aux</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">aux</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]),</span> <span class="n">y</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">main</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">aux</span> <span class="o">*</span> <span class="n">extra</span><span class="p">,</span> <span class="p">{</span><span class="s2">"aux_loss"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">extra</span><span class="p">)}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">predictions</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">outputs</span><span class="p">,</span> <span class="n">batch</span><span class="p">,</span> <span class="n">variant</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>   <span class="c1"># primary logits + labels</span>
+        <span class="k">return</span> <span class="n">outputs</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">batch</span><span class="p">[</span><span class="s2">"labels"</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">eval_variants</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>                     <span class="c1"># extra evaluations, passed back as `variant`</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"aux_head"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"head"</span><span class="p">:</span> <span class="s2">"aux"</span><span class="p">}}</span>
+
+
+<span class="n">result</span> <span class="o">=</span> <span class="n">Trainer</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+    <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+    <span class="n">dataset</span><span class="o">=</span><span class="p">(</span><span class="n">train_loader</span><span class="p">,</span> <span class="n">valid_loader</span><span class="p">),</span>
+    <span class="n">recipe</span><span class="o">=</span><span class="n">FusionRecipe</span><span class="p">(),</span>
+    <span class="n">checkpoint_path</span><span class="o">=</span><span class="s2">"runs/fusion"</span><span class="p">,</span>
+    <span class="n">max_steps</span><span class="o">=</span><span class="mi">20_000</span><span class="p">,</span>
+    <span class="n">val_every</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span>                 <span class="c1"># steps (or a list of thresholds)</span>
+    <span class="n">patience</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">min_vals</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>      <span class="c1"># validations without improvement / before stopping</span>
+    <span class="n">select</span><span class="o">=</span><span class="s2">"kappa"</span><span class="p">,</span>                <span class="c1"># or "loss", or a callable on the metrics</span>
+    <span class="n">lr_schedule</span><span class="o">=</span><span class="k">lambda</span> <span class="n">done</span><span class="p">,</span> <span class="n">budget</span><span class="p">:</span> <span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="p">(</span><span class="n">done</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="mi">1000</span><span class="p">),</span>   <span class="c1"># per-step factor</span>
+    <span class="n">suspend_minutes</span><span class="o">=</span><span class="mi">230</span><span class="p">,</span>           <span class="c1"># save last.pt and return status "suspended"</span>
+    <span class="n">resume</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>                   <span class="c1"># continue from last.pt: same batches, same random draws</span>
+<span class="p">)</span>
+<span class="n">result</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">best_path</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">Trainer.train(...,</span> <span class="pre">recipe=...)</span></code> runs the same engine and returns the model, as
+before. Without a recipe and without the new arguments, <code class="docutils literal notranslate"><span class="pre">Trainer.train</span></code> is the
+epoch loop of physioex 2.1, unchanged. Optional recipe hooks: <code class="docutils literal notranslate"><span class="pre">regularizer(model)</span></code>
+(for example L2-SP), <code class="docutils literal notranslate"><span class="pre">progress(batch)</span></code> (count the budget in labelled epochs
+rather than steps), <code class="docutils literal notranslate"><span class="pre">window(...)</span></code> (custom voting windows), <code class="docutils literal notranslate"><span class="pre">on_validation(...)</span></code>,
+<code class="docutils literal notranslate"><span class="pre">state_dict()</span></code> / <code class="docutils literal notranslate"><span class="pre">load_state_dict()</span></code>. <code class="docutils literal notranslate"><span class="pre">physioex.train.evaluate_recipe</span></code> evaluates
+the default and every variant, with voting over sliding windows for whole-night
+batches.</p>
+<p>The engine runs on one device; <code class="docutils literal notranslate"><span class="pre">physioex.train.multidevicetrainer.Trainer</span></code>
+delegates a recipe run to it when one GPU is given.</p>
+</section>
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="train/networks/protosleepnet.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title"><code class="docutils literal notranslate"><span class="pre">ProtoSleepNet</span></code> and <code class="docutils literal notranslate"><span class="pre">ProtoSleepTransformer</span></code></p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="tutorials/bring_your_own_model.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Bring your own model</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav class="bd-toc-nav page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="visible nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#c2-the-model-contract">C2: the model contract</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#c3-plugins">C3: plugins</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#c4-checkpoints-and-cache-compatibility">C4: checkpoints and cache compatibility</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#c5-training-recipes">C5: training recipes</a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+  <div role="note" aria-label="source link">
+    <h3>This Page</h3>
+    <ul class="this-page-menu">
+      <li><a href="../_sources/pages/models.md.txt"
+            rel="nofollow">Show Source</a></li>
+    </ul>
+   </div></div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2023, Guido Gagliardi.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.1.3.
+    <br/>
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.16.1.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

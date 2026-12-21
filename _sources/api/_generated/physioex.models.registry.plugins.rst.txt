@@ -1,0 +1,6 @@
+﻿physioex.models.registry.plugins
+================================
+
+.. currentmodule:: physioex.models.registry
+
+.. autofunction:: plugins

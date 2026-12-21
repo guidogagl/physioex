@@ -14,7 +14,9 @@
    .. autosummary::
    
       ~EDFHeader.__init__
+      ~EDFHeader.edf_index
       ~EDFHeader.from_dict
+      ~EDFHeader.label_of
       ~EDFHeader.to_dict
    
    
@@ -32,5 +34,7 @@
       ~EDFHeader.patient_meta
       ~EDFHeader.duration_sec
       ~EDFHeader.source_mtime
+      ~EDFHeader.dead_channels
+      ~EDFHeader.signal_index
    
    

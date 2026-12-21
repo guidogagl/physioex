@@ -1,0 +1,6 @@
+﻿physioex.models.checkpoint.CacheCompatError
+===========================================
+
+.. currentmodule:: physioex.models.checkpoint
+
+.. autoexception:: CacheCompatError

@@ -1,0 +1,37 @@
+﻿physioex.models.protocol.InputSpec
+==================================
+
+.. currentmodule:: physioex.models.protocol
+
+.. autoclass:: InputSpec
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~InputSpec.__init__
+      ~InputSpec.from_dict
+      ~InputSpec.to_dict
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~InputSpec.cache_profile
+      ~InputSpec.dtype
+      ~InputSpec.epoch_sec
+      ~InputSpec.needs_lengths
+      ~InputSpec.needs_offset_db
+      ~InputSpec.seq_len
+      ~InputSpec.channels
+      ~InputSpec.fs
+   
+   

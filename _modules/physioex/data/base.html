@@ -432,6 +432,7 @@ window.addEventListener("load", () => mermaid.run());
     <span class="n">ChannelNotAvailableError</span><span class="p">,</span>
     <span class="n">DEFAULT_PREFERENCES</span><span class="p">,</span>
     <span class="n">edf_open_path</span><span class="p">,</span>
+    <span class="n">header_signal_index</span><span class="p">,</span>
     <span class="n">probe_edf_header</span><span class="p">,</span>
     <span class="n">resolve_channels</span><span class="p">,</span>
     <span class="n">read_channel</span><span class="p">,</span>
@@ -446,6 +447,8 @@ window.addEventListener("load", () => mermaid.run());
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.labels</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_label_transform</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.modality</span><span class="w"> </span><span class="kn">import</span> <span class="n">infer_channel_modality</span><span class="p">,</span> <span class="n">ModalityType</span><span class="p">,</span> <span class="n">MODALITY_TYPES</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.cleaning.montage</span><span class="w"> </span><span class="kn">import</span> <span class="n">ResolvedMontage</span><span class="p">,</span> <span class="n">resolve_montage</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.cleaning.night</span><span class="w"> </span><span class="kn">import</span> <span class="n">CLEAN_CHANNELS</span><span class="p">,</span> <span class="n">CleanNight</span><span class="p">,</span> <span class="n">NightCleaner</span>
 
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"physioex.data"</span><span class="p">)</span>
 
@@ -468,8 +471,18 @@ window.addEventListener("load", () => mermaid.run());
 <span class="sd">    Raises:</span>
 <span class="sd">        ValueError: If PHYSIOEX_DATA is not set.</span>
 <span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.cache_v2.cache_only</span><span class="w"> </span><span class="kn">import</span> <span class="n">NO_RAW_ROOT</span> <span class="k">as</span> <span class="n">_NRR</span><span class="p">,</span> <span class="n">no_raw_active</span>
+
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="n">no_raw_active</span><span class="p">()</span>
+    <span class="p">):</span>  <span class="c1"># a dataset is being built in cache-only mode: no raw root at all</span>
+        <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">_NRR</span><span class="p">)</span>
     <span class="n">env_root</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PHYSIOEX_DATA"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">env_root</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.cache_v2.cache_only</span><span class="w"> </span><span class="kn">import</span> <span class="n">NO_RAW_ROOT</span><span class="p">,</span> <span class="n">env_cache_only</span>
+
+        <span class="k">if</span> <span class="n">env_cache_only</span><span class="p">():</span>  <span class="c1"># cache-only mode never reads the raw tree</span>
+            <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">NO_RAW_ROOT</span><span class="p">)</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
             <span class="s2">"PHYSIOEX_DATA environment variable is not set. "</span>
             <span class="s2">"Set it to the root directory containing all datasets, "</span>
@@ -539,6 +552,18 @@ window.addEventListener("load", () => mermaid.run());
     <span class="c1"># Default preferences (can be overridden per-subclass)</span>
     <span class="n">CHANNEL_PREFERENCES</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">List</span><span class="p">]</span> <span class="o">=</span> <span class="n">DEFAULT_PREFERENCES</span>
 
+    <span class="c1">#: Recipe of the clean channels (physioex.data.cleaning.montage.CleanMontage), None when the</span>
+    <span class="c1">#: dataset has none. Independent of CHANNEL_PREFERENCES, which it does not change.</span>
+    <span class="n">CLEAN_MONTAGE</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="c1">#: Wake kept around the sleep period in the night window of the clean channels (seconds).</span>
+    <span class="n">NIGHT_MARGIN_SEC</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1800.0</span>
+
+    <span class="c1">#: Keep the cleaned night itself (all outputs, float32) in the cache, besides the per-channel</span>
+    <span class="c1">#: arrays. False halves the disk of a cache fill that requests every clean channel of a</span>
+    <span class="c1">#: subject at once; the diagnostics are cached either way.</span>
+    <span class="n">CACHE_CLEAN_NIGHT</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
+
     <span class="c1"># Epoch length in seconds (30 for humans, 4 for mouse)</span>
     <span class="n">DEFAULT_EPOCH_LENGTH_SEC</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">30.0</span>
 
@@ -556,6 +581,19 @@ window.addEventListener("load", () => mermaid.run());
     <span class="c1">#: variant reads different annotations of the same signals.</span>
     <span class="n">LABELS_CACHE_NAME</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">__init_subclass__</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">__init_subclass__</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="c1"># cache-only mode (physioex.data.cache_v2.cache_only): raw hooks of every subclass raise,</span>
+        <span class="c1"># an overridden get_splits is served from the v2 index</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.cache_v2.cache_only</span><span class="w"> </span><span class="kn">import</span> <span class="n">install_guards</span>
+
+        <span class="n">install_guards</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">cache_only</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""True when the dataset reads only the v2 cache (no raw access)."""</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"_cache_only"</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
+
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">cache_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Directory name of the header and signal cache."""</span>
@@ -565,6 +603,24 @@ window.addEventListener("load", () => mermaid.run());
     <span class="k">def</span><span class="w"> </span><span class="nf">labels_cache_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Directory name of the label and event cache."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">LABELS_CACHE_NAME</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_name</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">clean_night_cache_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Directory name of the cleaned night (``NIGHT_&lt;tag&gt;`` and its outputs).</span>
+
+<span class="sd">        Keyed on the class attributes, not on the overridable properties: variants that set ``CACHE_NAME``</span>
+<span class="sd">        (site, group or cohort filters of one release) share the night of that cache; aliases that only</span>
+<span class="sd">        override the ``cache_name`` property (e.g. the ``*_wear`` / ``*_wearwin`` readers of downstream</span>
+<span class="sd">        repos) keep ``DATASET_NAME`` and so read the night of the dataset they extend. A plain dataset uses</span>
+<span class="sd">        ``DATASET_NAME``, as before.</span>
+
+<span class="sd">        Known issue: the night window comes from the labels, so a variant on other annotations</span>
+<span class="sd">        (``LABELS_CACHE_NAME``, e.g. ``hsp_challenge`` caisr) should have its own night. It does not, on</span>
+<span class="sd">        purpose: the processed clean channels are still keyed by ``cache_name``, so splitting only the night</span>
+<span class="sd">        would re-clean every night into a new folder while still reading the old channels. Split both</span>
+<span class="sd">        together, or neither.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">CACHE_NAME</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">DATASET_NAME</span>
 
 <div class="viewcode-block" id="BasePhysioDataset.__init__">
 <a class="viewcode-back" href="../../../api/_generated/physioex.data.BasePhysioDataset.html#physioex.data.BasePhysioDataset.__init__">[docs]</a>
@@ -585,9 +641,16 @@ window.addEventListener("load", () => mermaid.run());
         <span class="n">skip_subjects_without_channels</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
         <span class="n">stage_map</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Dict</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">trim_excess_wake</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="n">trim_mode</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"excess_wake"</span><span class="p">,</span>
         <span class="n">memmap_cache_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1000</span><span class="p">,</span>
+        <span class="n">cache_only</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.cache_v2</span><span class="w"> </span><span class="kn">import</span> <span class="n">cache_only</span> <span class="k">as</span> <span class="n">_v2co</span>
+
+        <span class="n">cache_only</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">cache_only</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_v2co</span><span class="o">.</span><span class="n">env_cache_only</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">root</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">cache_only</span><span class="p">:</span>
+            <span class="n">root</span> <span class="o">=</span> <span class="n">_v2co</span><span class="o">.</span><span class="n">NO_RAW_ROOT</span>
         <span class="k">if</span> <span class="n">root</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.__init__() missing required argument: 'root'. "</span>
@@ -619,6 +682,17 @@ window.addEventListener("load", () => mermaid.run());
         <span class="c1"># If True (default), excess pre-/post-sleep wake epochs are marked as -1</span>
         <span class="c1"># so they are ignored by the loss without being dropped from the index.</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">trim_excess_wake</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">trim_excess_wake</span><span class="p">)</span>
+        <span class="c1"># "excess_wake" (default): only the rule above. "main_period": keep the</span>
+        <span class="c1"># main sleep period (``_main_sleep_period``): labels outside it become -1</span>
+        <span class="c1"># and sequence windows whose centre falls outside it leave the index.</span>
+        <span class="c1"># Meant for recordings with naps or 18-20 h of wake (DCSM).</span>
+        <span class="k">if</span> <span class="n">trim_mode</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"excess_wake"</span><span class="p">,</span> <span class="s2">"main_period"</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"trim_mode must be 'excess_wake' or 'main_period'; got </span><span class="si">{</span><span class="n">trim_mode</span><span class="si">!r}</span><span class="s2">"</span>
+            <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">trim_mode</span> <span class="o">=</span> <span class="n">trim_mode</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_main_period</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_window_offset</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="c1"># When False, all disk I/O for headers, labels, and signals is bypassed.</span>
         <span class="c1"># Data is computed on-the-fly and returned in-memory without reading or</span>
         <span class="c1"># writing to the cache directory.</span>
@@ -643,11 +717,22 @@ window.addEventListener("load", () => mermaid.run());
         <span class="c1"># modality names or physical channel strings; resolution is attempted</span>
         <span class="c1"># first by modality/request, then by physical name after channel</span>
         <span class="c1"># resolution.</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_pipelines_spec</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_normalize_pipelines</span><span class="p">(</span><span class="n">pipelines</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_pipelines_spec</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_normalize_pipelines</span><span class="p">(</span>
+            <span class="n">_v2co</span><span class="o">.</span><span class="n">resolve_pipelines</span><span class="p">(</span><span class="n">pipelines</span><span class="p">,</span> <span class="n">cache_only</span><span class="p">)</span>
+        <span class="p">)</span>
+
+        <span class="c1"># Cache-only mode: everything from the v2 cache, nothing from the raw or the v1 cache</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_cache_only</span> <span class="o">=</span> <span class="n">cache_only</span>
+        <span class="k">if</span> <span class="n">cache_only</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">cache_enabled</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_v2</span> <span class="o">=</span> <span class="n">_v2co</span><span class="o">.</span><span class="n">open_for</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
 
         <span class="c1"># Discover subjects</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_subjects</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">SubjectSpec</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_list_subjects</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">subset</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">cache_only</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_subjects</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">SubjectSpec</span><span class="p">]</span> <span class="o">=</span> <span class="n">_v2co</span><span class="o">.</span><span class="n">list_subjects</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_subjects</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">SubjectSpec</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_list_subjects</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">subset</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">cache_only</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_subjects</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_filter_subset</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_subjects</span><span class="p">,</span> <span class="n">subset</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_subjects</span><span class="p">:</span>
@@ -663,6 +748,11 @@ window.addEventListener("load", () => mermaid.run());
         <span class="bp">self</span><span class="o">.</span><span class="n">_compiled_pipelines</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">CompiledPipeline</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="c1"># Per-subject label arrays (loaded lazily)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_n_epochs</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+
+        <span class="c1"># Clean channels (EEG_clean, ...): recipe resolved per subject, last nights cleaned kept in memory</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_clean</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ResolvedMontage</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_clean_memo</span><span class="p">:</span> <span class="s2">"OrderedDict[str, CleanNight]"</span> <span class="o">=</span> <span class="n">OrderedDict</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_night_cleaner</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">NightCleaner</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_init_headers_and_resolution</span><span class="p">()</span>
 
@@ -689,14 +779,24 @@ window.addEventListener("load", () => mermaid.run());
 <span class="sd">        metadata."""</span>
         <span class="k">return</span> <span class="n">probe_edf_header</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">edf_path</span><span class="p">)</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_open_edf</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">spec</span><span class="p">:</span> <span class="n">SubjectSpec</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Open the subject's EDF (pyedflib on :func:`edf_open_path`).</span>
+
+<span class="sd">        Every EDF read of the pipeline (header, channels, clean inputs,</span>
+<span class="sd">        cardiorespiratory channels) goes through here, so a dataset whose files</span>
+<span class="sd">        need another reader (e.g. :class:`~physioex.data.readers.edf.GapAwareEdfReader`</span>
+<span class="sd">        for ``EDF+D``) overrides this one method.</span>
+<span class="sd">        """</span>
+        <span class="kn">import</span><span class="w"> </span><span class="nn">pyedflib</span>
+
+        <span class="k">return</span> <span class="n">pyedflib</span><span class="o">.</span><span class="n">EdfReader</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">edf_open_path</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">edf_path</span><span class="p">)))</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_read_subject_channel</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">spec</span><span class="p">:</span> <span class="n">SubjectSpec</span><span class="p">,</span> <span class="n">resolved</span><span class="p">:</span> <span class="n">ResolvedChannel</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Default: open EDF via pyedflib and read the channel.  Override for</span>
 <span class="sd">        non-EDF formats."""</span>
-        <span class="kn">import</span><span class="w"> </span><span class="nn">pyedflib</span>
-
-        <span class="k">with</span> <span class="n">pyedflib</span><span class="o">.</span><span class="n">EdfReader</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">edf_open_path</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">edf_path</span><span class="p">)))</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_open_edf</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">read_channel</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">resolved</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_channel_header</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">spec</span><span class="p">:</span> <span class="n">SubjectSpec</span><span class="p">,</span> <span class="n">resolved</span><span class="p">:</span> <span class="n">ResolvedChannel</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">:</span>
@@ -710,13 +810,11 @@ window.addEventListener("load", () => mermaid.run());
 <span class="sd">        header-aware steps (``PhysicalScale``) degrade to passthrough with</span>
 <span class="sd">        a warning.</span>
 <span class="sd">        """</span>
-        <span class="kn">import</span><span class="w"> </span><span class="nn">pyedflib</span>
-
         <span class="n">indices</span> <span class="o">=</span> <span class="n">resolved</span><span class="o">.</span><span class="n">_indices</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">indices</span><span class="p">:</span>
             <span class="k">return</span> <span class="p">{}</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="k">with</span> <span class="n">pyedflib</span><span class="o">.</span><span class="n">EdfReader</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">edf_open_path</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">edf_path</span><span class="p">)))</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+            <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_open_edf</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
                 <span class="k">if</span> <span class="n">resolved</span><span class="o">.</span><span class="n">is_differential</span><span class="p">:</span>
                     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">indices</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
                         <span class="k">return</span> <span class="p">{}</span>
@@ -889,6 +987,7 @@ window.addEventListener("load", () => mermaid.run());
                     <span class="n">header</span><span class="o">.</span><span class="n">channel_fs</span><span class="p">,</span>
                     <span class="n">preferences</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_channel_preferences_for</span><span class="p">(</span><span class="n">spec</span><span class="p">),</span>
                     <span class="n">allow_missing</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                    <span class="n">signal_index</span><span class="o">=</span><span class="n">header_signal_index</span><span class="p">(</span><span class="n">header</span><span class="p">),</span>
                 <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">requests</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">channels</span><span class="p">)</span>
@@ -898,6 +997,7 @@ window.addEventListener("load", () => mermaid.run());
                 <span class="n">header</span><span class="o">.</span><span class="n">channel_fs</span><span class="p">,</span>
                 <span class="n">preferences</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_channel_preferences_for</span><span class="p">(</span><span class="n">spec</span><span class="p">),</span>
                 <span class="n">allow_missing</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">signal_index</span><span class="o">=</span><span class="n">header_signal_index</span><span class="p">(</span><span class="n">header</span><span class="p">),</span>
             <span class="p">)</span>
         <span class="n">out</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">RawChannel</span><span class="p">]</span> <span class="o">=</span> <span class="n">OrderedDict</span><span class="p">()</span>
         <span class="k">for</span> <span class="n">req</span><span class="p">,</span> <span class="n">rc</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">requests</span><span class="p">,</span> <span class="n">resolved</span><span class="p">):</span>
@@ -908,7 +1008,7 @@ window.addEventListener("load", () => mermaid.run());
             <span class="n">name</span> <span class="o">=</span> <span class="s2">"-"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">phys</span><span class="p">))</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">phys</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">phys</span><span class="p">)</span>
             <span class="n">unit</span> <span class="o">=</span> <span class="n">_reported_unit</span><span class="p">(</span>
                 <span class="n">header</span><span class="o">.</span><span class="n">channel_units</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
-                    <span class="n">header</span><span class="o">.</span><span class="n">available_channels</span><span class="p">[</span><span class="n">rc</span><span class="o">.</span><span class="n">_indices</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span> <span class="k">if</span> <span class="n">rc</span><span class="o">.</span><span class="n">_indices</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span>
+                    <span class="n">header</span><span class="o">.</span><span class="n">label_of</span><span class="p">(</span><span class="n">rc</span><span class="o">.</span><span class="n">_indices</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="k">if</span> <span class="n">rc</span><span class="o">.</span><span class="n">_indices</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span>
                 <span class="p">)</span>
             <span class="p">)</span>
             <span class="n">out</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">RawChannel</span><span class="p">(</span>
@@ -1057,6 +1157,39 @@ window.addEventListener("load", () => mermaid.run());
 
         <span class="k">return</span> <span class="n">labels</span>
 
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_main_sleep_period</span><span class="p">(</span>
+        <span class="n">labels</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+        <span class="n">max_gap</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">120</span><span class="p">,</span>
+        <span class="n">margin</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">60</span><span class="p">,</span>
+        <span class="n">wake_value</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Epoch range ``[lo, hi)`` of the main sleep period.</span>
+
+<span class="sd">        Sleep epochs (scored, not wake) are grouped into blocks split by runs</span>
+<span class="sd">        of more than *max_gap* epochs without sleep; the block with the most</span>
+<span class="sd">        sleep epochs is kept and widened by *margin* epochs on each side.</span>
+<span class="sd">        Naps and long wake stretches far from the night fall outside.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            labels: 1D integer array with values in ``{-1, 0, 1, 2, 3, 4}``.</span>
+<span class="sd">            max_gap: largest run of non-sleep epochs inside one block (default</span>
+<span class="sd">                120 = 1 h).</span>
+<span class="sd">            margin: epochs kept before and after the block (default 60 = 30 min).</span>
+<span class="sd">            wake_value: the label integer for Wake (default ``0``).</span>
+<span class="sd">        Returns:</span>
+<span class="sd">            ``(lo, hi)``; ``(0, len(labels))`` when nothing is scored as sleep.</span>
+<span class="sd">        """</span>
+        <span class="n">labels</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">labels</span><span class="p">)</span>
+        <span class="n">n</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">labels</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="n">sleep</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">((</span><span class="n">labels</span> <span class="o">!=</span> <span class="n">wake_value</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">labels</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">))[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">sleep</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="mi">0</span><span class="p">,</span> <span class="n">n</span>
+        <span class="n">cuts</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">sleep</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">max_gap</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">blocks</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">sleep</span><span class="p">,</span> <span class="n">cuts</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">best</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">blocks</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="nb">len</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">best</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">-</span> <span class="n">margin</span><span class="p">),</span> <span class="nb">min</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">best</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">+</span> <span class="n">margin</span><span class="p">)</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_get_labels</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">spec</span><span class="p">:</span> <span class="n">SubjectSpec</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Return labels for a subject with all runtime transforms applied.</span>
 
@@ -1066,8 +1199,19 @@ window.addEventListener("load", () => mermaid.run());
         <span class="k">if</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_labels_cache</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_labels_cache</span><span class="p">[</span><span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">]</span>
         <span class="n">labels</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_load_or_compute_labels</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">trim_mode</span> <span class="o">==</span> <span class="s2">"main_period"</span><span class="p">:</span>
+            <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_main_sleep_period</span><span class="p">(</span><span class="n">labels</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_main_period</span><span class="p">[</span><span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">lo</span><span class="p">,</span> <span class="n">hi</span><span class="p">)</span>
+            <span class="n">labels</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">labels</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int16</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+            <span class="n">labels</span><span class="p">[:</span><span class="n">lo</span><span class="p">]</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span>
+            <span class="n">labels</span><span class="p">[</span><span class="n">hi</span><span class="p">:]</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">trim_excess_wake</span><span class="p">:</span>
-            <span class="n">labels</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_trim_excess_wake</span><span class="p">(</span><span class="n">labels</span><span class="p">)</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_only</span><span class="p">:</span>  <span class="c1"># anchored on the whole-night non-wake span, as v1</span>
+                <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.cache_v2</span><span class="w"> </span><span class="kn">import</span> <span class="n">cache_only</span> <span class="k">as</span> <span class="n">_v2co</span>
+
+                <span class="n">labels</span> <span class="o">=</span> <span class="n">_v2co</span><span class="o">.</span><span class="n">trim_excess_wake</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">spec</span><span class="p">,</span> <span class="n">labels</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">labels</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_trim_excess_wake</span><span class="p">(</span><span class="n">labels</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_labels_cache</span><span class="p">[</span><span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">labels</span>
         <span class="k">return</span> <span class="n">labels</span>
 
@@ -1081,6 +1225,10 @@ window.addEventListener("load", () => mermaid.run());
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_load_or_compute_events</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">spec</span><span class="p">:</span> <span class="n">SubjectSpec</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">SleepEvent</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Load events from cache or parse from source."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_only</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.cache_v2</span><span class="w"> </span><span class="kn">import</span> <span class="n">cache_only</span> <span class="k">as</span> <span class="n">_v2co</span>
+
+            <span class="k">return</span> <span class="n">_v2co</span><span class="o">.</span><span class="n">events</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">spec</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_events_cache</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_events_cache</span><span class="p">[</span><span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">]</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_enabled</span><span class="p">:</span>
@@ -1097,7 +1245,8 @@ window.addEventListener("load", () => mermaid.run());
                 <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
                     <span class="k">pass</span>
         <span class="n">events</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read_subject_events</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_enabled</span> <span class="ow">and</span> <span class="n">events</span><span class="p">:</span>
+        <span class="c1"># An empty list is cached too: "no events" is an answer, not a miss to re-read from raw.</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_enabled</span><span class="p">:</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">save_json</span><span class="p">(</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">events_path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">labels_cache_name</span><span class="p">,</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">),</span>
@@ -1134,6 +1283,10 @@ window.addEventListener("load", () => mermaid.run());
         <span class="k">if</span> <span class="n">header</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">meta</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">header</span><span class="o">.</span><span class="n">patient_meta</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">v</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">})</span>
         <span class="n">meta</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">external_meta</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clean</span><span class="p">:</span>
+            <span class="n">meta</span><span class="p">[</span><span class="s2">"clean_level"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clean</span><span class="p">[</span><span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">]</span><span class="o">.</span><span class="n">level</span>
+        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_only</span><span class="p">:</span>
+            <span class="n">meta</span><span class="p">[</span><span class="s2">"clean_level"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_v2</span><span class="o">.</span><span class="n">clean_level</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">meta</span></div>
 
 
@@ -1210,12 +1363,233 @@ window.addEventListener("load", () => mermaid.run());
             <span class="ow">and</span> <span class="n">resolved</span><span class="o">.</span><span class="n">physical</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pipelines_spec</span>
         <span class="p">):</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pipelines_spec</span><span class="p">[</span><span class="n">resolved</span><span class="o">.</span><span class="n">physical</span><span class="p">]</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">resolved</span><span class="o">.</span><span class="n">request</span> <span class="ow">in</span> <span class="n">CLEAN_CHANNELS</span>
+            <span class="ow">and</span> <span class="n">resolved</span><span class="o">.</span><span class="n">request</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pipelines_spec</span>
+        <span class="p">):</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pipelines_spec</span><span class="p">[</span><span class="n">resolved</span><span class="o">.</span><span class="n">request</span><span class="p">]</span>
         <span class="k">if</span> <span class="n">resolved</span><span class="o">.</span><span class="n">modality</span> <span class="ow">and</span> <span class="n">resolved</span><span class="o">.</span><span class="n">modality</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pipelines_spec</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pipelines_spec</span><span class="p">[</span><span class="n">resolved</span><span class="o">.</span><span class="n">modality</span><span class="p">]</span>
         <span class="k">if</span> <span class="s2">"__default__"</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pipelines_spec</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pipelines_spec</span><span class="p">[</span><span class="s2">"__default__"</span><span class="p">]</span>
         <span class="c1"># Fall back to identity if no explicit default was provided</span>
         <span class="k">return</span> <span class="n">PreprocessingPipeline</span><span class="p">([</span><span class="n">Identity</span><span class="p">()])</span>
+
+    <span class="c1"># ------------------------------------------------------------------</span>
+    <span class="c1"># Clean channels (physioex.data.cleaning)</span>
+    <span class="c1"># ------------------------------------------------------------------</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">night_cleaner</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">NightCleaner</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""The NightCleaner built from ``CLEAN_MONTAGE`` (None if the dataset has no recipe)."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_night_cleaner</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">CLEAN_MONTAGE</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_night_cleaner</span> <span class="o">=</span> <span class="n">NightCleaner</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">CLEAN_MONTAGE</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_night_cleaner</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_resolve_clean</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">spec</span><span class="p">:</span> <span class="n">SubjectSpec</span><span class="p">,</span> <span class="n">header</span><span class="p">:</span> <span class="n">EDFHeader</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ResolvedChannel</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Resolve a clean channel request; None (zero-filled) when the recipe cannot produce it."""</span>
+        <span class="n">cleaner</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">night_cleaner</span>
+        <span class="k">if</span> <span class="n">cleaner</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">rm</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clean</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">rm</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">rm</span> <span class="o">=</span> <span class="n">resolve_montage</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">CLEAN_MONTAGE</span><span class="p">,</span>
+                <span class="n">header</span><span class="o">.</span><span class="n">available_channels</span><span class="p">,</span>
+                <span class="n">header</span><span class="o">.</span><span class="n">channel_fs</span><span class="p">,</span>
+                <span class="n">signal_index</span><span class="o">=</span><span class="n">header_signal_index</span><span class="p">(</span><span class="n">header</span><span class="p">),</span>
+            <span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_clean</span><span class="p">[</span><span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">rm</span>
+        <span class="k">if</span> <span class="n">rm</span><span class="o">.</span><span class="n">level</span> <span class="o">==</span> <span class="s2">"missing"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">d</span> <span class="o">=</span> <span class="n">rm</span><span class="o">.</span><span class="n">derivations</span>
+        <span class="n">chin_fs</span> <span class="o">=</span> <span class="n">d</span><span class="p">[</span><span class="s2">"chin"</span><span class="p">]</span><span class="o">.</span><span class="n">fs</span> <span class="k">if</span> <span class="n">d</span><span class="p">[</span><span class="s2">"chin"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="n">fs</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"EEG_clean"</span><span class="p">:</span> <span class="n">cleaner</span><span class="o">.</span><span class="n">fs</span><span class="p">,</span>
+            <span class="s2">"EOG_clean"</span><span class="p">:</span> <span class="n">cleaner</span><span class="o">.</span><span class="n">fs</span><span class="p">,</span>
+            <span class="s2">"EMG_clean"</span><span class="p">:</span> <span class="n">chin_fs</span> <span class="k">if</span> <span class="n">chin_fs</span> <span class="ow">and</span> <span class="n">chin_fs</span> <span class="o">&gt;=</span> <span class="mi">25</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="s2">"EMG_ENV_clean"</span><span class="p">:</span> <span class="p">(</span>
+                <span class="kc">None</span>
+                <span class="k">if</span> <span class="n">chin_fs</span> <span class="ow">is</span> <span class="kc">None</span>
+                <span class="k">else</span> <span class="n">cleaner</span><span class="o">.</span><span class="n">env_fs</span>
+                <span class="k">if</span> <span class="n">chin_fs</span> <span class="o">&gt;=</span> <span class="mi">25</span>
+                <span class="k">else</span> <span class="n">chin_fs</span>
+            <span class="p">),</span>
+            <span class="s2">"LEG_L_clean"</span><span class="p">:</span> <span class="n">d</span><span class="p">[</span><span class="s2">"leg_l"</span><span class="p">]</span><span class="o">.</span><span class="n">fs</span> <span class="k">if</span> <span class="n">d</span><span class="p">[</span><span class="s2">"leg_l"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="s2">"LEG_R_clean"</span><span class="p">:</span> <span class="n">d</span><span class="p">[</span><span class="s2">"leg_r"</span><span class="p">]</span><span class="o">.</span><span class="n">fs</span> <span class="k">if</span> <span class="n">d</span><span class="p">[</span><span class="s2">"leg_r"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="p">}[</span><span class="n">name</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">fs</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="p">(</span><span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"LEG"</span><span class="p">)</span> <span class="ow">and</span> <span class="mf">0.45</span> <span class="o">*</span> <span class="n">fs</span> <span class="o">&lt;=</span> <span class="mf">11.0</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="c1"># The envelope is not a signal: no modality, so an EMG pipeline never band-passes it.</span>
+        <span class="n">modality</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"EEG"</span><span class="p">:</span> <span class="s2">"EEG"</span><span class="p">,</span> <span class="s2">"EOG"</span><span class="p">:</span> <span class="s2">"EOG"</span><span class="p">,</span> <span class="s2">"EMG_ENV"</span><span class="p">:</span> <span class="kc">None</span><span class="p">}</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+            <span class="n">name</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">"_"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"EMG"</span>
+        <span class="p">)</span>
+        <span class="n">tag</span> <span class="o">=</span> <span class="n">cleaner</span><span class="o">.</span><span class="n">spec</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">ResolvedChannel</span><span class="p">(</span>
+            <span class="n">request</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+            <span class="n">physical</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">tag</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+            <span class="n">modality</span><span class="o">=</span><span class="n">modality</span><span class="p">,</span>
+            <span class="n">fs_in</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">fs</span><span class="p">),</span>
+            <span class="n">is_differential</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_read_clean_inputs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">spec</span><span class="p">:</span> <span class="n">SubjectSpec</span><span class="p">,</span> <span class="n">rm</span><span class="p">:</span> <span class="n">ResolvedMontage</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Read every derivation of the recipe through the dataset reader (µV, native rate)."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_raise_if_cache_only</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="s2">"raw access (clean inputs)"</span><span class="p">)</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">read</span><span class="p">(</span><span class="n">d</span><span class="p">):</span>
+            <span class="n">xs</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">lab</span><span class="p">,</span> <span class="n">w</span><span class="p">,</span> <span class="n">j</span> <span class="ow">in</span> <span class="n">d</span><span class="o">.</span><span class="n">terms</span><span class="p">:</span>
+                <span class="n">rc</span> <span class="o">=</span> <span class="n">ResolvedChannel</span><span class="p">(</span>
+                    <span class="n">request</span><span class="o">=</span><span class="n">lab</span><span class="p">,</span>
+                    <span class="n">physical</span><span class="o">=</span><span class="n">lab</span><span class="p">,</span>
+                    <span class="n">modality</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                    <span class="n">fs_in</span><span class="o">=</span><span class="n">d</span><span class="o">.</span><span class="n">fs</span><span class="p">,</span>
+                    <span class="n">is_differential</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                    <span class="n">_indices</span><span class="o">=</span><span class="p">(</span><span class="n">j</span><span class="p">,),</span>
+                <span class="p">)</span>
+                <span class="n">x</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read_subject_channel</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">rc</span><span class="p">)</span>
+                <span class="n">xs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">w</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">))</span>
+            <span class="n">n</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">xs</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">([</span><span class="n">x</span><span class="p">[:</span><span class="n">n</span><span class="p">]</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">xs</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="n">d</span><span class="o">.</span><span class="n">fs</span>
+
+        <span class="n">sig</span> <span class="o">=</span> <span class="p">{</span><span class="n">o</span><span class="p">:</span> <span class="n">read</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="k">for</span> <span class="n">o</span><span class="p">,</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">rm</span><span class="o">.</span><span class="n">derivations</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">d</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">}</span>
+        <span class="n">extra</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">read</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">rm</span><span class="o">.</span><span class="n">extra</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+        <span class="k">return</span> <span class="n">sig</span><span class="p">,</span> <span class="n">extra</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_clean_night</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">spec</span><span class="p">:</span> <span class="n">SubjectSpec</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CleanNight</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Clean a night once: all outputs together, in memory and (if enabled) in the disk cache."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_raise_if_cache_only</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="s2">"raw access (clean night)"</span><span class="p">)</span>
+        <span class="n">sid</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span>
+        <span class="k">if</span> <span class="n">sid</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clean_memo</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_clean_memo</span><span class="o">.</span><span class="n">move_to_end</span><span class="p">(</span><span class="n">sid</span><span class="p">)</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clean_memo</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span>
+        <span class="n">cleaner</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">night_cleaner</span>
+        <span class="n">tag</span> <span class="o">=</span> <span class="n">cleaner</span><span class="o">.</span><span class="n">spec</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">night</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_enabled</span><span class="p">:</span>
+            <span class="n">mpath</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">signal_meta_path</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">clean_night_cache_name</span><span class="p">,</span> <span class="n">sid</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"NIGHT_</span><span class="si">{</span><span class="n">tag</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"night"</span>
+            <span class="p">)</span>
+            <span class="n">meta</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">load_json</span><span class="p">(</span><span class="n">mpath</span><span class="p">)</span> <span class="k">if</span> <span class="n">mpath</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="k">if</span> <span class="n">meta</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"outputs"</span><span class="p">):</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">outs</span> <span class="o">=</span> <span class="p">{}</span>
+                    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">fs</span> <span class="ow">in</span> <span class="n">meta</span><span class="p">[</span><span class="s2">"outputs"</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                        <span class="n">arr</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">load_memmap</span><span class="p">(</span>
+                            <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">signal_path</span><span class="p">(</span>
+                                <span class="bp">self</span><span class="o">.</span><span class="n">clean_night_cache_name</span><span class="p">,</span>
+                                <span class="n">sid</span><span class="p">,</span>
+                                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">tag</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                                <span class="s2">"night"</span><span class="p">,</span>
+                            <span class="p">)</span>
+                        <span class="p">)</span>
+                        <span class="n">outs</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">arr</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span> <span class="nb">float</span><span class="p">(</span><span class="n">fs</span><span class="p">))</span>
+                    <span class="n">night</span> <span class="o">=</span> <span class="n">CleanNight</span><span class="p">(</span><span class="n">outs</span><span class="p">,</span> <span class="n">meta</span><span class="p">[</span><span class="s2">"level"</span><span class="p">],</span> <span class="n">meta</span><span class="p">[</span><span class="s2">"diagnostics"</span><span class="p">])</span>
+                <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+                    <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Corrupt clean-night cache for </span><span class="si">{</span><span class="n">sid</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">night</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">rm</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clean</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span>
+            <span class="n">sig</span><span class="p">,</span> <span class="n">extra</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read_clean_inputs</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">rm</span><span class="p">)</span>
+            <span class="c1"># label-free: only the night window (lights-off/on, else scoring bounds) is used</span>
+            <span class="n">night</span> <span class="o">=</span> <span class="n">cleaner</span><span class="o">.</span><span class="n">clean</span><span class="p">(</span>
+                <span class="n">sig</span><span class="p">,</span> <span class="n">extra</span><span class="p">,</span> <span class="n">level</span><span class="o">=</span><span class="n">rm</span><span class="o">.</span><span class="n">level</span><span class="p">,</span> <span class="n">window</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_night_window</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
+            <span class="p">)</span>
+            <span class="n">night</span><span class="o">.</span><span class="n">diagnostics</span><span class="p">[</span><span class="s2">"resolved"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="n">o</span><span class="p">:</span> <span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">label</span> <span class="k">if</span> <span class="n">d</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span> <span class="k">for</span> <span class="n">o</span><span class="p">,</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">rm</span><span class="o">.</span><span class="n">derivations</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+            <span class="p">}</span>
+            <span class="n">night</span><span class="o">.</span><span class="n">diagnostics</span><span class="p">[</span><span class="s2">"level_reasons"</span><span class="p">]</span> <span class="o">=</span> <span class="n">rm</span><span class="o">.</span><span class="n">reasons</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_enabled</span><span class="p">:</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">fs</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span>
+                        <span class="n">night</span><span class="o">.</span><span class="n">outputs</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">CACHE_CLEAN_NIGHT</span> <span class="k">else</span> <span class="p">()</span>
+                    <span class="p">):</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">atomic_save_array</span><span class="p">(</span>
+                            <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">signal_path</span><span class="p">(</span>
+                                <span class="bp">self</span><span class="o">.</span><span class="n">clean_night_cache_name</span><span class="p">,</span>
+                                <span class="n">sid</span><span class="p">,</span>
+                                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">tag</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                                <span class="s2">"night"</span><span class="p">,</span>
+                            <span class="p">),</span>
+                            <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">),</span>
+                            <span class="p">{</span><span class="s2">"fs"</span><span class="p">:</span> <span class="n">fs</span><span class="p">,</span> <span class="s2">"cleaner"</span><span class="p">:</span> <span class="n">cleaner</span><span class="o">.</span><span class="n">spec</span><span class="p">()},</span>
+                        <span class="p">)</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">save_json</span><span class="p">(</span>
+                        <span class="n">mpath</span><span class="p">,</span>
+                        <span class="p">{</span>
+                            <span class="s2">"outputs"</span><span class="p">:</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">night</span><span class="o">.</span><span class="n">outputs</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+                            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">CACHE_CLEAN_NIGHT</span>
+                            <span class="k">else</span> <span class="p">{},</span>
+                            <span class="s2">"level"</span><span class="p">:</span> <span class="n">night</span><span class="o">.</span><span class="n">level</span><span class="p">,</span>
+                            <span class="s2">"diagnostics"</span><span class="p">:</span> <span class="n">night</span><span class="o">.</span><span class="n">diagnostics</span><span class="p">,</span>
+                            <span class="s2">"cleaner"</span><span class="p">:</span> <span class="n">cleaner</span><span class="o">.</span><span class="n">spec</span><span class="p">(),</span>
+                        <span class="p">},</span>
+                    <span class="p">)</span>
+                <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+                    <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Could not cache the clean night of </span><span class="si">{</span><span class="n">sid</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_clean_memo</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span> <span class="o">=</span> <span class="n">night</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_clean_memo</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_clean_memo</span><span class="o">.</span><span class="n">popitem</span><span class="p">(</span><span class="n">last</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">night</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_lights_off_on</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">spec</span><span class="p">:</span> <span class="n">SubjectSpec</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""Lights-off and lights-on in seconds from the recording start (None if not recorded).</span>
+
+<span class="sd">        Override in datasets whose annotations carry the markers.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_night_window</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">spec</span><span class="p">:</span> <span class="n">SubjectSpec</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""Seconds of the recording that make up the night, for the clean channels.</span>
+
+<span class="sd">        Lights-off/on where recorded, otherwise the scoring window (first to last</span>
+<span class="sd">        scored epoch, whatever the stage); then cut to ``NIGHT_MARGIN_SEC`` before</span>
+<span class="sd">        the first and after the last sleep epoch, because many recordings score</span>
+<span class="sd">        hours of wake before lights-off and after waking (MrOS, DCSM, Sleep-EDF).</span>
+<span class="sd">        Only the bounds come from the stages: the cleaning inside the window is</span>
+<span class="sd">        the same for every night. None if no bound is available.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_only</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.cache_v2</span><span class="w"> </span><span class="kn">import</span> <span class="n">cache_only</span> <span class="k">as</span> <span class="n">_v2co</span>
+
+            <span class="k">return</span> <span class="n">_v2co</span><span class="o">.</span><span class="n">night_window</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">spec</span><span class="p">)</span>
+        <span class="n">off</span><span class="p">,</span> <span class="n">on</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lights_off_on</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">labels</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_load_or_compute_labels</span><span class="p">(</span><span class="n">spec</span><span class="p">))</span>
+        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001</span>
+            <span class="n">labels</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
+        <span class="n">scored</span><span class="p">,</span> <span class="n">sleep</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">labels</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">)[</span><span class="mi">0</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">labels</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">ep</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">epoch_length_sec</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">scored</span><span class="p">):</span>
+            <span class="n">off</span> <span class="o">=</span> <span class="n">scored</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">ep</span> <span class="k">if</span> <span class="n">off</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">off</span>
+            <span class="n">on</span> <span class="o">=</span> <span class="p">(</span><span class="n">scored</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">ep</span> <span class="k">if</span> <span class="n">on</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">on</span>
+        <span class="k">if</span> <span class="n">off</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">on</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">on</span> <span class="o">&lt;=</span> <span class="n">off</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">sleep</span><span class="p">):</span>
+            <span class="n">lo</span> <span class="o">=</span> <span class="n">sleep</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">ep</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">NIGHT_MARGIN_SEC</span>
+            <span class="n">hi</span> <span class="o">=</span> <span class="p">(</span><span class="n">sleep</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">ep</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">NIGHT_MARGIN_SEC</span>
+            <span class="k">if</span> <span class="nb">min</span><span class="p">(</span><span class="n">on</span><span class="p">,</span> <span class="n">hi</span><span class="p">)</span> <span class="o">&gt;</span> <span class="nb">max</span><span class="p">(</span><span class="n">off</span><span class="p">,</span> <span class="n">lo</span><span class="p">):</span>
+                <span class="n">off</span><span class="p">,</span> <span class="n">on</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">off</span><span class="p">,</span> <span class="n">lo</span><span class="p">),</span> <span class="nb">min</span><span class="p">(</span><span class="n">on</span><span class="p">,</span> <span class="n">hi</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">off</span><span class="p">),</span> <span class="nb">float</span><span class="p">(</span><span class="n">on</span><span class="p">)</span>
+
+<div class="viewcode-block" id="BasePhysioDataset.get_clean_diagnostics">
+<a class="viewcode-back" href="../../../pages/data.html#physioex.data.BasePhysioDataset.get_clean_diagnostics">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_clean_diagnostics</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">subject_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Level and diagnostics of the clean channels of a subject (cleans the night if needed)."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_only</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.cache_v2</span><span class="w"> </span><span class="kn">import</span> <span class="n">cache_only</span> <span class="k">as</span> <span class="n">_v2co</span>
+
+            <span class="k">return</span> <span class="n">_v2co</span><span class="o">.</span><span class="n">clean_diagnostics</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">subject_id</span><span class="p">)</span>
+        <span class="n">spec</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_subjects</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">subject_id</span> <span class="o">==</span> <span class="n">subject_id</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">subject_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clean</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">subject_id</span><span class="si">!r}</span><span class="s2">: no clean channel was requested"</span><span class="p">)</span>
+        <span class="n">night</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clean_night</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"level"</span><span class="p">:</span> <span class="n">night</span><span class="o">.</span><span class="n">level</span><span class="p">,</span> <span class="o">**</span><span class="n">night</span><span class="o">.</span><span class="n">diagnostics</span><span class="p">}</span></div>
+
 
     <span class="c1"># ------------------------------------------------------------------</span>
     <span class="c1"># Internal: headers, resolution, cache compilation</span>
@@ -1225,6 +1599,10 @@ window.addEventListener("load", () => mermaid.run());
 <span class="w">        </span><span class="sd">"""Return the EDF header for a subject, using on-disk cache when</span>
 <span class="sd">        valid.  When ``self.cache_enabled`` is False, the header is always</span>
 <span class="sd">        probed from the source file and no disk I/O is performed."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_only</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.readers.edf</span><span class="w"> </span><span class="kn">import</span> <span class="n">EDFHeader</span> <span class="k">as</span> <span class="n">_H</span>
+
+            <span class="k">return</span> <span class="n">_H</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_v2</span><span class="o">.</span><span class="n">header</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">))</span>
         <span class="n">stale_header</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_enabled</span><span class="p">:</span>
             <span class="n">hpath</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">header_path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cache_name</span><span class="p">,</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">)</span>
@@ -1243,10 +1621,20 @@ window.addEventListener("load", () => mermaid.run());
                             <span class="ow">or</span> <span class="nb">abs</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">cached</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"source_mtime"</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span> <span class="o">-</span> <span class="n">src_mtime</span><span class="p">)</span>
                             <span class="o">&lt;</span> <span class="mf">1e-3</span>
                         <span class="p">):</span>
-                            <span class="k">if</span> <span class="s2">"start_sec"</span> <span class="ow">in</span> <span class="n">cached</span><span class="p">:</span>
+                            <span class="k">if</span> <span class="p">(</span>
+                                <span class="s2">"start_sec"</span> <span class="ow">in</span> <span class="n">cached</span>
+                                <span class="ow">and</span> <span class="s2">"dead_channels"</span> <span class="ow">in</span> <span class="n">cached</span>
+                                <span class="ow">and</span> <span class="p">(</span>
+                                    <span class="ow">not</span> <span class="n">cached</span><span class="p">[</span><span class="s2">"dead_channels"</span><span class="p">]</span>
+                                    <span class="ow">or</span> <span class="s2">"signal_index"</span> <span class="ow">in</span> <span class="n">cached</span>
+                                <span class="p">)</span>
+                            <span class="p">):</span>
                                 <span class="k">return</span> <span class="n">EDFHeader</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">cached</span><span class="p">)</span>
                             <span class="c1"># Written before ``start_sec`` existed (label readers such as STAGES need it</span>
-                            <span class="c1"># to align the hypnogram to the EDF start): probe the header again.</span>
+                            <span class="c1"># to align the hypnogram to the EDF start) or before dead channels were left</span>
+                            <span class="c1"># out of ``available_channels``, or a header with dead channels written</span>
+                            <span class="c1"># before ``signal_index`` existed (its positions are not EDF signal</span>
+                            <span class="c1"># indices): probe the header again.</span>
                             <span class="n">stale_header</span> <span class="o">=</span> <span class="n">cached</span>
                     <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
                         <span class="k">pass</span>
@@ -1257,7 +1645,7 @@ window.addEventListener("load", () => mermaid.run());
             <span class="k">if</span> <span class="n">stale_header</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">raise</span>
             <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">DATASET_NAME</span><span class="si">}</span><span class="s2">] </span><span class="si">{</span><span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="si">}</span><span class="s2">: cached header predates the 'start_sec' field and "</span>
+                <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">DATASET_NAME</span><span class="si">}</span><span class="s2">] </span><span class="si">{</span><span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="si">}</span><span class="s2">: cached header predates the 'start_sec'/'dead_channels' fields and "</span>
                 <span class="sa">f</span><span class="s2">"cannot be refreshed (</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">); using the cached header"</span>
             <span class="p">)</span>
             <span class="k">return</span> <span class="n">EDFHeader</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">stale_header</span><span class="p">)</span>
@@ -1285,6 +1673,10 @@ window.addEventListener("load", () => mermaid.run());
 <span class="sd">        zeros). Only genuinely corrupt EDFs (header unreadable) are skipped</span>
 <span class="sd">        when ``skip_corrupt=True``.</span>
 <span class="sd">        """</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_only</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.cache_v2</span><span class="w"> </span><span class="kn">import</span> <span class="n">cache_only</span> <span class="k">as</span> <span class="n">_v2co</span>
+
+            <span class="k">return</span> <span class="n">_v2co</span><span class="o">.</span><span class="n">init_headers_and_resolution</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="c1"># Phase 1: probe all headers</span>
         <span class="n">kept</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">spec</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_subjects</span><span class="p">:</span>
@@ -1323,13 +1715,27 @@ window.addEventListener("load", () => mermaid.run());
         <span class="k">for</span> <span class="n">spec</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_subjects</span><span class="p">:</span>
             <span class="n">header</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_headers</span><span class="p">[</span><span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">]</span>
 
-            <span class="n">resolved</span> <span class="o">=</span> <span class="n">resolve_channels</span><span class="p">(</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">channels</span><span class="p">,</span>
-                <span class="n">header</span><span class="o">.</span><span class="n">available_channels</span><span class="p">,</span>
-                <span class="n">header</span><span class="o">.</span><span class="n">channel_fs</span><span class="p">,</span>
-                <span class="n">preferences</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_channel_preferences_for</span><span class="p">(</span><span class="n">spec</span><span class="p">),</span>
-                <span class="n">allow_missing</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="c1"># Clean channels are resolved through CLEAN_MONTAGE, all the others exactly as before.</span>
+            <span class="n">is_clean</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="nb">isinstance</span><span class="p">(</span><span class="n">ch</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">ch</span> <span class="ow">in</span> <span class="n">CLEAN_CHANNELS</span> <span class="k">for</span> <span class="n">ch</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">channels</span>
+            <span class="p">]</span>
+            <span class="n">others</span> <span class="o">=</span> <span class="p">[</span><span class="n">ch</span> <span class="k">for</span> <span class="n">ch</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">channels</span><span class="p">,</span> <span class="n">is_clean</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">c</span><span class="p">]</span>
+            <span class="n">resolved_others</span> <span class="o">=</span> <span class="nb">iter</span><span class="p">(</span>
+                <span class="n">resolve_channels</span><span class="p">(</span>
+                    <span class="n">others</span><span class="p">,</span>
+                    <span class="n">header</span><span class="o">.</span><span class="n">available_channels</span><span class="p">,</span>
+                    <span class="n">header</span><span class="o">.</span><span class="n">channel_fs</span><span class="p">,</span>
+                    <span class="n">preferences</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_channel_preferences_for</span><span class="p">(</span><span class="n">spec</span><span class="p">),</span>
+                    <span class="n">allow_missing</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                    <span class="n">signal_index</span><span class="o">=</span><span class="n">header_signal_index</span><span class="p">(</span><span class="n">header</span><span class="p">),</span>
+                <span class="p">)</span>
+                <span class="k">if</span> <span class="n">others</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">is_clean</span><span class="p">)</span>
+                <span class="k">else</span> <span class="p">[]</span>
             <span class="p">)</span>
+            <span class="n">resolved</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_resolve_clean</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">header</span><span class="p">,</span> <span class="n">ch</span><span class="p">)</span> <span class="k">if</span> <span class="n">c</span> <span class="k">else</span> <span class="nb">next</span><span class="p">(</span><span class="n">resolved_others</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">ch</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">channels</span><span class="p">,</span> <span class="n">is_clean</span><span class="p">)</span>
+            <span class="p">]</span>
 
             <span class="c1"># Log missing channels (informational, not fatal)</span>
             <span class="n">missing</span> <span class="o">=</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">channels</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">rc</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">resolved</span><span class="p">)</span> <span class="k">if</span> <span class="n">rc</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">]</span>
@@ -1358,6 +1764,10 @@ window.addEventListener("load", () => mermaid.run());
 <span class="sd">        When ``self.cache_enabled`` is False, always computes labels from the</span>
 <span class="sd">        source and returns them in-memory without any disk read or write.</span>
 <span class="sd">        """</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_only</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.cache_v2</span><span class="w"> </span><span class="kn">import</span> <span class="n">cache_only</span> <span class="k">as</span> <span class="n">_v2co</span>
+
+            <span class="k">return</span> <span class="n">_v2co</span><span class="o">.</span><span class="n">labels</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">spec</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_enabled</span><span class="p">:</span>
             <span class="n">lp</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">labels_path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">labels_cache_name</span><span class="p">,</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">)</span>
             <span class="n">lmeta</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">labels_meta_path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">labels_cache_name</span><span class="p">,</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">)</span>
@@ -1460,6 +1870,10 @@ window.addEventListener("load", () => mermaid.run());
 <span class="sd">        When ``self.cache_enabled`` is False, always computes the signal from</span>
 <span class="sd">        the source and returns it in-memory (float32) without any disk I/O.</span>
 <span class="sd">        """</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_only</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.cache_v2</span><span class="w"> </span><span class="kn">import</span> <span class="n">cache_only</span> <span class="k">as</span> <span class="n">_v2co</span>
+
+            <span class="k">return</span> <span class="n">_v2co</span><span class="o">.</span><span class="n">channel</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">spec</span><span class="p">,</span> <span class="n">resolved</span><span class="p">)</span>
         <span class="n">pipeline</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pipeline_for_channel</span><span class="p">(</span><span class="n">resolved</span><span class="p">)</span>
         <span class="n">pipeline_hash</span> <span class="o">=</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">hash</span><span class="p">()</span>
 
@@ -1509,8 +1923,11 @@ window.addEventListener("load", () => mermaid.run());
             <span class="n">compiled</span> <span class="o">=</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">fs_in</span><span class="p">,</span> <span class="n">header</span><span class="o">=</span><span class="n">header</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_compiled_pipelines</span><span class="p">[</span><span class="n">compile_key</span><span class="p">]</span> <span class="o">=</span> <span class="n">compiled</span>
 
-        <span class="c1"># Read raw signal</span>
-        <span class="n">raw</span><span class="p">,</span> <span class="n">fs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read_subject_channel</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">resolved</span><span class="p">)</span>
+        <span class="c1"># Read raw signal (clean channels: the cleaned night)</span>
+        <span class="k">if</span> <span class="n">resolved</span><span class="o">.</span><span class="n">request</span> <span class="ow">in</span> <span class="n">CLEAN_CHANNELS</span><span class="p">:</span>
+            <span class="n">raw</span><span class="p">,</span> <span class="n">fs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clean_night</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span><span class="o">.</span><span class="n">outputs</span><span class="p">[</span><span class="n">resolved</span><span class="o">.</span><span class="n">request</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">raw</span><span class="p">,</span> <span class="n">fs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read_subject_channel</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">resolved</span><span class="p">)</span>
 
         <span class="c1"># Epoch the signal and run through the pipeline</span>
         <span class="n">processed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_epoch_and_run_pipeline</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="n">fs</span><span class="p">,</span> <span class="n">compiled</span><span class="p">,</span> <span class="n">resolved</span><span class="p">)</span>
@@ -1545,6 +1962,17 @@ window.addEventListener("load", () => mermaid.run());
         <span class="k">else</span><span class="p">:</span>
             <span class="c1"># Return in-memory array directly (float32, not cast to cache dtype)</span>
             <span class="k">return</span> <span class="n">processed</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_raise_if_cache_only</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">spec</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">SubjectSpec</span><span class="p">],</span> <span class="n">item</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_only</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.cache_v2.reader</span><span class="w"> </span><span class="kn">import</span> <span class="n">CacheOnlyError</span>
+
+            <span class="k">raise</span> <span class="n">CacheOnlyError</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">DATASET_NAME</span><span class="p">,</span>
+                <span class="nb">getattr</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="s2">"subject_id"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+                <span class="n">item</span><span class="p">,</span>
+                <span class="s2">"the dataset is in cache-only mode"</span><span class="p">,</span>
+            <span class="p">)</span>
 
 <div class="viewcode-block" id="BasePhysioDataset.close">
 <a class="viewcode-back" href="../../../pages/data.html#physioex.data.BasePhysioDataset.close">[docs]</a>
@@ -1674,6 +2102,8 @@ window.addEventListener("load", () => mermaid.run());
             <span class="k">try</span><span class="p">:</span>
                 <span class="n">labels</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_labels</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
             <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_only</span><span class="p">:</span>
+                    <span class="k">raise</span>  <span class="c1"># never drop a subject silently in cache-only mode</span>
                 <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">skip_corrupt</span><span class="p">:</span>
                     <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
                         <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">DATASET_NAME</span><span class="si">}</span><span class="s2">] Cannot read labels for "</span>
@@ -1686,6 +2116,7 @@ window.addEventListener("load", () => mermaid.run());
             <span class="n">n_from_header</span> <span class="o">=</span> <span class="p">(</span>
                 <span class="nb">int</span><span class="p">(</span><span class="n">header</span><span class="o">.</span><span class="n">duration_sec</span> <span class="o">//</span> <span class="bp">self</span><span class="o">.</span><span class="n">epoch_length_sec</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">header</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_only</span>  <span class="c1"># cache-only: window = labels</span>
                 <span class="k">else</span> <span class="mi">0</span>
             <span class="p">)</span>
             <span class="n">n_from_labels</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">labels</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
@@ -1727,7 +2158,15 @@ window.addEventListener("load", () => mermaid.run());
         <span class="n">running</span> <span class="o">=</span> <span class="mi">0</span>
         <span class="k">for</span> <span class="n">spec</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_subjects</span><span class="p">:</span>
             <span class="n">n</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_n_epochs</span><span class="p">[</span><span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">]</span>
-            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">sequence_length</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">sequence_length</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_main_period</span><span class="p">:</span>
+                <span class="c1"># Windows whose centre lies in the main sleep period only.</span>
+                <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_main_period</span><span class="p">[</span><span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">]</span>
+                <span class="n">half</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sequence_length</span> <span class="o">//</span> <span class="mi">2</span>
+                <span class="n">first</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">lo</span> <span class="o">-</span> <span class="n">half</span><span class="p">),</span> <span class="n">n</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">sequence_length</span><span class="p">)</span>
+                <span class="n">last</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">first</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="n">n</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">sequence_length</span><span class="p">,</span> <span class="n">hi</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">half</span><span class="p">))</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_window_offset</span><span class="p">[</span><span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">first</span>
+                <span class="n">count</span> <span class="o">=</span> <span class="n">last</span> <span class="o">-</span> <span class="n">first</span> <span class="o">+</span> <span class="mi">1</span>
+            <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">sequence_length</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
                 <span class="n">count</span> <span class="o">=</span> <span class="n">n</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">sequence_length</span> <span class="o">+</span> <span class="mi">1</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">count</span> <span class="o">=</span> <span class="mi">1</span>  <span class="c1"># one recording per subject</span>
@@ -1740,7 +2179,7 @@ window.addEventListener("load", () => mermaid.run());
         <span class="k">for</span> <span class="n">sid</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_subject_ranges</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">start</span> <span class="o">&lt;=</span> <span class="n">idx</span> <span class="o">&lt;</span> <span class="n">end</span><span class="p">:</span>
                 <span class="n">spec</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_subjects</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">subject_id</span> <span class="o">==</span> <span class="n">sid</span><span class="p">)</span>
-                <span class="k">return</span> <span class="n">spec</span><span class="p">,</span> <span class="n">idx</span> <span class="o">-</span> <span class="n">start</span>
+                <span class="k">return</span> <span class="n">spec</span><span class="p">,</span> <span class="n">idx</span> <span class="o">-</span> <span class="n">start</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_window_offset</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">sid</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
         <span class="k">raise</span> <span class="ne">IndexError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Flat index </span><span class="si">{</span><span class="n">idx</span><span class="si">}</span><span class="s2"> not in any subject range"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_subject_ids_to_flat_indices</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ids</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
@@ -1884,6 +2323,8 @@ window.addEventListener("load", () => mermaid.run());
                     <span class="k">if</span> <span class="n">meta</span><span class="p">:</span>
                         <span class="n">fs_out</span> <span class="o">=</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fs_out"</span><span class="p">)</span>
 
+            <span class="k">if</span> <span class="n">fs_out</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache_only</span><span class="p">:</span>
+                <span class="n">fs_out</span> <span class="o">=</span> <span class="n">rc</span><span class="o">.</span><span class="n">fs_in</span>  <span class="c1"># the stored (post-pipeline) rate of the v2 shard</span>
             <span class="c1"># Only compile if not found in cache metadata</span>
             <span class="k">if</span> <span class="n">fs_out</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">compile_key</span> <span class="o">=</span> <span class="p">(</span><span class="n">pipeline</span><span class="o">.</span><span class="n">hash</span><span class="p">(),</span> <span class="n">rc</span><span class="o">.</span><span class="n">fs_in</span><span class="p">,</span> <span class="n">spec</span><span class="o">.</span><span class="n">subject_id</span><span class="p">)</span>
@@ -1911,9 +2352,7 @@ window.addEventListener("load", () => mermaid.run());
                 <span class="s2">"is_differential"</span><span class="p">:</span> <span class="n">rc</span><span class="o">.</span><span class="n">is_differential</span><span class="p">,</span>
                 <span class="s2">"unit"</span><span class="p">:</span> <span class="n">_reported_unit</span><span class="p">(</span>
                     <span class="n">header</span><span class="o">.</span><span class="n">channel_units</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
-                        <span class="n">header</span><span class="o">.</span><span class="n">available_channels</span><span class="p">[</span><span class="n">rc</span><span class="o">.</span><span class="n">_indices</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span>
-                        <span class="k">if</span> <span class="n">rc</span><span class="o">.</span><span class="n">_indices</span>
-                        <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+                        <span class="n">header</span><span class="o">.</span><span class="n">label_of</span><span class="p">(</span><span class="n">rc</span><span class="o">.</span><span class="n">_indices</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="k">if</span> <span class="n">rc</span><span class="o">.</span><span class="n">_indices</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
                         <span class="s2">""</span><span class="p">,</span>
                     <span class="p">)</span>
                 <span class="p">),</span>
@@ -2017,6 +2456,15 @@ window.addEventListener("load", () => mermaid.run());
             <span class="s2">"events"</span><span class="p">:</span> <span class="n">events_slice</span><span class="p">,</span>
         <span class="p">}</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_install_base_guards</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">physioex.data.cache_v2.cache_only</span><span class="w"> </span><span class="kn">import</span> <span class="n">install_guards</span>
+
+    <span class="n">install_guards</span><span class="p">(</span><span class="n">BasePhysioDataset</span><span class="p">)</span>
+
+
+<span class="n">_install_base_guards</span><span class="p">()</span>
 </pre></div>
 
                 </article>

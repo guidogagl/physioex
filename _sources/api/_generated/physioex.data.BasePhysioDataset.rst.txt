@@ -17,6 +17,7 @@
       ~BasePhysioDataset.available_channels
       ~BasePhysioDataset.close
       ~BasePhysioDataset.get_all_subject_metadata
+      ~BasePhysioDataset.get_clean_diagnostics
       ~BasePhysioDataset.get_n_subjects
       ~BasePhysioDataset.get_splits
       ~BasePhysioDataset.get_subject_events
@@ -35,13 +36,19 @@
 
    .. autosummary::
    
+      ~BasePhysioDataset.CACHE_CLEAN_NIGHT
       ~BasePhysioDataset.CACHE_NAME
       ~BasePhysioDataset.CHANNEL_PREFERENCES
+      ~BasePhysioDataset.CLEAN_MONTAGE
       ~BasePhysioDataset.DATASET_NAME
       ~BasePhysioDataset.DEFAULT_EPOCH_LENGTH_SEC
       ~BasePhysioDataset.LABELS_CACHE_NAME
       ~BasePhysioDataset.LABELS_REVISION
+      ~BasePhysioDataset.NIGHT_MARGIN_SEC
       ~BasePhysioDataset.cache_name
+      ~BasePhysioDataset.cache_only
+      ~BasePhysioDataset.clean_night_cache_name
       ~BasePhysioDataset.labels_cache_name
+      ~BasePhysioDataset.night_cleaner
    
    
