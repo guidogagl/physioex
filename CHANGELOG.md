@@ -46,6 +46,15 @@ its own. physioex never imports a model package. (The entries under "Unreleased"
   v1 resampler the model zoo was trained with bit for bit: `resample_poly` in float32 with ratio
   `Fraction(fs_out / fs_in).limit_denominator(4096)` (was `limit_denominator(1000)` in float64, which
   differed on non-integer rates such as 1023.5 or 256.016 Hz). The cleaner's own resampler is unchanged.
+- Cache v2 flat-channel rule for cardiorespiratory channels (ECG, PPG, THX, ABD) no longer depends on the
+  header's physical range. A channel is flat when its per-epoch std is below 0.5 recorder steps (step from
+  the EDF header, physical/digital range; median gap as fallback), and a content gate marks belts with a
+  breathing-band share below 0.2 and PPG with a pulse prominence below 2 as flat. Before, belts recorded
+  with a ±32768 µV header range (WSC) were dropped as flat while breathing. The rule is recorded in
+  `provenance.flat_rule` (`lsb-0.5-header+content-resp0.2-pulse2`); an index without the field was built
+  with the old absolute threshold (`FLAT_STD = 1e-3`). It is not part of any spec hash, so appends are not
+  refused. The rebuilt WSC visits 1-4 recover 1071 belt nights and drop 20 dead ones; their EEG, EOG and
+  EMG are byte-identical to the previous build.
 
 ### Deprecated
 - The eight staging classes behind the `4rooms/physioex` entries (`TinySleepNet`, `TsinalisCNN`,
