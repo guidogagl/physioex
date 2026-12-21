@@ -63,6 +63,7 @@ docs = [
     "sphinx-design==0.6.1",
     "sphinx-copybutton==0.5.2",
     "sphinxcontrib-mermaid==1.0.0",
+    "matplotlib>=3.11",            # plot directive :filename-prefix: (physioex.viz pages)
     # autodoc/autosummary/napoleon/intersphinx/viewcode ship with sphinx.
     # sphinx-autoapi is the static-parsing fallback (not enabled by default).
 ]

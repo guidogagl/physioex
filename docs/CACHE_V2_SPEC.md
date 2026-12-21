@@ -1,3 +1,7 @@
+---
+orphan: true
+---
+
 # physioex cache v2 — specification
 
 Status: frozen for implementation (branch `cache-v2`, 19.12.2026). Every task of the cache-v2 plan codes
@@ -58,7 +62,7 @@ $PHYSIOEX_CACHE_DIR/v2/<DATASET_NAME>/<profile>/
 
 ## 4. `index.json`
 
-```json
+```text
 {
   "schema": "physioex-cache-v2",
   "schema_version": 1,
