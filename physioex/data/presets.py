@@ -274,6 +274,9 @@ def time_frequency_preset(
 def _foundation_pipeline(target_fs: float) -> PreprocessingPipeline:
     """Foundation model pipeline: highpass 0.5 Hz + notch 50 Hz + resample.
 
+    Signal-level only: these presets mirror the published preprocessing of each foundation model;
+    the encoders themselves live in physioex_zoo (physioex does not import it).
+
     Matches EEGBenchmarks' pipeline registry exactly so that cache hashes
     are compatible and preprocessed data is shared across both systems.
     """

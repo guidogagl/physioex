@@ -30,7 +30,6 @@ dependencies = [
     "pyedflib>=0.1.42",
     "braindecode>=1.0.0",
     "ml_dtypes>=0.5.0",
-    "einops>=0.7.0",
     "tqdm>=4.65.0",
 
     "rich>=13.0.0",

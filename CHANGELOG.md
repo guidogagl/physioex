@@ -78,7 +78,9 @@ its own. physioex never imports a model package. (The entries under "Unreleased"
   `eeg_multi`.
 - `physioex.models.foundation_datasets`: importing it raises `ModelRemovedError` pointing to
   `physioex.data.cache_v2.profiles.eeg_multi_channels`.
-- The `foundation` extra (`transformers`), which only the REVE encoder needed.
+- The `foundation` extra (`transformers`), which only the REVE encoder needed, and the core
+  dependency `einops`, which no physioex module imports any more. The foundation-model presets
+  (`biot`, `bendr`, `cbramod`, ...) stay: they are signal-level pipelines.
 - `examples/analyze_csd_concepts/` and `examples/explain/conceptualspectraldecomposition/`: both ran CSD
   on `CBraModEncoder`, and physioex does not import the zoo, not even in examples. They will be
   re-hosted in the physioex-zoo documentation. `physioex.explain.foundational` (CSD, specificity
