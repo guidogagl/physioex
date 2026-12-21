@@ -232,3 +232,26 @@ def test_find_night_cleaner_sees_every_clean_montage_attribute():
     index["provenance"]["cleaner_spec"] = "NightCleaner:000000000000"
     with pytest.raises(ReindexError):
         find_night_cleaner(index, _Visits)
+
+
+def test_reindex_accepts_hashes_of_channels_without_data(built, tmp_path):
+    """The writer hashes every requested channel; one that no subject stores or declares absent
+    (not recorded at a site) cannot be recomputed and must not count as a conflict."""
+    import shutil
+
+    ds, src = built
+    root = tmp_path / "clean"
+    shutil.copytree(src, root)
+    idx = json.loads((root / "index.json").read_text())
+    cs = idx["provenance"]["channel_spec"]
+    assert "PPG" not in cs
+    cs["PPG"] = "cs1:0123456789abcdef"  # no entry stores or declares PPG
+    atomic_write_text(root / "index.json", json.dumps(idx))
+    text = (root / "index.json").read_text()
+    assert reindex(root, cleaner=ds.night_cleaner) == cs
+    assert (root / "index.json").read_text() == text  # left as written
+    # a different hash on a channel with data is still a conflict
+    cs["EEG"] = "cs1:0000000000000000"
+    atomic_write_text(root / "index.json", json.dumps(idx))
+    with pytest.raises(ReindexError, match="different channel_spec"):
+        reindex(root, cleaner=ds.night_cleaner)

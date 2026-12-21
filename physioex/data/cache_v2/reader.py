@@ -73,12 +73,20 @@ def _canonical_channel(channel: str) -> str:
     return REQUEST_TO_CHANNEL.get(channel, channel)
 
 
+def _ordered(names) -> List[str]:
+    """Fixed channels in :data:`CHANNELS` order, then ``eeg_multi`` derivations sorted by name."""
+    names = set(names)
+    return [c for c in CHANNELS if c in names] + sorted(
+        n for n in names if n not in CHANNELS
+    )
+
+
 class CacheV2:
     """One v2 profile folder, opened read-only.
 
     Args:
         dataset: v2 folder key (``v2_dataset_key``).
-        profile: ``"clean"`` or ``"p-<hash12>"``.
+        profile: ``"clean"``, ``"eeg_multi"`` or ``"p-<hash12>"``.
         root: v2 root (default ``$PHYSIOEX_CACHE_DIR/v2``).
         variant: ``DATASET_NAME`` of a variant listed in ``index["variants"]``; None or the folder
             key selects the default variant (every subject of the folder).
@@ -277,11 +285,11 @@ class CacheV2:
     def channels(self, subject: Optional[str] = None) -> List[str]:
         """Stored channel names of one subject, or of the whole profile (any subject)."""
         if subject is not None:
-            return [c for c in CHANNELS if c in self.entry(subject)["channels"]]
+            return _ordered(self.entry(subject)["channels"])
         seen = set()
         for sid in self.subjects:
             seen.update(self._entries[sid]["channels"])
-        return [c for c in CHANNELS if c in seen]
+        return _ordered(seen)
 
     def profile_channels(self) -> List[str]:
         """Channels the profile was built with: stored for a subject or recorded as absent."""
@@ -290,7 +298,7 @@ class CacheV2:
             e = self._entries[sid]
             seen.update(e["channels"])
             seen.update(e.get("absent", {}) or {})
-        return [c for c in CHANNELS if c in seen]
+        return _ordered(seen)
 
     def has_channel(self, subject: str, channel: str) -> bool:
         return _canonical_channel(channel) in self.entry(subject)["channels"]
