@@ -277,3 +277,19 @@ def test_modality_classification_of_specific():
 # ---------------------------------------------------------------------------
 # Run all tests
 # ---------------------------------------------------------------------------
+
+
+def test_signal_index_maps_positions_to_file_indices():
+    # available leaves a dead signal (file index 1) out: with signal_index the
+    # resolved indices are file indices, without it positions in ``available``.
+    from physioex.data.readers.edf import resolve_channels
+
+    available = ["C3", "M2", "ECG"]
+    fs = {k: 128.0 for k in available}
+    sidx = {"C3": 0, "M2": 2, "ECG": 3}
+    req = [{"modality": "EEG", "preference": [("C3", "M2")]}, "ECG"]
+    by_pos = resolve_channels(req, available, fs)
+    by_file = resolve_channels(req, available, fs, signal_index=sidx)
+    assert [r._indices for r in by_pos] == [(0, 1), (2,)]
+    assert [r._indices for r in by_file] == [(0, 2), (3,)]
+    assert [r.physical for r in by_file] == [("C3", "M2"), "ECG"]

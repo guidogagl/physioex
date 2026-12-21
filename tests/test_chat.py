@@ -264,3 +264,104 @@ def test_dead_channel_not_resolved(tmp_path):
         assert "Rchin" not in header.available_channels
         assert [x.physical for x in ds._resolved[stem]] == [("Lchin", "Cchin"), "ECG1"]
         assert "Rchin" not in ds.read_raw(stem, channels=["Rchin", "ECG1"])
+
+
+def _signals_by_label(edf: Path):
+    with pyedflib.EdfReader(str(edf)) as f:
+        return {lab: f.readSignal(i) for i, lab in enumerate(f.getSignalLabels())}
+
+
+def test_channels_after_a_dead_channel_read_their_own_signal(tmp_path):
+    # A dead signal in the middle of the file is left out of available_channels;
+    # every channel after it must still be read from its own EDF signal, not from
+    # its neighbour (positions in available_channels are not EDF positions).
+    from physioex.data.cleaning.cardioresp import _resolve
+    from physioex.data.cleaning.montage import resolve_montage
+
+    stem = "chat-baseline-300001"
+    ch = ("C3", "C4", "XDEAD") + CH[2:] + ("THX",)
+    edf = _subject(tmp_path, stem, ch=ch)
+    orig = _signals_by_label(edf)
+    _kill_range(edf, "XDEAD")
+    with tempfile.TemporaryDirectory() as cache:
+        ds = CHATDataset(
+            root=str(tmp_path),
+            visit="baseline",
+            channels=["EEG", "EMG", "ECG"],
+            sequence_length=2,
+            cache_dir=cache,
+        )
+        header = ds._headers[stem]
+        assert header.dead_channels == ["XDEAD"]
+        assert header.signal_index["M1"] == ch.index("M1")
+        spec = ds._spec_for(stem)
+
+        # Raw reads by name, single channels and differential pairs.
+        names = [x for x in ch if x != "XDEAD"]
+        raw = ds.read_raw(stem, channels=names)
+        for lab in names:
+            np.testing.assert_allclose(raw[lab].data, orig[lab], atol=1e-2)
+        pairs = ds.read_raw(stem)
+        np.testing.assert_allclose(
+            pairs["C3-M2"].data, orig["C3"] - orig["M2"], atol=1e-2
+        )
+        np.testing.assert_allclose(
+            pairs["Lchin-Rchin"].data, orig["Lchin"] - orig["Rchin"], atol=1e-2
+        )
+        np.testing.assert_allclose(pairs["ECG1"].data, orig["ECG1"], atol=1e-2)
+
+        # Clean-channel derivations of the recipe.
+        rm = resolve_montage(
+            ds.CLEAN_MONTAGE,
+            header.available_channels,
+            header.channel_fs,
+            signal_index=header.edf_index(),
+        )
+        sig, extra = ds._read_clean_inputs(spec, rm)
+        np.testing.assert_allclose(sig["eeg"][0], orig["C4"] - orig["M1"], atol=1e-2)
+        np.testing.assert_allclose(sig["eog"][0], orig["E1"] - orig["E2"], atol=1e-2)
+        np.testing.assert_allclose(
+            sig["chin"][0], orig["Lchin"] - orig["Rchin"], atol=1e-2
+        )
+        np.testing.assert_allclose(sig["ecg"][0], orig["ECG1"], atol=1e-2)
+        np.testing.assert_allclose(extra["C3"][0], orig["C3"] - orig["M2"], atol=1e-2)
+
+        # Cardiorespiratory channels, resolved as the cache_v2 hook resolves them.
+        got = {
+            name: ds._read_subject_channel(spec, rc)[0]
+            for name, rc in _resolve(ds, spec, ["ECG", "THX", "ABD"])
+            if rc is not None
+        }
+        assert set(got) == {"ECG", "THX", "ABD"}
+        for name in ("THX", "ABD"):
+            np.testing.assert_allclose(got[name], orig[name], atol=1e-2)
+        ecg = got["ECG"]
+        assert np.allclose(ecg, orig["ECG1"], atol=1e-2) or np.allclose(
+            ecg, orig["ECG1"] - orig["ECG2"], atol=1e-2
+        )
+
+
+def test_cached_header_without_signal_index_is_probed_again(tmp_path):
+    # A header cached before signal_index existed, with dead channels, has
+    # available_channels positions that are not EDF positions: probe it again.
+    stem = "chat-baseline-300001"
+    ch = ("C3", "C4", "XDEAD") + CH[2:]
+    edf = _subject(tmp_path, stem, ch=ch)
+    _kill_range(edf, "XDEAD")
+    with tempfile.TemporaryDirectory() as cache:
+        kw = dict(
+            root=str(tmp_path),
+            visit="baseline",
+            channels=["ECG"],
+            sequence_length=2,
+            cache_dir=cache,
+        )
+        ds = CHATDataset(**kw)
+        spec = ds._spec_for(stem)
+        hpath = ds.cache.header_path(ds.cache_name, stem)
+        old = ds.cache.load_json(hpath)
+        assert old["signal_index"]["ECG1"] == ch.index("ECG1")
+        del old["signal_index"]
+        ds.cache.save_json(hpath, old)
+        header = CHATDataset(**kw)._header_for(spec)
+        assert header.signal_index["ECG1"] == ch.index("ECG1")

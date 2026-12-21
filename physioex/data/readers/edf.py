@@ -8,7 +8,7 @@ and extends it with a "claimed set" tracker so repeated modality requests
 from __future__ import annotations
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Dict, List, Mapping, Optional, Tuple, Union
 
 import numpy as np
 import pyedflib
@@ -75,9 +75,31 @@ class EDFHeader:
     #: of ``edf_open_path`` only makes the file openable, their samples are not
     #: signal.
     dead_channels: List[str] = field(default_factory=list)
+    #: Position of every available signal in the EDF file (label -> signal
+    #: index for ``readSignal``). Needed because ``available_channels`` leaves
+    #: the dead channels out, so its positions are not EDF positions. Empty
+    #: means "positions in ``available_channels``" (headers built by readers
+    #: that index their own label list).
+    signal_index: Dict[str, int] = field(default_factory=dict)
 
     def to_dict(self) -> Dict:
         return asdict(self)
+
+    def edf_index(self) -> Dict[str, int]:
+        """Label -> signal index to read, for ``resolve_channels(signal_index=...)``."""
+        if self.signal_index:
+            return dict(self.signal_index)
+        out: Dict[str, int] = {}
+        for i, lab in enumerate(self.available_channels):
+            out.setdefault(lab, i)
+        return out
+
+    def label_of(self, index: int) -> str:
+        """Label of the signal read at ``index`` (inverse of :meth:`edf_index`), "" if unknown."""
+        for lab, i in self.edf_index().items():
+            if i == index:
+                return lab
+        return ""
 
     @classmethod
     def from_dict(cls, d: Dict) -> "EDFHeader":
@@ -90,7 +112,16 @@ class EDFHeader:
             source_mtime=float(d["source_mtime"]),
             start_sec=float(d.get("start_sec", 0.0)),
             dead_channels=list(d.get("dead_channels", [])),
+            signal_index={
+                str(k): int(v) for k, v in (d.get("signal_index") or {}).items()
+            },
         )
+
+
+def header_signal_index(header) -> Optional[Dict[str, int]]:
+    """``header.edf_index()`` for an :class:`EDFHeader`; None for header-like objects without it."""
+    f = getattr(header, "edf_index", None)
+    return f() if callable(f) else None
 
 
 @dataclass
@@ -263,6 +294,10 @@ def probe_edf_header(edf_path: Union[str, Path]) -> EDFHeader:
                 patient["birthdate"] = str(bd)
 
     dead = _dead_channel_labels(edf_path, labels)
+    signal_index: Dict[str, int] = {}
+    for i, lab in enumerate(labels):
+        if lab not in dead:
+            signal_index.setdefault(lab, i)
     return EDFHeader(
         available_channels=[x for x in labels if x not in dead],
         channel_fs=fs,
@@ -272,6 +307,7 @@ def probe_edf_header(edf_path: Union[str, Path]) -> EDFHeader:
         source_mtime=mtime,
         start_sec=start_sec,
         dead_channels=dead,
+        signal_index=signal_index,
     )
 
 
@@ -326,6 +362,7 @@ def resolve_channels(
     fs_map: Dict[str, float],
     preferences: Dict[str, List] = None,
     allow_missing: bool = False,
+    signal_index: Optional[Mapping[str, int]] = None,
 ) -> List[Optional[ResolvedChannel]]:
     """Resolve user channel requests against the EDF's available channels.
 
@@ -343,6 +380,10 @@ def resolve_channels(
             output list instead of raising. The subject is not dropped —
             the caller (``BasePhysioDataset._build_item``) will zero-fill
             the missing channel.
+        signal_index: label -> signal index in the file (``EDFHeader.edf_index()``).
+            When given, ``_indices`` are file signal indices; otherwise they are
+            positions in ``available``. Pass it whenever ``available`` is not the
+            full signal list of the file (dead channels left out).
 
     Returns:
         Ordered list of ResolvedChannel (or ``None`` for missing channels
@@ -467,6 +508,10 @@ def resolve_channels(
                 )
             )
 
+    if signal_index is not None:
+        for rc in resolved:
+            if rc is not None:
+                rc._indices = tuple(signal_index[available[i]] for i in rc._indices)
     return resolved
 
 
