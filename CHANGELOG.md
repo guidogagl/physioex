@@ -4,6 +4,59 @@ All notable changes to PhysioEx are documented here. Versions follow the
 `physioex.__version__` string (read dynamically by the build) and the `v*` git tags
 that publish to PyPI.
 
+## [2.2.0] - unreleased
+
+physioex owns the signal, model packages own the models: physioex 2.2 defines the contracts through
+which packages such as the physioex model zoo (`physioex_zoo`) plug in, and stops shipping models of
+its own. physioex never imports a model package. (The entries under "Unreleased" below also ship in
+2.2.0.)
+
+### Added
+- C2 `physioex.models.protocol`: `InputSpec` (channels, rate per channel, epoch length, sequence length,
+  `offset_db` / `lengths` needs, cache profile, dtype) and the `SleepStager` protocol
+  (`input_spec`, `n_classes`, `stage(batch) -> (B, L, n_classes)`).
+- C3 plugins: entry point group `physioex.models` (`physioex.models.registry`, `ModelEntry`);
+  `load_from_pretrained("<plugin>/<model>")` or a bare name offered by one plugin goes to the plugin,
+  anything else to the `4rooms/physioex` path, unchanged; `list_pretrained()` lists plugin models.
+  Entry point group `physioex.lrp_adapters`, loaded lazily by `physioex.explain.lrp`.
+- C4 `physioex.models.checkpoint`: `ModelConfig` (JSON), `check_cache_compat` (per input channel),
+  `CacheCompatError`, `CacheNotIndexedError`. Cache v2 `provenance.channel_spec`: per-channel recipe
+  hash (`docs/CACHE_V2_SPEC.md` §4.1) written by the writer; `python -m physioex.data.cache_v2.reindex
+  --root <profile>` adds it to existing indexes without touching the shards.
+- C5 `physioex.train.recipe` (`Recipe` protocol, `DefaultRecipe`) and `physioex.train.engine`
+  (`fit`, `TrainResult`, `evaluate_recipe`); `Trainer.fit`. Step validation with `patience` /
+  `min_vals`, selection by loss, kappa or a callable, per-step LR schedule, non-finite gradient skip,
+  wall-clock budget, suspend to `last.pt` and exact resume (RNG state and data position), budget in
+  recipe units (for example labelled epochs), voting evaluation of recipe variants.
+  `Trainer.train(..., recipe=...)` uses the engine; without a recipe or engine arguments it is the 2.1
+  loop, unchanged. `multidevicetrainer.Trainer` runs recipes on one device.
+- Documentation: Models page, "Bring your own model" tutorial.
+
+### Changed
+- `physioex.data.cache_v2.resample_night` is the canonical model-input resampler and now matches the
+  v1 resampler the model zoo was trained with bit for bit: `resample_poly` in float32 with ratio
+  `Fraction(fs_out / fs_in).limit_denominator(4096)` (was `limit_denominator(1000)` in float64, which
+  differed on non-integer rates such as 1023.5 or 256.016 Hz). The cleaner's own resampler is unchanged.
+
+### Deprecated
+- The eight staging classes behind the `4rooms/physioex` entries (`TinySleepNet`, `TsinalisCNN`,
+  `SeqSleepNet`, `SleepTransformer`, `ProtoSleepNet`, `Chambon2018Net`, `CoReSleep`, `LSeqSleepNet`):
+  unchanged and frozen for 2.x, `DeprecationWarning` on instantiation (not on import).
+
+### Removed (third-party models; last in 2.1.0)
+- `physioex.models.wav2sleep` (`Wav2Sleep`), `physioex.models.sleepppgnet` (`SleepPPGNet`),
+  `physioex.models.jones_ecg` (`JonesECGNet`), `THIRD_PARTY_PRETRAINED` and its loaders,
+  `physioex.data.steps.JonesECGPreprocess` and the `jones_ecg` preset, `examples/pretrained/*`.
+  `load_from_pretrained` of their names raises `ModelRemovedError` naming 2.1.0 and the tutorial (unless
+  a plugin provides the name). The `wav2sleep` and `sleepppgnet` presets and the published splits stay.
+
+### Removed (moved to research repos; last in 2.1.0)
+- `physioex.models.{msae, msae_vq, msvq, qformer_stager, vq_lexicon, vq_explain, recon_eval,
+  recon_eval_modality, latent_probe, noninferiority, stager_explain, sleep_tokenizer}`,
+  `physioex.train.bin.{msvq, domain_shift_report, vq_arousal_lexicon, vq_event_codes,
+  vq_event_fidelity, vq_event_finalize, vq_event_lexicon, vq_event_lexicon2, vq_event_nonlinear,
+  vq_event_readout, vq_explain_n2, vq_explain_run}` and their tests.
+
 ## Unreleased
 
 ### Added

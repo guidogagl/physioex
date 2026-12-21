@@ -30,6 +30,6 @@ WORKFLOW
 
 IMPORTANT PATHS
 - physioex/data/ — datasets, pipelines, preprocessing
-- physioex/models/ — sleep models (tinysleepnet, seqsleepnet, protosleepnet, sleep_tokenizer)
+- physioex/models/ — contracts for model packages (protocol, registry, checkpoint), load_from_pretrained, embed helpers, deprecated 4rooms staging classes, foundation encoders
 - physioex/train/ — custom trainer, metrics, progress
 - physioex/explain/ — post-hoc attribution methods

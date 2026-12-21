@@ -115,7 +115,6 @@ rescaled to a robust standard deviation (IQR / 1.349) of 16 uV, kappa is 0.50
 """
 from __future__ import annotations
 
-import dataclasses
 import logging
 import re
 from pathlib import Path
@@ -466,34 +465,12 @@ class RASPDataset(_NSRRBaseDataset):
         header.available_channels = [
             c for c in header.available_channels if c not in dead
         ]
+        # Channel resolution maps live labels to file indices through
+        # ``signal_index`` (EDFHeader.edf_index); dead labels leave it too.
+        header.signal_index = {
+            k: v for k, v in header.signal_index.items() if k not in dead
+        }
         return header
-
-    def _edf_indices(self, spec: SubjectSpec, resolved):
-        """``resolved`` with its indices taken from the EDF signal list by label.
-
-        Channel resolution runs on the live labels only, so its indices count
-        positions in that list; the reader needs the signal's position in the
-        file.  The labels are unique in every RASP file.
-        """
-        if not resolved._indices:
-            # Virtual channels (clean montage, cardio-respiratory) carry no
-            # EDF index: the base class routes them to their own reader.
-            return resolved
-        header = self._header_for(spec)
-        full = [c.upper().strip() for c in header.channel_fs]
-        phys = (
-            resolved.physical
-            if isinstance(resolved.physical, tuple)
-            else (resolved.physical,)
-        )
-        idx = tuple(full.index(str(p).upper().strip()) for p in phys)
-        return dataclasses.replace(resolved, _indices=idx)
-
-    def _read_subject_channel(self, spec: SubjectSpec, resolved):
-        return super()._read_subject_channel(spec, self._edf_indices(spec, resolved))
-
-    def _channel_header(self, spec: SubjectSpec, resolved) -> Dict:
-        return super()._channel_header(spec, self._edf_indices(spec, resolved))
 
     # ------------------------------------------------------------------
     # Labels

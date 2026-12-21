@@ -179,7 +179,53 @@ class Trainer(SingleDeviceTrainer):
         log_hist_every: int = 0,
         log_confusion_matrix: bool = True,
         accumulate_grad_batches: int = 1,
+        recipe=None,
+        **engine_kwargs,
     ) -> torch.nn.Module:
+        """DDP training (legacy epoch loop).
+
+        A ``recipe`` or step-engine arguments (``max_steps``, ``val_every``, ``patience``,
+        ``suspend_minutes``, ``resume``, ... see ``SingleDeviceTrainer.fit``) run the step engine
+        on one device: with exactly one GPU in ``gpu_ids`` the call goes to
+        ``SingleDeviceTrainer.train`` on that GPU. The step engine does not run under DDP in
+        physioex 2.2; with several GPUs this raises ``NotImplementedError``.
+        """
+        if recipe is not None or engine_kwargs:
+            ids = (
+                list(range(torch.cuda.device_count()))
+                if gpu_ids == "all"
+                else ([gpu_ids] if isinstance(gpu_ids, int) else list(gpu_ids))
+            )
+            if len(ids) > 1:
+                raise NotImplementedError(
+                    "recipes and the step engine run on one device in physioex 2.2; "
+                    "pass a single gpu id or use SingleDeviceTrainer.fit"
+                )
+            return SingleDeviceTrainer.train(
+                model=model,
+                dataset=dataset,
+                checkpoint_path=checkpoint_path,
+                max_epochs=max_epochs,
+                loss=loss,
+                optimizer=optimizer,
+                scheduler=scheduler,
+                valid_interval_ratio=valid_interval_ratio,
+                train_batch_size=train_batch_size,
+                eval_batch_size=eval_batch_size,
+                num_workers=num_workers,
+                pin_memory=pin_memory,
+                prefetch_factor=prefetch_factor,
+                persistent_workers=persistent_workers,
+                fold=fold,
+                gpu_id=ids[0] if ids else None,
+                logger=logger,
+                log_dir=log_dir,
+                run_name=run_name,
+                tags=tags,
+                accumulate_grad_batches=accumulate_grad_batches,
+                recipe=recipe,
+                **engine_kwargs,
+            )
 
         # load parameters from config file if exists
         config_params = _get_parameters_from_config()

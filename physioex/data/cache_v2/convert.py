@@ -348,7 +348,7 @@ def _default_cardio_hook() -> CardioHook:
 def default_cardio_fs(ds, spec) -> Dict[str, float]:
     """Plan-pass fs of ECG/PPG/THX/ABD: resolved from the header as the T3 hook resolves them."""
     from physioex.data.cleaning.cardioresp import CARDIORESP_REQUESTS
-    from physioex.data.readers.edf import resolve_channels
+    from physioex.data.readers.edf import header_signal_index, resolve_channels
 
     header = ds._header_for(spec)
     names = list(CARDIORESP_REQUESTS)
@@ -358,6 +358,7 @@ def default_cardio_fs(ds, spec) -> Dict[str, float]:
         header.channel_fs,
         preferences=ds._channel_preferences_for(spec),
         allow_missing=True,
+        signal_index=header_signal_index(header),
     )
     return {ch: float(rc.fs_in) for ch, rc in zip(names, resolved) if rc is not None}
 

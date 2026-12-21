@@ -234,9 +234,10 @@ eeg = ds.read_raw(0, channels=["EEG"])         # or any request, resolved for th
 
 With `sequence_length=0` (or any value `<= 0`) an item is one whole night, and
 item `i` is subject `i`. Channels a subject lacks are zero-filled and flagged
-with `channel_info[key]["available"] = False`. This mode is used by the
-cardiorespiratory models (wav2sleep, Jones et al. 2024, SleepPPG-Net), which
-stage the full night at once.
+with `channel_info[key]["available"] = False`. This mode is used by
+whole-night cardiorespiratory models (such as wav2sleep, Jones et al. 2024 or
+SleepPPG-Net, provided by model packages since physioex 2.2), which stage the
+full night at once.
 
 - **Channels.** Besides EEG/EOG/EMG, the NSRR datasets resolve `ECG`, `PPG`
   (its own modality, no longer grouped with SpO2) and the respiratory

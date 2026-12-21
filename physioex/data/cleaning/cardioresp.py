@@ -259,7 +259,7 @@ def _requested_channels(requests: Optional[Sequence[str]]) -> List[str]:
 
 def _resolve(dataset, spec, names: Sequence[str]):
     """Resolved raw channels (or None) for ``names``, with the dataset's own preferences."""
-    from physioex.data.readers.edf import resolve_channels
+    from physioex.data.readers.edf import header_signal_index, resolve_channels
 
     header = dataset._header_for(spec)
     resolved = resolve_channels(
@@ -270,6 +270,7 @@ def _resolve(dataset, spec, names: Sequence[str]):
         header.channel_fs,
         preferences=dataset._channel_preferences_for(spec),
         allow_missing=True,
+        signal_index=header_signal_index(header),
     )
     byname = dict(zip(CARDIORESP_REQUESTS, resolved))
     return [(ch, byname[ch]) for ch in names]

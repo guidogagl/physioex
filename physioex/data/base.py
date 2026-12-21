@@ -29,6 +29,7 @@ from physioex.data.readers.edf import (
     ChannelNotAvailableError,
     DEFAULT_PREFERENCES,
     edf_open_path,
+    header_signal_index,
     probe_edf_header,
     resolve_channels,
     read_channel,
@@ -561,6 +562,7 @@ class BasePhysioDataset(Dataset):
                     header.channel_fs,
                     preferences=self._channel_preferences_for(spec),
                     allow_missing=True,
+                    signal_index=header_signal_index(header),
                 )
         else:
             requests = list(channels)
@@ -570,6 +572,7 @@ class BasePhysioDataset(Dataset):
                 header.channel_fs,
                 preferences=self._channel_preferences_for(spec),
                 allow_missing=True,
+                signal_index=header_signal_index(header),
             )
         out: Dict[str, RawChannel] = OrderedDict()
         for req, rc in zip(requests, resolved):
@@ -580,7 +583,7 @@ class BasePhysioDataset(Dataset):
             name = "-".join(map(str, phys)) if isinstance(phys, tuple) else str(phys)
             unit = _reported_unit(
                 header.channel_units.get(
-                    header.available_channels[rc._indices[0]] if rc._indices else "", ""
+                    header.label_of(rc._indices[0]) if rc._indices else "", ""
                 )
             )
             out[name] = RawChannel(
@@ -949,7 +952,10 @@ class BasePhysioDataset(Dataset):
         rm = self._clean.get(spec.subject_id)
         if rm is None:
             rm = resolve_montage(
-                self.CLEAN_MONTAGE, header.available_channels, header.channel_fs
+                self.CLEAN_MONTAGE,
+                header.available_channels,
+                header.channel_fs,
+                signal_index=header_signal_index(header),
             )
             self._clean[spec.subject_id] = rm
         if rm.level == "missing":
@@ -1168,11 +1174,20 @@ class BasePhysioDataset(Dataset):
                             or abs(float(cached.get("source_mtime", 0)) - src_mtime)
                             < 1e-3
                         ):
-                            if "start_sec" in cached and "dead_channels" in cached:
+                            if (
+                                "start_sec" in cached
+                                and "dead_channels" in cached
+                                and (
+                                    not cached["dead_channels"]
+                                    or "signal_index" in cached
+                                )
+                            ):
                                 return EDFHeader.from_dict(cached)
                             # Written before ``start_sec`` existed (label readers such as STAGES need it
                             # to align the hypnogram to the EDF start) or before dead channels were left
-                            # out of ``available_channels``: probe the header again.
+                            # out of ``available_channels``, or a header with dead channels written
+                            # before ``signal_index`` existed (its positions are not EDF signal
+                            # indices): probe the header again.
                             stale_header = cached
                     except Exception:
                         pass
@@ -1265,6 +1280,7 @@ class BasePhysioDataset(Dataset):
                     header.channel_fs,
                     preferences=self._channel_preferences_for(spec),
                     allow_missing=True,
+                    signal_index=header_signal_index(header),
                 )
                 if others or not any(is_clean)
                 else []
@@ -1883,9 +1899,7 @@ class BasePhysioDataset(Dataset):
                 "is_differential": rc.is_differential,
                 "unit": _reported_unit(
                     header.channel_units.get(
-                        header.available_channels[rc._indices[0]]
-                        if rc._indices
-                        else "",
+                        header.label_of(rc._indices[0]) if rc._indices else "",
                         "",
                     )
                 ),

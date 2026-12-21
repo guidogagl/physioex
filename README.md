@@ -139,7 +139,7 @@ from physioex.data.datasets import get_dataset
 from physioex.models import load_from_pretrained
 from physioex.train import replication as rep
 
-model = load_from_pretrained("wav2sleep", verbose=True)
+model = load_from_pretrained("mystager/cardioresp")  # a model package, see the tutorial
 data = get_dataset("mesa")(
     channels=["ECG", "PPG", "ABD", "THX"],
     pipelines="wav2sleep",        # the authors' preprocessing
@@ -149,7 +149,7 @@ data = get_dataset("mesa")(
 )
 test = data.get_splits(split="wav2sleep")[2]
 for subject, signals, labels, metadata in rep.iter_nights(data, test[:1]):
-    stages = model.predict_night(signals)
+    ...  # run the model of your package on the night
 ```
 
 ### Look at a night
@@ -173,11 +173,19 @@ statistics, Bland-Altman plots and attribution views.
 
 ## Models
 
-All models live in `physioex.models`.
+physioex owns the signal; model packages own the models. Trained architectures
+and their weights live in packages that depend on physioex, such as the
+[physioex model zoo](https://xmai-lab.github.io/physioex-model-zoo), and plug in
+through entry points: `load_from_pretrained("<package>/<model>")`. The contracts
+(model protocol, plugins, checkpoint and cache compatibility, training recipes)
+are described on the Models page of the documentation, with a "Bring your own
+model" tutorial.
 
-### Classic sleep-staging architectures
+### Classic sleep-staging architectures (deprecated)
 
-Trained from scratch on epoch sequences.
+Kept frozen in `physioex.models` for the whole 2.x line, for the
+`4rooms/physioex` pretrained entries and existing code; creating one emits a
+`DeprecationWarning`.
 
 | Model | Class | Input |
 |---|---|---|
@@ -192,20 +200,10 @@ Trained from scratch on epoch sequences.
 
 ### Cardiorespiratory models
 
-Whole-night staging from ECG, PPG and respiratory effort. The architectures are
-re-implemented in PhysioEx; the published weights are downloaded from the
-original sources, and each model has a matching preprocessing preset.
-
-| Model | Class | Input | `load_from_pretrained` name | Weights | License |
-|---|---|---|---|---|---|
-| [wav2sleep](https://arxiv.org/abs/2411.04644) | `Wav2Sleep` | any subset of ECG, PPG, ABD, THX (or EOG) | `wav2sleep`, `wav2sleep-eog` | authors (Hugging Face) | MIT |
-| [Jones et al. 2024](https://doi.org/10.1016/j.compbiomed.2024.108545) | `JonesECGNet` | ECG, age, sex, start time | `jones-ecg` and six variants | authors (GitHub) | AGPL-3.0 |
-| [SleepPPG-Net](https://arxiv.org/abs/2202.05735) | `SleepPPGNet` | PPG | `sleepppgnet-replica` | third-party replica | non-commercial |
-
-`examples/pretrained/<model>/verify.py` compares each model with its paper on
-the published test splits. The public wav2sleep checkpoint is a later version
-than the paper's model (about 1 % lower, as confirmed by the authors), so its
-results are reported next to the paper's numbers rather than matched.
+wav2sleep, SleepPPG-Net and the Jones et al. 2024 ECG network were served by
+physioex up to 2.1.0 and removed in 2.2.0; their presets (`wav2sleep`,
+`sleepppgnet`) and published splits stay. Package them as plugins (see the
+tutorial) or pin `physioex==2.1.0`.
 
 ### Foundation encoders
 

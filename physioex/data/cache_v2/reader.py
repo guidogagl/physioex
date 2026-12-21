@@ -120,6 +120,11 @@ class CacheV2:
             ) from exc
         self.index = idx
         self.provenance: Dict[str, Any] = dict(idx.get("provenance", {}))
+        #: ``{channel: recipe hash, "labels": hash}`` (§4.1); None for an index written before 2.2
+        #: (add it with ``python -m physioex.data.cache_v2.reindex --root <profile>``).
+        self.channel_spec: Optional[Dict[str, str]] = self.provenance.get(
+            "channel_spec"
+        )
         self.epoch_sec = float(self.provenance.get("epoch_sec", EPOCH_SEC))
         self.labels_revision = int(self.provenance.get("labels_revision", 1))
         if labels_revision is not None and int(labels_revision) > self.labels_revision:

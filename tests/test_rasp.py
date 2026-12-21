@@ -438,7 +438,14 @@ def test_bch_live_channels_and_index_by_label(rasp_root):
         h.channel_fs,
         preferences=bch._channel_preferences_for(spec),
         allow_missing=True,
+        signal_index=h.edf_index(),
     )
+    with pyedflib.EdfReader(str(edf_open_path(spec.edf_path))) as f:
+        file_labels = f.getSignalLabels()
+    # resolve_channels returns file indices, not positions among the live labels
+    assert rcs[0]._indices == (file_labels.index("ECGL"), file_labels.index("ECGR"))
+    assert rcs[1]._indices == (file_labels.index("PWAVE"),)
+    assert "Pleth" not in h.edf_index() and "DEADRANGE" not in h.edf_index()
     assert [rc.physical if rc else None for rc in rcs] == [
         ("ECGL", "ECGR"),
         "PWAVE",
@@ -496,7 +503,9 @@ def test_nyu_discontinuous_timeline(rasp_root):
     # epochs 0-1 recorded, 2-4 overlap the pause [60, 124), 5-7 recorded
     assert y.tolist() == [0, 1, -1, -1, -1, 0, 1, 2]
     assert "M2" in h.dead_channels  # all zeros in this fixture: not a live reference
-    rc = resolve_channels(["C3"], h.available_channels, h.channel_fs)[0]
+    rc = resolve_channels(
+        ["C3"], h.available_channels, h.channel_fs, signal_index=h.edf_index()
+    )[0]
     x, fs = nyu._read_subject_channel(spec, rc)
     assert len(x) == 2440
     assert np.all(x[600:1240] == 0)  # the pause reads as zeros
@@ -510,6 +519,7 @@ def test_nyu_discontinuous_timeline(rasp_root):
         h.available_channels,
         h.channel_fs,
         preferences=nyu._channel_preferences_for(spec),
+        signal_index=h.edf_index(),
     )[0]
     assert len(nyu._read_subject_channel(spec, ecg)[0]) == 2440
 
@@ -632,7 +642,13 @@ def test_bch_clean_and_cardioresp_inputs_read_the_right_signals(rasp_root):
     bch = _ds(rasp_root, "bch")
     spec = bch._subjects[0]
     h = bch._header_for(spec)
-    rm = resolve_montage(bch.CLEAN_MONTAGE, h.available_channels, h.channel_fs)
+    # as BasePhysioDataset._resolve_clean does: file indices through signal_index
+    rm = resolve_montage(
+        bch.CLEAN_MONTAGE,
+        h.available_channels,
+        h.channel_fs,
+        signal_index=h.edf_index(),
+    )
     sig, _ = bch._read_clean_inputs(spec, rm)
     with pyedflib.EdfReader(str(edf_open_path(spec.edf_path))) as f:
         lab = f.getSignalLabels()
@@ -655,3 +671,31 @@ def test_bch_clean_and_cardioresp_inputs_read_the_right_signals(rasp_root):
     pairs = dict(_resolve(bch, spec, ["PPG"]))
     x, _ = bch._read_subject_channel(spec, pairs["PPG"])
     assert np.allclose(x, ppg, atol=1e-3)
+
+
+def test_bch_dataset_resolution_reads_file_indices(rasp_root):
+    """The dataset's own resolution (base class, M0 ``signal_index``) points at
+    file indices: dead signals ahead of the requested ones do not shift reads."""
+    bch = RASPDataset(
+        root=str(rasp_root),
+        site="bch",
+        channels=["ECG", "PPG", "EEG"],
+        sequence_length=4,
+        cache_enabled=False,
+    )
+    spec = bch._subjects[0]
+    rcs = bch._resolved[spec.subject_id]
+    with pyedflib.EdfReader(str(edf_open_path(spec.edf_path))) as f:
+        lab = f.getSignalLabels()
+        want = {
+            ("ECGL", "ECGR"): f.readSignal(lab.index("ECGL"))
+            - f.readSignal(lab.index("ECGR")),
+            "PWAVE": f.readSignal(lab.index("PWAVE")),
+        }
+    got = {rc.physical: rc for rc in rcs if rc is not None}
+    for phys, w in want.items():
+        rc = got[phys]
+        names = phys if isinstance(phys, tuple) else (phys,)
+        assert rc._indices == tuple(lab.index(n) for n in names)
+        x, _ = bch._read_subject_channel(spec, rc)
+        assert np.allclose(x, w, atol=1e-3)
