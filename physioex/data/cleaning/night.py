@@ -62,6 +62,7 @@ from physioex.data.cleaning.montage import (
 )
 from physioex.data.cleaning.regression import band_regression, fft_band
 from physioex.data.cleaning.states import state_masks
+
 Signal = Tuple[np.ndarray, float]
 
 #: Names of the clean outputs, as requested from a dataset.
@@ -163,12 +164,19 @@ class NightCleaner:
 
     # ------------------------------------------------------------------ reading
     def read(
-        self, edf_path
+        self, edf_path, opener=None
     ) -> Tuple[Dict[str, Signal], Dict[str, Signal], ResolvedMontage]:
-        """Resolve the recipe on an EDF and read every derivation (µV, native rate)."""
+        """Resolve the recipe on an EDF and read every derivation (µV, native rate).
+
+        ``opener`` (optional, no arguments) returns the open reader to use
+        instead of pyedflib, e.g. ``lambda: dataset._open_edf(spec)`` for a
+        dataset with ``EDF+D`` files.
+        """
         import pyedflib
 
-        with pyedflib.EdfReader(str(edf_path)) as f:
+        with (
+            opener() if opener is not None else pyedflib.EdfReader(str(edf_path))
+        ) as f:
             labels = [s.strip() for s in f.getSignalLabels()]
             fs = {lab: float(f.getSampleFrequency(i)) for i, lab in enumerate(labels)}
             r = resolve_montage(self.montage, labels, fs)
@@ -180,8 +188,10 @@ class NightCleaner:
             extra = {k: read_derivation(f, d) for k, d in r.extra.items()}
         return sig, extra, r
 
-    def clean_edf(self, edf_path, window: Optional[Tuple[float, float]] = None) -> CleanNight:
-        sig, extra, r = self.read(edf_path)
+    def clean_edf(
+        self, edf_path, window: Optional[Tuple[float, float]] = None, opener=None
+    ) -> CleanNight:
+        sig, extra, r = self.read(edf_path, opener=opener)
         night = self.clean(sig, extra, level=r.level, window=window)
         night.diagnostics["resolved"] = {
             o: (d.label if d else None) for o, d in r.derivations.items()
@@ -216,7 +226,10 @@ class NightCleaner:
         if window is None:
             return self._clean(signals, extra, level)
         t0, t1 = max(0.0, float(window[0])), float(window[1])
-        crop = lambda x, fs: (np.asarray(x)[int(round(t0 * fs)) : int(round(t1 * fs))], fs)  # noqa: E731
+        crop = lambda x, fs: (
+            np.asarray(x)[int(round(t0 * fs)) : int(round(t1 * fs))],
+            fs,
+        )  # noqa: E731
         dur = len(signals["eeg"][0]) / signals["eeg"][1] if "eeg" in signals else 0.0
         night = self._clean(
             {k: crop(*v) for k, v in signals.items()},
@@ -328,7 +341,9 @@ class NightCleaner:
             deep = st["deep"] & scored
             blown = None
             if ocu.any() and deep.sum() > self.min_fit_s * self.fs:
-                dp = lambda x: np.mean(fft_band(x, 0.5, 2.0, self.fs)[deep] ** 2)  # noqa: E731
+                dp = lambda x: np.mean(
+                    fft_band(x, 0.5, 2.0, self.fs)[deep] ** 2
+                )  # noqa: E731
                 eog_o = A[keys.index("eog"), ocu] @ S[ocu]
                 eeg_b = A[keys.index("eeg"), ~ocu] @ S[~ocu]
                 if dp(eog_o) > self.max_regression_gain * dp(ocu_x["eog"]):
@@ -359,18 +374,31 @@ class NightCleaner:
                 regs.update({k + "_q": np.imag(hilbert(v)) for k, v in eeg_c.items()})
             undone: List = []
             reg = lambda fit, chk: band_regression(  # noqa: E731
-                {"eog": eog_c}, regs, fit, self.fs, check=chk, max_gain=self.max_regression_gain, undone=undone,
+                {"eog": eog_c},
+                regs,
+                fit,
+                self.fs,
+                check=chk,
+                max_gain=self.max_regression_gain,
+                undone=undone,
                 rcond=self.regression_rcond,
             )[0]["eog"]
-            if fit_d.sum() > self.min_fit_s * self.fs and fit_o.sum() > self.min_fit_s * self.fs:
-                new = np.where(deep, reg(fit_d, scored & deep), reg(fit_o, scored & ~deep))
+            if (
+                fit_d.sum() > self.min_fit_s * self.fs
+                and fit_o.sum() > self.min_fit_s * self.fs
+            ):
+                new = np.where(
+                    deep, reg(fit_d, scored & deep), reg(fit_o, scored & ~deep)
+                )
             else:
                 new = reg(quiet, scored)
             # applied on the scored epochs only: in an artefact epoch the regressors are artefact, and
             # subtracting them would copy it into the other channel
             eog_c = np.where(scored, new, eog_c)
             if undone:
-                diag["eog_regression"] = {"undone_bands": sorted({lo for _, lo in undone})}
+                diag["eog_regression"] = {
+                    "undone_bands": sorted({lo for _, lo in undone})
+                }
         else:
             diag["eog_regression"] = "skipped: no epoch with still eyes"
         # brain-eye coupling before step 5 (step 5 subtracts the EOG from the EEG)
@@ -381,13 +409,18 @@ class NightCleaner:
                     fft_band(eeg_c["eeg"], 0.3, 4.0, self.fs)[m],
                 )[0, 1]
             )
-            for name, m in (("quiet", quiet & ~st["deep"]), ("deep", quiet & st["deep"]))
+            for name, m in (
+                ("quiet", quiet & ~st["deep"]),
+                ("deep", quiet & st["deep"]),
+            )
             if m.sum() > 10
         }
         # 7a. chin cleaned here: its tone picks the fit set of step 5
         chin = None
         if "chin" in signals and signals["chin"][1] >= 25:
-            chin = clean_emg(signals["chin"][0], signals["chin"][1], self.montage.mains, peaks)
+            chin = clean_emg(
+                signals["chin"][0], signals["chin"][1], self.montage.mains, peaks
+            )
 
         # 5. eyes left in the EEG: (a) every band, fitted on the epochs with moving eyes (mostly wake: blinks);
         # (b) "lowtone": what is left of the REM saccades, one more coefficient at eye_fit_band
@@ -395,13 +428,22 @@ class NightCleaner:
         if active.any():
             undone = []
             new = band_regression(
-                {"eeg": eeg_c["eeg"]}, {"eog": eog_c}, active, self.fs,
-                check=scored, max_gain=self.max_regression_gain, undone=undone,
+                {"eeg": eeg_c["eeg"]},
+                {"eog": eog_c},
+                active,
+                self.fs,
+                check=scored,
+                max_gain=self.max_regression_gain,
+                undone=undone,
                 rcond=self.regression_rcond,
             )[0]["eeg"]
-            eeg_c["eeg"] = np.where(scored, new, eeg_c["eeg"])  # scored epochs only, as in step 4
+            eeg_c["eeg"] = np.where(
+                scored, new, eeg_c["eeg"]
+            )  # scored epochs only, as in step 4
             if undone:
-                diag["eeg_regression"]["undone_bands"] = sorted({lo for _, lo in undone})
+                diag["eeg_regression"]["undone_bands"] = sorted(
+                    {lo for _, lo in undone}
+                )
         else:
             diag["eeg_regression"]["active"] = "skipped: no epoch with moving eyes"
         fit5 = None
@@ -412,16 +454,29 @@ class NightCleaner:
             undone = []
             part = fft_band(eeg_c["eeg"], lo, hi, self.fs)
             res = band_regression(
-                {"eeg": eeg_c["eeg"]}, {"eog": eog_c}, fit5, self.fs, bands=(self.eye_fit_band,),
-                check=st["ok_eye"], max_gain=self.max_regression_gain, undone=undone, rcond=self.regression_rcond,
+                {"eeg": eeg_c["eeg"]},
+                {"eog": eog_c},
+                fit5,
+                self.fs,
+                bands=(self.eye_fit_band,),
+                check=st["ok_eye"],
+                max_gain=self.max_regression_gain,
+                undone=undone,
+                rcond=self.regression_rcond,
             )[0]["eeg"]
             # only the fit band changes; above it the EEG is left as it is
-            eeg_c["eeg"] = np.where(st["ok_eye"], eeg_c["eeg"] - part + res, eeg_c["eeg"])
-            diag["eeg_regression"]["lowtone_fit_s"] = round(float(fit5.sum() / self.fs), 1)
+            eeg_c["eeg"] = np.where(
+                st["ok_eye"], eeg_c["eeg"] - part + res, eeg_c["eeg"]
+            )
+            diag["eeg_regression"]["lowtone_fit_s"] = round(
+                float(fit5.sum() / self.fs), 1
+            )
             if undone:
                 diag["eeg_regression"]["lowtone_undone"] = True
         else:
-            diag["eeg_regression"]["lowtone"] = "skipped: no chin or too few fit samples"
+            diag["eeg_regression"][
+                "lowtone"
+            ] = "skipped: no chin or too few fit samples"
 
         out: Dict[str, Signal] = {"EOG_clean": (eog_c, self.fs)}
 
@@ -454,7 +509,9 @@ class NightCleaner:
         # 6. muscle in the EEG (rich)
         if self.muscle_mode == "off":
             diag["muscle"] = {"note": "off"}
-        elif level == "rich" and chin_env is not None and self.muscle_mode == "wideband":
+        elif (
+            level == "rich" and chin_env is not None and self.muscle_mode == "wideband"
+        ):
             eeg_c["eeg"], diag["muscle"] = self._muscle_wideband(
                 eeg_c["eeg"], signals, extra, peaks, chin_env, st["ok"]
             )
@@ -466,7 +523,9 @@ class NightCleaner:
         diag["n_samples"] = n
         return CleanNight(out, level, diag)
 
-    def _eye_fit(self, eog: np.ndarray, chin: Signal, scored: np.ndarray, n: int) -> Optional[np.ndarray]:
+    def _eye_fit(
+        self, eog: np.ndarray, chin: Signal, scored: np.ndarray, n: int
+    ) -> Optional[np.ndarray]:
         """Sample mask of step 5 ("lowtone") from the clean chin (signal, fs), or None (less than min_fit_s of fit samples).
 
         Rapid deflections: peaks of |d/dt| of the 0.3-5 Hz EOG above 5x its median, >= 0.5 s apart, with an
@@ -520,7 +579,8 @@ class NightCleaner:
         for k, (x, fs) in chans.items():
             x = notch_mains(np.asarray(x, dtype=np.float64), fs, self.montage.mains)
             x = sosfiltfilt(
-                butter(4, [self.band[0], 0.45 * fw], btype="band", fs=fs, output="sos"), x
+                butter(4, [self.band[0], 0.45 * fw], btype="band", fs=fs, output="sos"),
+                x,
             )
             if peaks is not None:
                 x = subtract_cardiac(x, fs, peaks, post=self.cardiac_post)
@@ -532,7 +592,10 @@ class NightCleaner:
         U, A = band_contrast(X, fw, (40.0, 0.45 * fw), (self.band[0], 16.0))
         S = U @ X
         hf = np.array(
-            [np.var(fft_band(s, 20.0, 0.45 * fw, fw)) / max(np.var(s), 1e-12) for s in S]
+            [
+                np.var(fft_band(s, 20.0, 0.45 * fw, fw)) / max(np.var(s), 1e-12)
+                for s in S
+            ]
         )
         # 1 s RMS of the 20 Hz+ band against the chin envelope, on the epochs without artefacts
         sec = int(round(fw))
@@ -543,7 +606,9 @@ class NightCleaner:
             hb = fft_band(s, 20.0, 0.45 * fw, fw)[: n_s * sec].reshape(n_s, sec)
             env = np.sqrt((hb**2).mean(1))[good]
             c = chin_env[:n_s][good]
-            corr[i] = np.corrcoef(env, c)[0, 1] if env.std() > 0 and c.std() > 0 else 0.0
+            corr[i] = (
+                np.corrcoef(env, c)[0, 1] if env.std() > 0 and c.std() > 0 else 0.0
+            )
         drop = (hf >= self.muscle_hf_min) & (corr >= self.muscle_env_corr_min)
         diag = {
             "mode": "wideband",
@@ -556,7 +621,9 @@ class NightCleaner:
         if not drop.any():
             return eeg, diag
         part = A[keys.index("eeg"), drop] @ S[drop]
-        part = resample(fft_band(part, 16.0, min(self.band[1], 0.45 * fw), fw), fw, self.fs)
+        part = resample(
+            fft_band(part, 16.0, min(self.band[1], 0.45 * fw), fw), fw, self.fs
+        )
         k = min(len(part), len(eeg))
         out = eeg.copy()
         out[:k] -= part[:k]

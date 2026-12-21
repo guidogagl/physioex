@@ -100,6 +100,21 @@ Available from the [National Sleep Research Resource](https://sleepdata.org) aft
   INFO level, not warned). In 32 recordings every channel is 8-15 times too large or too small (a
   calibration fault in the source files, kept as is). Four recordings are excluded by default: two scored
   wake/N2 only and two flat for most of the night (`exclude_subjects=[]` keeps them).
+- **RASP, Retrospective Analysis of Sleep in Pediatric populations** (`rasp`). Clinical paediatric PSGs; the
+  three sites with a hypnogram are separate units selected with `site` (`rasp_nih` 320 recordings of 156
+  children, several nights per child; `rasp_bch` 150; `rasp_nyu` 49). NIH splits keep all nights of a child
+  together. Labels from the Luna `.annot` files in elapsed seconds (`parse_luna_annot_seconds`): `NR` (NREM
+  without substage, infants), `?` and `N_A` are unscored; rows more than 1 s off the 30 s grid are dropped; the
+  grid phase is measured per night, so the signal is not shifted. Most NYU files are EDF+D (recording paused):
+  they are read with `GapAwareEdfReader`, gaps as zeros and their epochs unscored. EEG C4-M1 / C3-M2 (NIH:
+  `C4_A1` / `C3_A2`, pre-referenced), EOG LOC/ROC, chin, ECG, legs, belts and pleth (BCH `PWAVE`: its `Pleth`
+  sits at the digital rails all night and is treated as dead). 90 NIH recordings are EEG-only; they are listed
+  only with `eeg_only=True`, with F7-F8 standing in for the horizontal EOG at the `poor` clean level. Two
+  recordings are excluded by default (a 0.9 h recording, a night scored Wake / N3 only; `exclude_subjects=[]`
+  keeps them). Stage alignment is checked by the N3-vs-N2 delta-power AUC, which peaks at lag 0 at every site
+  (0.96 / 0.90 / 0.91). Adult-trained models transfer poorly here: zero-shot SeqSleepNet kappa 0.27 / 0.07 /
+  0.06, falling with EEG amplitude; with each night rescaled to a robust standard deviation of 16 uV it scores 0.50 /
+  0.43 / 0.48, so the cause is amplitude, not the labels.
 - **HomePAP** (`hpap`). A positive-airway-pressure study with three subsets, `lab-full`, `lab-split` and
   `home`, selected with the `subset` argument.
 
@@ -144,7 +159,7 @@ from physioex.data.datasets import get_dataset, available_datasets
 
 available_datasets()
 # ['abc', 'alzheimers', 'ccshs', 'cfs', 'chat', 'dcsm', 'hmc', 'hpap', 'hsp_challenge',
-#  'hsp_i0003', 'mass', 'mesa', 'mnc', 'mros', 'parkinsons', 'pats', 'shhs', 'sleepedf', 'stages',
+#  'hsp_i0003', 'mass', 'mesa', 'mnc', 'mros', 'parkinsons', 'pats', 'rasp', 'shhs', 'sleepedf', 'stages',
 #  'wsc']
 
 HMCDataset = get_dataset("hmc")   # the class, not an instance
