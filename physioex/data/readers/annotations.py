@@ -225,6 +225,117 @@ def parse_luna_annot(
     return labels
 
 
+#: Stage classes of the seconds-mode Luna ``.annot`` files (NSRR RASP):
+#: ``NR`` (NREM, substage not given), ``?`` and ``N_A`` are unscored (-1) but
+#: keep their 30-s slot.
+LUNA_ANNOT_SECONDS_STAGE_MAP: Dict[str, int] = {
+    "W": 0,
+    "N1": 1,
+    "N2": 2,
+    "N3": 3,
+    "R": 4,
+    "NR": -1,
+    "?": -1,
+    "N_A": -1,
+}
+
+#: Non-stage classes of the seconds-mode files: EDF+ notes carried over by
+#: Luna, plus the event classes of :data:`LUNA_ANNOT_EVENT_CLASSES`.
+LUNA_ANNOT_SECONDS_SKIP = frozenset({"edf_annot"}) | LUNA_ANNOT_EVENT_CLASSES
+
+
+def _luna_seconds_stage_rows(
+    annot_path: Union[str, Path], stage_map: Dict[str, int]
+) -> List[Tuple[int, float, str]]:
+    """``(line index, onset seconds, class)`` of the stage rows, strictly checked."""
+    rows = []
+    with open(annot_path) as f:
+        header = f.readline().rstrip("\n").split("\t")
+        if header[:5] != ["class", "instance", "channel", "start", "stop"]:
+            raise ValueError(f"{annot_path}: not a Luna .annot header: {header}")
+        for k, line in enumerate(f):
+            cols = line.rstrip("\n").split("\t")
+            if not cols[0] or cols[0].startswith("#"):
+                continue
+            cls = cols[0].strip()
+            if cls in LUNA_ANNOT_SECONDS_SKIP:
+                continue
+            if cls not in stage_map:
+                raise ValueError(f"{annot_path}: unknown class {cls!r}")
+            rows.append((k, float(cols[3]), cls))
+    return rows
+
+
+def luna_annot_stage_phase(
+    annot_path: Union[str, Path],
+    ref_sec: float = 0.0,
+    stage_map: Optional[Dict[str, int]] = None,
+    epoch_length_sec: float = 30.0,
+) -> Optional[float]:
+    """Phase of the stage grid of a seconds-mode Luna ``.annot``, in seconds.
+
+    The modal value (0.1-s bins) of ``(onset - ref_sec) mod epoch`` over the
+    stage rows, refined to the median of the rows within 1 s of the mode and
+    wrapped to ``[-epoch/2, epoch/2)``.  ``None`` when there are no stage rows.
+    """
+    stage_map = LUNA_ANNOT_SECONDS_STAGE_MAP if stage_map is None else stage_map
+    rows = _luna_seconds_stage_rows(annot_path, stage_map)
+    if not rows:
+        return None
+    ep = float(epoch_length_sec)
+    ph = np.array([(t - ref_sec) % ep for _, t, _ in rows])
+    bins = np.round(ph, 1) % ep
+    vals, counts = np.unique(bins, return_counts=True)
+    mode = float(vals[np.argmax(counts)])
+    d = (ph - mode + ep / 2) % ep - ep / 2
+    p = mode + float(np.median(d[np.abs(d) <= 1.0]))
+    return (p + ep / 2) % ep - ep / 2
+
+
+def parse_luna_annot_seconds(
+    annot_path: Union[str, Path],
+    duration_sec: float,
+    origin_sec: float = 0.0,
+    stage_map: Optional[Dict[str, int]] = None,
+    epoch_length_sec: float = 30.0,
+    grid_tol_sec: float = 1.0,
+) -> np.ndarray:
+    """Parse the stage rows of a Luna ``.annot`` whose times are seconds (NSRR RASP).
+
+    The file is tab-separated with header ``class instance channel start stop
+    meta``; ``start`` is in seconds from the EDF start.  Epoch ``t`` covers
+    ``[origin_sec + 30 t, origin_sec + 30 (t + 1))``; ``origin_sec`` is the time
+    of signal sample 0 (see :func:`luna_annot_stage_phase`).  The array length is
+    ``duration_sec // epoch_length_sec`` (the signal length from the origin);
+    epochs without a stage row stay -1.
+
+    - Classes in :data:`LUNA_ANNOT_SECONDS_SKIP` are skipped; any other class
+      absent from ``stage_map`` raises :class:`ValueError`.
+    - ``NR``, ``?`` and ``N_A`` give -1 in their own slot (the rows that follow
+      do not move).
+    - A row more than ``grid_tol_sec`` off the epoch grid is dropped (scoring
+      software inserts such rows, e.g. after a note; the slot is covered by an
+      on-grid row).
+    - Two rows in one slot: the one closer to the grid wins (the first in the
+      file on a tie).
+    """
+    stage_map = LUNA_ANNOT_SECONDS_STAGE_MAP if stage_map is None else stage_map
+    ep = float(epoch_length_sec)
+    n = int(float(duration_sec) // ep)
+    labels = np.full(n, -1, dtype=np.int16)
+    best = np.full(n, np.inf)
+    for _, onset, cls in _luna_seconds_stage_rows(annot_path, stage_map):
+        x = (onset - origin_sec) / ep
+        t = int(round(x))
+        err = abs(x - t) * ep
+        if err > grid_tol_sec or t < 0 or t >= n:
+            continue
+        if err < best[t]:
+            best[t] = err
+            labels[t] = stage_map[cls]
+    return labels
+
+
 def parse_tsv_annotations(
     tsv_path: Union[str, Path],
     epoch_length_sec: float = 30.0,
@@ -575,7 +686,9 @@ def parse_stages_csv(
     return labels, events
 
 
-def parse_onset_duration_txt(path: Union[str, Path]) -> Tuple[Optional[str], List[Tuple[float, float]]]:
+def parse_onset_duration_txt(
+    path: Union[str, Path]
+) -> Tuple[Optional[str], List[Tuple[float, float]]]:
     """Two-column event file: an optional ``[header]`` line, then ``onset duration`` rows (s).
 
     Used by the DREAMS micro-event databases (e.g. ``[vis1_Kcomplexes/CZ-A1]`` followed by
