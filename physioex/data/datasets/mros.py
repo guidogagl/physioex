@@ -27,6 +27,7 @@ from typing import Any, Dict, List, Optional
 
 from physioex.data.base import SubjectSpec, get_data_root
 from physioex.data.datasets._nsrr import _NSRRBaseDataset
+from physioex.data.cleaning.montage import CleanMontage
 
 logger = logging.getLogger("physioex.data")
 
@@ -42,6 +43,36 @@ class MrOSDataset(_NSRRBaseDataset):
     CSV_ID_COLUMN = "nsrrid"
     #: All visits share the single ``mros`` external-split directory.
     DATASET_SPLIT_KEY = "mros"
+
+    #: Clean-channel recipe (physioex.data.cleaning). Raw electrodes: the derivations are built here.
+    CLEAN_MONTAGE = CleanMontage(
+        eeg=[("C4", "A1"), ("C3", "A2")],
+        eog=[("LOC", "ROC")],
+        chin=[("L Chin", "R Chin"), ("LCHIN", "RCHIN")],
+        leg_l=["Leg L"],
+        leg_r=["Leg R"],
+        ecg=[("ECG L", "ECG R")],
+        extra={"C3": [("C3", "A2")]},
+        extra_eeg=["C3"],
+        level="poor",
+        mains=60.0,
+    )
+
+    #: Visit-2 recipe: the same derivations, with the visit-2 electrode labels
+    #: (mastoids M1/M2, eyes E1/E2, chin/leg/ECG without the space). The visit-1
+    #: spellings stay as fallbacks for recordings that kept them.
+    CLEAN_MONTAGE_VISIT2 = CleanMontage(
+        eeg=[("C4", "M1"), ("C3", "M2")],
+        eog=[("E1", "E2"), ("LOC", "ROC")],
+        chin=[("LChin", "RChin"), ("L Chin", "R Chin")],
+        leg_l=["LegL", "Leg L"],
+        leg_r=["LegR", "Leg R"],
+        ecg=[("ECGL", "ECGR"), ("ECG L", "ECG R")],
+        extra={"C3": [("C3", "M2")]},
+        extra_eeg=["C3"],
+        level="poor",
+        mains=60.0,
+    )
 
     CHANNEL_PREFERENCES: Dict[str, List] = {
         "EEG": [
@@ -120,6 +151,7 @@ class MrOSDataset(_NSRRBaseDataset):
             # Visit 1 keeps the historical name so existing caches stay valid.
             self.DATASET_NAME = f"mros_visit{visit}"
             self.SESSION_PREFIX = self.DATASET_PREFIX = f"mros-visit{visit}-"
+            self.CLEAN_MONTAGE = self.CLEAN_MONTAGE_VISIT2
         # The harmonized CSV loader is a classmethod bound to the visit-1 file
         # pattern; visit 2 has no harmonized CSV in the NSRR release, so its
         # subjects carry no CSV metadata (age/sex -> None).

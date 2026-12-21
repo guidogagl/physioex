@@ -101,12 +101,12 @@ def _has(dep_list, pkg):
     return any(pkg == d or d.startswith(pkg) for d in dep_list)
 
 
-@pytest.mark.parametrize("pkg", ["torch", "rich", "psutil", "torchinfo", "einops", "tqdm", "captum"])
+@pytest.mark.parametrize("pkg", ["torch", "rich", "psutil", "torchinfo", "tqdm", "captum"])
 def test_core_deps_present(pyproject, pkg):
     assert _has(pyproject["project"]["dependencies"], pkg)
 
 
-@pytest.mark.parametrize("pkg", ["seaborn", "boto3", "botocore", "wfdb", "psg_utils"])
+@pytest.mark.parametrize("pkg", ["seaborn", "boto3", "botocore", "wfdb", "psg_utils", "einops"])
 def test_removed_deps_absent_from_core(pyproject, pkg):
     """Deps dropped during the cleanup must not reappear in core dependencies."""
     assert not _has(pyproject["project"]["dependencies"], pkg)
@@ -119,7 +119,6 @@ def test_removed_deps_absent_from_core(pyproject, pkg):
         ("legacy", "torchmetrics"),
         ("legacy", "lightning"),
         ("legacy", "pytorch_lightning"),
-        ("foundation", "transformers"),
         ("datasets", "mne"),
         ("mne", "mne"),
         ("viz-interactive", "plotly"),
@@ -139,3 +138,8 @@ def test_optional_extras_layout(pyproject, extra, pkg):
         else:
             deps.append(d)
     assert _has(deps, pkg), f"{pkg} not in [{extra}]"
+
+
+def test_foundation_extra_removed(pyproject):
+    """The foundation encoders moved to physioex_zoo in 2.2.0, together with their extra."""
+    assert "foundation" not in pyproject["project"]["optional-dependencies"]

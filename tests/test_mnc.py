@@ -13,7 +13,7 @@ from physioex.data.datasets.mnc import (
     normalise_id,
 )
 from physioex.data.readers.annotations import parse_luna_xml
-from physioex.models.foundation_datasets import DATASET_CONFIGS
+from physioex.data.cache_v2.profiles.eeg_multi_channels import DATASET_CONFIGS
 
 STAGES = [0, 1, 2, 3, 4, 2, 0, 4]
 _CLASS = {0: "wake", 1: "NREM1", 2: "NREM2", 3: "NREM3", 4: "REM"}

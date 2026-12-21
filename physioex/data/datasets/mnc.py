@@ -80,6 +80,7 @@ import numpy as np
 
 from physioex.data.base import BasePhysioDataset, SubjectSpec, get_data_root
 from physioex.data.readers.annotations import LUNA_STAGE_MAP, parse_luna_xml
+from physioex.data.cleaning.montage import CleanMontage
 
 logger = logging.getLogger("physioex.data")
 
@@ -228,6 +229,20 @@ class MNCDataset(BasePhysioDataset):
     DEFAULT_EPOCH_LENGTH_SEC = 30.0
     #: 2: SSC one-epoch label shift (``ssc_label_shift='auto'``).
     LABELS_REVISION = 2
+
+    #: Clean-channel recipe (physioex.data.cleaning). C3/C4 as stored (reference not in the label);
+    #: mains 60 Hz (SSC/CNC, US); the DHC unit is Danish (50 Hz): to verify.
+    CLEAN_MONTAGE = CleanMontage(
+        eeg=["C4", "C3"],
+        eog=[("E1", "E2")],
+        chin=["cchin", "cchin_l", "chin", ("lchin", "rchin")],
+        ecg=["ECG", "ECG1_2"],
+        extra={"C3": ["C3"]},
+        extra_eeg=["C3"],
+        level="poor",
+        mains=60.0,
+        notes="DHC mains 50 Hz to verify",
+    )
 
     CHANNEL_PREFERENCES: Dict[str, List] = {
         "EEG": ["C3", "C4"],

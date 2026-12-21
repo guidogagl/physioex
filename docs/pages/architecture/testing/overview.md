@@ -126,16 +126,15 @@ legitimately un-exercised in CI; the Fase D gate accounts for this).
 - `tests/train/`: `test_stats.py` (per-subject aggregation + CM figures),
   `test_logger.py` (`Logger`/`NoOpLogger`/`build_logger` + CLI helpers),
   `test_progress.py` (progress-bar state, non-TTY path).
-- `tests/models/`: `test_foundation_base.py` (wrapper contract via a fake
-  subclass), `test_foundation_preproc.py` (all pure-torch ops),
-  `test_foundation_encoders.py` (9 encoders: cheap contract + `@hf` build),
-  `test_architectures.py` (Chambon/Tsinalis/SleepTransformer/LSeqSleepNet
-  forward shapes), `test_sleep_tokenizer.py`, `test_pretrained_embed_helpers.py`.
+- `tests/models/`: `test_fm_removed.py` (the foundation encoders' old names
+  raise `ModelRemovedError`), `test_architectures.py` (Chambon/Tsinalis/SleepTransformer/LSeqSleepNet
+  forward shapes), `test_pretrained_embed_helpers.py`, `test_plugin_registry.py`
+  (C2/C3 with a fake installed plugin), `test_deprecations.py`.
 - `tests/explain/`: `foundational/test_specificity.py`,
   `foundational/test_sleep_bands.py`, `prototypes/posthoc/test_nmf_vq.py`.
 - `tests/test_api_surface.py`: every `__all__` export importable + console
   scripts resolve.
 
-Heavy paths are gated: foundation-encoder builds are `@hf`/`@slow`;
+Heavy paths are gated: HuggingFace downloads are `@hf`, long builds `@slow`;
 GPU-specific paths `@gpu`; real-data smoke `@real_data`. All deselected by
 default and run on bio-gpu via `dispatch`.

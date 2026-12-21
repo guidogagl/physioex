@@ -40,7 +40,6 @@ from physioex.data.steps import (
     Clip,
     ZScore,
     PhysicalScale,
-    JonesECGPreprocess,
 )
 
 
@@ -275,6 +274,9 @@ def time_frequency_preset(
 def _foundation_pipeline(target_fs: float) -> PreprocessingPipeline:
     """Foundation model pipeline: highpass 0.5 Hz + notch 50 Hz + resample.
 
+    Signal-level only: these presets mirror the published preprocessing of each foundation model;
+    the encoders themselves live in physioex_zoo (physioex does not import it).
+
     Matches EEGBenchmarks' pipeline registry exactly so that cache hashes
     are compatible and preprocessed data is shared across both systems.
     """
@@ -426,19 +428,6 @@ def sleepppgnet_preset() -> PreprocessingPipeline:
     )
 
 
-def jones_ecg_preset() -> PreprocessingPipeline:
-    """ECG preset for Jones, Itti & Sheth (2024).
-
-    The full reference ECG pipeline (clip-mask removal, Chebyshev-II
-    high-pass 0.5/0.25 Hz, 60 Hz line notch + iterative extra-noise
-    notches, resample to 256 Hz, R-wave normalization, clip to
-    ``[-1, 1]``) as a single step.  Output is 7680 samples per 30 s
-    epoch (256 Hz), the input layout of
-    :class:`physioex.models.jones_ecg.JonesECGNet`.
-    """
-    return PreprocessingPipeline([JonesECGPreprocess()])
-
-
 PRESETS = {
     # uniform (single-pipeline) presets
     "raw": raw_pipeline,
@@ -457,7 +446,6 @@ PRESETS = {
     # cardiorespiratory sleep-staging presets
     "wav2sleep": wav2sleep_preset,
     "sleepppgnet": sleepppgnet_preset,
-    "jones_ecg": jones_ecg_preset,
     # foundation model presets (HP 0.5Hz + Notch 50Hz + Resample, matching EEGBenchmarks)
     "biot": biot_pipeline,
     "bendr": bendr_pipeline,

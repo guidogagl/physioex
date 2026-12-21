@@ -18,15 +18,16 @@ PhysioEx provides a standard, reproducible way to train and evaluate
 state-of-the-art sleep-staging models, so that the effort can go into
 understanding what the models learn rather than into re-implementing them.
 
-- **Data.** Nineteen sleep datasets are read directly from the raw recordings;
+- **Data.** Twenty-one sleep datasets are read directly from the raw recordings;
   preprocessing runs lazily, per channel, and is cached on disk.
-- **Models.** Classic sleep-staging architectures, cardiorespiratory models and
-  pretrained foundation encoders share one interface; published weights are
-  loaded with `load_from_pretrained`.
+- **Models.** Classic sleep-staging architectures share one interface;
+  published weights are loaded with `load_from_pretrained`. External model
+  packages, such as [physioex-zoo](https://xmai-lab.github.io/physioex-model-zoo),
+  plug into the same interface.
 - **Training.** A PyTorch training and evaluation loop, also available from the
   command line (`train`, `finetune`, `test_model`).
-- **Foundation encoders.** Embedding extraction and linear probing on top of
-  pretrained EEG and biosignal backbones.
+- **Embeddings.** Embedding extraction and linear probing on top of any
+  pretrained encoder.
 - **Explainability.** Gradient-based attribution (Saliency, Input×Gradient,
   Integrated and Expected Gradients, and their DFT/STFT variants), concept and
   prototype methods, and Layer-wise Relevance Propagation for CNN, recurrent
@@ -55,7 +56,6 @@ Optional extras add dependencies that only some features need:
 
 | Extra | Enables |
 |---|---|
-| `foundation` | the REVE encoder (`transformers`) |
 | `datasets` | the HomePAP EDF fallback reader (`mne`) |
 | `mne` | export of a night to MNE (`viz.to_mne`) |
 | `hsp` | the HSP I0003 reader (`zarr`) |
@@ -121,14 +121,14 @@ in the documentation.
 
 ```python
 from physioex.models import load_from_pretrained, extract_embeddings, linear_probe
-from physioex.models import CBraModEncoder
 
 model = load_from_pretrained("protosleepnet-gagliardi")  # list_pretrained() lists all names
-encoder = CBraModEncoder()
-ds = encoder.get_dataset("hmc")                          # matched preprocessing
-emb = extract_embeddings(encoder, ds)
+emb = extract_embeddings(encoder, ds)  # any encoder with encode(); ds: its matched dataset
 scores = linear_probe(emb)
 ```
+
+Foundation encoders (CBraMod, BENDR, LaBraM, BIOT, SleepFM, TF-C, REVE, S-JEPA,
+NeuroLM) are in [physioex-zoo](https://xmai-lab.github.io/physioex-model-zoo/foundation.html).
 
 ### Stage whole nights from cardiorespiratory signals
 
@@ -139,7 +139,7 @@ from physioex.data.datasets import get_dataset
 from physioex.models import load_from_pretrained
 from physioex.train import replication as rep
 
-model = load_from_pretrained("wav2sleep", verbose=True)
+model = load_from_pretrained("mystager/cardioresp")  # a model package, see the tutorial
 data = get_dataset("mesa")(
     channels=["ECG", "PPG", "ABD", "THX"],
     pipelines="wav2sleep",        # the authors' preprocessing
@@ -149,7 +149,7 @@ data = get_dataset("mesa")(
 )
 test = data.get_splits(split="wav2sleep")[2]
 for subject, signals, labels, metadata in rep.iter_nights(data, test[:1]):
-    stages = model.predict_night(signals)
+    ...  # run the model of your package on the night
 ```
 
 ### Look at a night
@@ -173,11 +173,19 @@ statistics, Bland-Altman plots and attribution views.
 
 ## Models
 
-All models live in `physioex.models`.
+physioex owns the signal; model packages own the models. Trained architectures
+and their weights live in packages that depend on physioex, such as the
+[physioex model zoo](https://xmai-lab.github.io/physioex-model-zoo), and plug in
+through entry points: `load_from_pretrained("<package>/<model>")`. The contracts
+(model protocol, plugins, checkpoint and cache compatibility, training recipes)
+are described on the Models page of the documentation, with a "Bring your own
+model" tutorial.
 
-### Classic sleep-staging architectures
+### Classic sleep-staging architectures (deprecated)
 
-Trained from scratch on epoch sequences.
+Kept frozen in `physioex.models` for the whole 2.x line, for the
+`4rooms/physioex` pretrained entries and existing code; creating one emits a
+`DeprecationWarning`.
 
 | Model | Class | Input |
 |---|---|---|
@@ -192,37 +200,19 @@ Trained from scratch on epoch sequences.
 
 ### Cardiorespiratory models
 
-Whole-night staging from ECG, PPG and respiratory effort. The architectures are
-re-implemented in PhysioEx; the published weights are downloaded from the
-original sources, and each model has a matching preprocessing preset.
-
-| Model | Class | Input | `load_from_pretrained` name | Weights | License |
-|---|---|---|---|---|---|
-| [wav2sleep](https://arxiv.org/abs/2411.04644) | `Wav2Sleep` | any subset of ECG, PPG, ABD, THX (or EOG) | `wav2sleep`, `wav2sleep-eog` | authors (Hugging Face) | MIT |
-| [Jones et al. 2024](https://doi.org/10.1016/j.compbiomed.2024.108545) | `JonesECGNet` | ECG, age, sex, start time | `jones-ecg` and six variants | authors (GitHub) | AGPL-3.0 |
-| [SleepPPG-Net](https://arxiv.org/abs/2202.05735) | `SleepPPGNet` | PPG | `sleepppgnet-replica` | third-party replica | non-commercial |
-
-`examples/pretrained/<model>/verify.py` compares each model with its paper on
-the published test splits. The public wav2sleep checkpoint is a later version
-than the paper's model (about 1 % lower, as confirmed by the authors), so its
-results are reported next to the paper's numbers rather than matched.
+wav2sleep, SleepPPG-Net and the Jones et al. 2024 ECG network were served by
+physioex up to 2.1.0 and removed in 2.2.0; their presets (`wav2sleep`,
+`sleepppgnet`) and published splits stay. Package them as plugins (see the
+tutorial) or pin `physioex==2.1.0`.
 
 ### Foundation encoders
 
-Pretrained backbones behind a uniform `encode: (B, L, C, T) -> (B, L, D)`
-interface, for embedding extraction and linear probing.
-
-| Encoder | Class |
-|---|---|
-| CBraMod | `CBraModEncoder` |
-| BENDR | `BENDREncoder` |
-| LaBraM | `LaBraMEncoder` |
-| BIOT | `BIOTEncoder` |
-| SleepFM | `SleepFMEncoder` |
-| TF-C | `TFCEncoder` |
-| REVE | `REVEEncoder` |
-| S-JEPA | `SJEEncoder` |
-| NeuroLM | `NeuroLMEncoder` |
+CBraMod, BENDR, LaBraM, BIOT, SleepFM, TF-C, REVE, S-JEPA and NeuroLM were
+served by physioex up to 2.1.0 and moved to
+[physioex-zoo](https://xmai-lab.github.io/physioex-model-zoo/foundation.html)
+(`physioex_zoo.foundation`, same class names) in 2.2.0. Their old names in
+`physioex.models` raise `ModelRemovedError` with a pointer. Their input, every EEG
+derivation of a night, is the cache v2 profile `eeg_multi` built by physioex.
 
 ## Datasets
 
@@ -246,7 +236,9 @@ documentation.
 | `cfs` | [Cleveland Family Study](https://sleepdata.org/datasets/cfs) | NSRR | 730 visit-5 recordings |
 | `abc` | [Apnea, Bariatric surgery, and CPAP study](https://sleepdata.org/datasets/abc) | NSRR | 132 recordings at three visits |
 | `mnc` | [Mignot Nature Communications narcolepsy collection](https://sleepdata.org/datasets/mnc) | NSRR | 929 scored recordings in three cohorts |
-| `chat` | [Childhood Adenotonsillectomy Trial](https://sleepdata.org/datasets/chat) | NSRR | baseline and follow-up recordings |
+| `pats` | [Pediatric Adenotonsillectomy Trial for Snoring](https://sleepdata.org/datasets/pats) | NSRR | 731 recordings at two visits |
+| `chat` | [Childhood Adenotonsillectomy Trial](https://sleepdata.org/datasets/chat) | NSRR | 1,635 recordings in three session groups |
+| `rasp` | [Retrospective Analysis of Sleep in Pediatric populations](https://sleepdata.org/datasets/rasp) | NSRR | 519 recordings at three sites (609 with EEG-only nights) |
 | `hpap` | [HomePAP](https://sleepdata.org/datasets/homepap) | NSRR | three subsets (lab-full, lab-split, home) |
 | `mass` | [Montreal Archive of Sleep Studies](http://ceams-carsm.ca/mass/) | CEAMS | 200 recordings |
 | `alzheimers` | Alzheimer's disease dataset | UZ Leuven | 69 participants |

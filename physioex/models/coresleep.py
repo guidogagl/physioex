@@ -389,3 +389,9 @@ if __name__ == "__main__":
     print(f"  Output keys: {list(out_uni.keys())}")
     print(f"  combined: {out_uni['combined'].shape}")
     print(f"  Encode: {model_uni.encode(x_uni).shape}")
+
+
+# Deprecated in physioex 2.2: warns on instantiation, the class itself is unchanged.
+from physioex.models._deprecation import deprecate_init as _deprecate_init  # noqa: E402
+
+_deprecate_init(CoReSleep)

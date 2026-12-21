@@ -1,7 +1,7 @@
 """Library support for replicating published cardiorespiratory results.
 
-The three integrated cardiorespiratory sleep-staging networks (Wav2Sleep,
-SleepPPG-Net and the ECG-only network of Jones et al.) report their headline
+Published cardiorespiratory sleep-staging networks (wav2sleep, SleepPPG-Net and
+the ECG-only network of Jones et al.; packaged outside physioex since 2.2) report their headline
 numbers as Cohen's kappa computed in two different ways:
 
 * *pooled* — one confusion matrix over every scored epoch of every recording

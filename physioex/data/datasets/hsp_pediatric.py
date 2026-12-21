@@ -55,6 +55,7 @@ from physioex.data.datasets._hsp import (
 )
 from physioex.data.events import SleepEvent
 from physioex.data.readers.edf import EDFHeader, ResolvedChannel, _unit_scale_to_uv
+from physioex.data.cleaning.montage import CleanMontage, Fallback
 
 logger = logging.getLogger("physioex.data")
 
@@ -230,6 +231,18 @@ class HSPPediatricDataset(BasePhysioDataset):
     LABELS_REVISION = 2
     DATASET_SUBDIR = "hsp-i0003"
     DEFAULT_EPOCH_LENGTH_SEC = 30.0
+    #: Clean-channel recipe (physioex.data.cleaning). Monopolar electrodes re-referenced; US, 60 Hz.
+    CLEAN_MONTAGE = CleanMontage(
+        eeg=[("c4", "m1"), ("c3", "m2")],
+        eog=[("e1", "e2"), Fallback(("e1-m2", "e2-m1"), note="mixed mastoid reference")],
+        chin=["chin1-chin2", ("chin 1", "chin 2")],
+        ecg=["ecg"],
+        extra={"C3": [("c3", "m2")], "F3": [("f3", "m2")], "F4": [("f4", "m1")], "O1": [("o1", "m2")], "O2": [("o2", "m1")]},
+        extra_eeg=["C3", "F3", "F4", "O1", "O2"],
+        level="rich",
+        mains=60.0,
+    )
+
     CHANNEL_PREFERENCES = HSP_ZARR_CHANNEL_PREFERENCES
 
     def __init__(

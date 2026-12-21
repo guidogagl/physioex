@@ -19,9 +19,13 @@ from physioex.data.datasets.ccshs import CCSHSDataset
 from physioex.data.datasets.cfs import CFSDataset
 from physioex.data.datasets.abc import ABCDataset
 from physioex.data.datasets.mnc import MNCDataset
+from physioex.data.datasets.pats import PATSDataset
 from physioex.data.datasets.chat import CHATDataset
+from physioex.data.datasets.rasp import RASPDataset
 from physioex.data.datasets.hsp_challenge import HSPChallengeDataset
 from physioex.data.datasets.hsp_pediatric import HSPPediatricDataset
+from physioex.data.datasets.dreams import DREAMSDataset
+from physioex.data.datasets.lsec import LeuvenSleepEpilepsyChildrenDataset
 
 REGISTRY = {
     "hmc": HMCDataset,
@@ -40,9 +44,13 @@ REGISTRY = {
     "cfs": CFSDataset,
     "abc": ABCDataset,
     "mnc": MNCDataset,
+    "pats": PATSDataset,
     "chat": CHATDataset,
+    "rasp": RASPDataset,
     "hsp_challenge": HSPChallengeDataset,
     "hsp_i0003": HSPPediatricDataset,
+    "dreams": DREAMSDataset,
+    "lsec": LeuvenSleepEpilepsyChildrenDataset,
 }
 
 
@@ -72,10 +80,14 @@ __all__ = [
     "CCSHSDataset",
     "ABCDataset",
     "MNCDataset",
+    "PATSDataset",
     "CFSDataset",
     "CHATDataset",
+    "RASPDataset",
     "HSPChallengeDataset",
     "HSPPediatricDataset",
+    "DREAMSDataset",
+    "LeuvenSleepEpilepsyChildrenDataset",
     "REGISTRY",
     "get_dataset",
     "available_datasets",

@@ -2,3 +2,5 @@ include physioex/train/models/check_table.csv
 include physioex/data/datasets/_splits/shhs.json
 recursive-include physioex/data/datasets/_splits/wav2sleep *.txt *.md
 recursive-include physioex/data/datasets/_splits/sleepppgnet-replica *.txt *.md
+include physioex/data/datasets/_tables/SC-subjects.csv
+include physioex/data/datasets/_tables/ST-subjects.csv

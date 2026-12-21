@@ -1,41 +1,45 @@
-from physioex.models.pretrained import load_from_pretrained
+from physioex.models.pretrained import (
+    ModelRemovedError,
+    list_pretrained,
+    load_from_pretrained,
+)
+from physioex.models.protocol import InputSpec, SleepStager
+from physioex.models.registry import ModelEntry
+from physioex.models.checkpoint import (
+    CacheCompatError,
+    CacheNotIndexedError,
+    ModelConfig,
+    check_cache_compat,
+)
 from physioex.models.embed import extract_embeddings, load_embeddings, linear_probe
-from physioex.models.jones_ecg import JonesECGNet
 
-# Foundation encoders
-from physioex.models.cbramod import CBraModEncoder
-from physioex.models.bendr import BENDREncoder
-from physioex.models.labram import LaBraMEncoder
-from physioex.models.biot import BIOTEncoder
-from physioex.models.sleepfm import SleepFMEncoder
-from physioex.models.tfc import TFCEncoder
-from physioex.models.reve import REVEEncoder
-from physioex.models.sjepa import SJEEncoder
-from physioex.models.neurolm import NeuroLMEncoder
-from physioex.models.foundation_base import FoundationEncoder
-from physioex.models.sleepppgnet import SleepPPGNet
+# The foundation-model encoders moved to physioex_zoo in 2.2.0: their old names raise
+# ModelRemovedError with a pointer (physioex never imports the zoo).
+from physioex.models import _removed
 
-# Cardiorespiratory sleep staging
-from physioex.models.wav2sleep import Wav2Sleep
+_removed.install_finder()
+
+
+def __getattr__(name):
+    err = _removed.class_removed(name)
+    if err is not None:
+        raise err
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 __all__ = [
     "load_from_pretrained",
+    "list_pretrained",
+    "ModelRemovedError",
+    # Contracts for external model packages (C2-C4)
+    "InputSpec",
+    "SleepStager",
+    "ModelEntry",
+    "ModelConfig",
+    "check_cache_compat",
+    "CacheCompatError",
+    "CacheNotIndexedError",
     "extract_embeddings",
     "load_embeddings",
     "linear_probe",
-    "JonesECGNet",
-    # Foundation encoders
-    "FoundationEncoder",
-    "CBraModEncoder",
-    "BENDREncoder",
-    "LaBraMEncoder",
-    "BIOTEncoder",
-    "SleepFMEncoder",
-    "TFCEncoder",
-    "REVEEncoder",
-    "SJEEncoder",
-    "NeuroLMEncoder",
-    # Cardiorespiratory sleep staging
-    "Wav2Sleep",
-    "SleepPPGNet",
 ]

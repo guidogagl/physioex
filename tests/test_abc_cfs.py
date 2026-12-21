@@ -9,7 +9,7 @@ from physioex.data.datasets._nsrr import parse_nsrr_stages_strict
 from physioex.data.datasets.abc import ABC_VISITS, ABCDataset
 from physioex.data.datasets.cfs import CFSDataset
 from physioex.data.readers.edf import resolve_channels
-from physioex.models.foundation_datasets import DATASET_CONFIGS
+from physioex.data.cache_v2.profiles.eeg_multi_channels import DATASET_CONFIGS
 
 
 def _ev(concept, start, dur, etype="Stages|Stages"):

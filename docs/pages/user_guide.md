@@ -19,6 +19,8 @@ preprocess
 train/train
 train/cli
 train/networks
+models
+tutorials/bring_your_own_model
 explain/explain
 viz
 ```

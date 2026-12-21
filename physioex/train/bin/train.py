@@ -3,6 +3,11 @@
 Uses the raw-EDF lazy-loading data layer (``physioex.data.datasets``), shared
 with ``finetune`` and ``test_model`` via ``physioex.train.bin._common``.
 
+``--model`` takes any ``module:Class`` spec, for example a class of an installed model
+package (see the Models page of the documentation). The two examples use the deprecated
+classes kept in ``physioex.models`` for the 4rooms pretrained entries (they still work and
+emit a ``DeprecationWarning``).
+
 Examples::
 
     # TinySleepNet on HMC with time-domain preprocessing (raw waveforms)

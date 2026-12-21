@@ -29,6 +29,7 @@ from physioex.data.readers.edf import (
     ChannelNotAvailableError,
     DEFAULT_PREFERENCES,
     edf_open_path,
+    header_signal_index,
     probe_edf_header,
     resolve_channels,
     read_channel,
@@ -43,6 +44,8 @@ from physioex.data.events import (
 )
 from physioex.data.labels import get_label_transform
 from physioex.data.modality import infer_channel_modality, ModalityType, MODALITY_TYPES
+from physioex.data.cleaning.montage import ResolvedMontage, resolve_montage
+from physioex.data.cleaning.night import CLEAN_CHANNELS, CleanNight, NightCleaner
 
 logger = logging.getLogger("physioex.data")
 
@@ -65,8 +68,18 @@ def get_data_root() -> Path:
     Raises:
         ValueError: If PHYSIOEX_DATA is not set.
     """
+    from physioex.data.cache_v2.cache_only import NO_RAW_ROOT as _NRR, no_raw_active
+
+    if (
+        no_raw_active()
+    ):  # a dataset is being built in cache-only mode: no raw root at all
+        return Path(_NRR)
     env_root = os.environ.get("PHYSIOEX_DATA")
     if env_root is None:
+        from physioex.data.cache_v2.cache_only import NO_RAW_ROOT, env_cache_only
+
+        if env_cache_only():  # cache-only mode never reads the raw tree
+            return Path(NO_RAW_ROOT)
         raise ValueError(
             "PHYSIOEX_DATA environment variable is not set. "
             "Set it to the root directory containing all datasets, "
@@ -128,6 +141,18 @@ class BasePhysioDataset(Dataset):
     # Default preferences (can be overridden per-subclass)
     CHANNEL_PREFERENCES: Dict[str, List] = DEFAULT_PREFERENCES
 
+    #: Recipe of the clean channels (physioex.data.cleaning.montage.CleanMontage), None when the
+    #: dataset has none. Independent of CHANNEL_PREFERENCES, which it does not change.
+    CLEAN_MONTAGE = None
+
+    #: Wake kept around the sleep period in the night window of the clean channels (seconds).
+    NIGHT_MARGIN_SEC: float = 1800.0
+
+    #: Keep the cleaned night itself (all outputs, float32) in the cache, besides the per-channel
+    #: arrays. False halves the disk of a cache fill that requests every clean channel of a
+    #: subject at once; the diagnostics are cached either way.
+    CACHE_CLEAN_NIGHT: bool = True
+
     # Epoch length in seconds (30 for humans, 4 for mouse)
     DEFAULT_EPOCH_LENGTH_SEC: float = 30.0
 
@@ -145,6 +170,19 @@ class BasePhysioDataset(Dataset):
     #: variant reads different annotations of the same signals.
     LABELS_CACHE_NAME: Optional[str] = None
 
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        # cache-only mode (physioex.data.cache_v2.cache_only): raw hooks of every subclass raise,
+        # an overridden get_splits is served from the v2 index
+        from physioex.data.cache_v2.cache_only import install_guards
+
+        install_guards(cls)
+
+    @property
+    def cache_only(self) -> bool:
+        """True when the dataset reads only the v2 cache (no raw access)."""
+        return bool(self.__dict__.get("_cache_only", False))
+
     @property
     def cache_name(self) -> str:
         """Directory name of the header and signal cache."""
@@ -154,6 +192,24 @@ class BasePhysioDataset(Dataset):
     def labels_cache_name(self) -> str:
         """Directory name of the label and event cache."""
         return self.LABELS_CACHE_NAME or self.cache_name
+
+    @property
+    def clean_night_cache_name(self) -> str:
+        """Directory name of the cleaned night (``NIGHT_<tag>`` and its outputs).
+
+        Keyed on the class attributes, not on the overridable properties: variants that set ``CACHE_NAME``
+        (site, group or cohort filters of one release) share the night of that cache; aliases that only
+        override the ``cache_name`` property (e.g. the ``*_wear`` / ``*_wearwin`` readers of downstream
+        repos) keep ``DATASET_NAME`` and so read the night of the dataset they extend. A plain dataset uses
+        ``DATASET_NAME``, as before.
+
+        Known issue: the night window comes from the labels, so a variant on other annotations
+        (``LABELS_CACHE_NAME``, e.g. ``hsp_challenge`` caisr) should have its own night. It does not, on
+        purpose: the processed clean channels are still keyed by ``cache_name``, so splitting only the night
+        would re-clean every night into a new folder while still reading the old channels. Split both
+        together, or neither.
+        """
+        return self.CACHE_NAME or self.DATASET_NAME
 
     def __init__(
         self,
@@ -172,9 +228,16 @@ class BasePhysioDataset(Dataset):
         skip_subjects_without_channels: bool = True,
         stage_map: Optional[Dict] = None,
         trim_excess_wake: bool = True,
+        trim_mode: str = "excess_wake",
         memmap_cache_size: int = 1000,
+        cache_only: bool = False,
     ):
         super().__init__()
+        from physioex.data.cache_v2 import cache_only as _v2co
+
+        cache_only = bool(cache_only) or _v2co.env_cache_only()
+        if root is None and cache_only:
+            root = _v2co.NO_RAW_ROOT
         if root is None:
             raise TypeError(
                 f"{self.__class__.__name__}.__init__() missing required argument: 'root'. "
@@ -206,6 +269,17 @@ class BasePhysioDataset(Dataset):
         # If True (default), excess pre-/post-sleep wake epochs are marked as -1
         # so they are ignored by the loss without being dropped from the index.
         self.trim_excess_wake = bool(trim_excess_wake)
+        # "excess_wake" (default): only the rule above. "main_period": keep the
+        # main sleep period (``_main_sleep_period``): labels outside it become -1
+        # and sequence windows whose centre falls outside it leave the index.
+        # Meant for recordings with naps or 18-20 h of wake (DCSM).
+        if trim_mode not in ("excess_wake", "main_period"):
+            raise ValueError(
+                f"trim_mode must be 'excess_wake' or 'main_period'; got {trim_mode!r}"
+            )
+        self.trim_mode = trim_mode
+        self._main_period: Dict[str, Tuple[int, int]] = {}
+        self._window_offset: Dict[str, int] = {}
         # When False, all disk I/O for headers, labels, and signals is bypassed.
         # Data is computed on-the-fly and returned in-memory without reading or
         # writing to the cache directory.
@@ -230,11 +304,22 @@ class BasePhysioDataset(Dataset):
         # modality names or physical channel strings; resolution is attempted
         # first by modality/request, then by physical name after channel
         # resolution.
-        self._pipelines_spec = self._normalize_pipelines(pipelines)
+        self._pipelines_spec = self._normalize_pipelines(
+            _v2co.resolve_pipelines(pipelines, cache_only)
+        )
+
+        # Cache-only mode: everything from the v2 cache, nothing from the raw or the v1 cache
+        self._cache_only = cache_only
+        if cache_only:
+            self.cache_enabled = False
+            self._v2 = _v2co.open_for(self)
 
         # Discover subjects
-        self._subjects: List[SubjectSpec] = self._list_subjects()
-        if subset is not None:
+        if cache_only:
+            self._subjects: List[SubjectSpec] = _v2co.list_subjects(self)
+        else:
+            self._subjects: List[SubjectSpec] = self._list_subjects()
+        if subset is not None and not cache_only:
             self._subjects = self._filter_subset(self._subjects, subset)
 
         if not self._subjects:
@@ -250,6 +335,11 @@ class BasePhysioDataset(Dataset):
         self._compiled_pipelines: Dict[Tuple[str, float, str], CompiledPipeline] = {}
         # Per-subject label arrays (loaded lazily)
         self._n_epochs: Dict[str, int] = {}
+
+        # Clean channels (EEG_clean, ...): recipe resolved per subject, last nights cleaned kept in memory
+        self._clean: Dict[str, ResolvedMontage] = {}
+        self._clean_memo: "OrderedDict[str, CleanNight]" = OrderedDict()
+        self._night_cleaner: Optional[NightCleaner] = None
 
         self._init_headers_and_resolution()
 
@@ -275,14 +365,24 @@ class BasePhysioDataset(Dataset):
         metadata."""
         return probe_edf_header(spec.edf_path)
 
+    def _open_edf(self, spec: SubjectSpec):
+        """Open the subject's EDF (pyedflib on :func:`edf_open_path`).
+
+        Every EDF read of the pipeline (header, channels, clean inputs,
+        cardiorespiratory channels) goes through here, so a dataset whose files
+        need another reader (e.g. :class:`~physioex.data.readers.edf.GapAwareEdfReader`
+        for ``EDF+D``) overrides this one method.
+        """
+        import pyedflib
+
+        return pyedflib.EdfReader(str(edf_open_path(spec.edf_path)))
+
     def _read_subject_channel(
         self, spec: SubjectSpec, resolved: ResolvedChannel
     ) -> Tuple[np.ndarray, float]:
         """Default: open EDF via pyedflib and read the channel.  Override for
         non-EDF formats."""
-        import pyedflib
-
-        with pyedflib.EdfReader(str(edf_open_path(spec.edf_path))) as f:
+        with self._open_edf(spec) as f:
             return read_channel(f, resolved)
 
     def _channel_header(self, spec: SubjectSpec, resolved: ResolvedChannel) -> Dict:
@@ -296,13 +396,11 @@ class BasePhysioDataset(Dataset):
         header-aware steps (``PhysicalScale``) degrade to passthrough with
         a warning.
         """
-        import pyedflib
-
         indices = resolved._indices
         if not indices:
             return {}
         try:
-            with pyedflib.EdfReader(str(edf_open_path(spec.edf_path))) as f:
+            with self._open_edf(spec) as f:
                 if resolved.is_differential:
                     if len(indices) != 2:
                         return {}
@@ -464,6 +562,7 @@ class BasePhysioDataset(Dataset):
                     header.channel_fs,
                     preferences=self._channel_preferences_for(spec),
                     allow_missing=True,
+                    signal_index=header_signal_index(header),
                 )
         else:
             requests = list(channels)
@@ -473,6 +572,7 @@ class BasePhysioDataset(Dataset):
                 header.channel_fs,
                 preferences=self._channel_preferences_for(spec),
                 allow_missing=True,
+                signal_index=header_signal_index(header),
             )
         out: Dict[str, RawChannel] = OrderedDict()
         for req, rc in zip(requests, resolved):
@@ -483,7 +583,7 @@ class BasePhysioDataset(Dataset):
             name = "-".join(map(str, phys)) if isinstance(phys, tuple) else str(phys)
             unit = _reported_unit(
                 header.channel_units.get(
-                    header.available_channels[rc._indices[0]] if rc._indices else "", ""
+                    header.label_of(rc._indices[0]) if rc._indices else "", ""
                 )
             )
             out[name] = RawChannel(
@@ -625,6 +725,39 @@ class BasePhysioDataset(Dataset):
 
         return labels
 
+    @staticmethod
+    def _main_sleep_period(
+        labels: np.ndarray,
+        max_gap: int = 120,
+        margin: int = 60,
+        wake_value: int = 0,
+    ) -> Tuple[int, int]:
+        """Epoch range ``[lo, hi)`` of the main sleep period.
+
+        Sleep epochs (scored, not wake) are grouped into blocks split by runs
+        of more than *max_gap* epochs without sleep; the block with the most
+        sleep epochs is kept and widened by *margin* epochs on each side.
+        Naps and long wake stretches far from the night fall outside.
+
+        Args:
+            labels: 1D integer array with values in ``{-1, 0, 1, 2, 3, 4}``.
+            max_gap: largest run of non-sleep epochs inside one block (default
+                120 = 1 h).
+            margin: epochs kept before and after the block (default 60 = 30 min).
+            wake_value: the label integer for Wake (default ``0``).
+        Returns:
+            ``(lo, hi)``; ``(0, len(labels))`` when nothing is scored as sleep.
+        """
+        labels = np.asarray(labels)
+        n = int(labels.shape[0])
+        sleep = np.where((labels != wake_value) & (labels >= 0))[0]
+        if len(sleep) == 0:
+            return 0, n
+        cuts = np.where(np.diff(sleep) > max_gap)[0]
+        blocks = np.split(sleep, cuts + 1)
+        best = max(blocks, key=len)
+        return max(0, int(best[0]) - margin), min(n, int(best[-1]) + 1 + margin)
+
     def _get_labels(self, spec: SubjectSpec) -> np.ndarray:
         """Return labels for a subject with all runtime transforms applied.
 
@@ -634,8 +767,19 @@ class BasePhysioDataset(Dataset):
         if spec.subject_id in self._labels_cache:
             return self._labels_cache[spec.subject_id]
         labels = self._load_or_compute_labels(spec)
+        if self.trim_mode == "main_period":
+            lo, hi = self._main_sleep_period(labels)
+            self._main_period[spec.subject_id] = (lo, hi)
+            labels = np.asarray(labels, dtype=np.int16).copy()
+            labels[:lo] = -1
+            labels[hi:] = -1
         if self.trim_excess_wake:
-            labels = self._trim_excess_wake(labels)
+            if self.cache_only:  # anchored on the whole-night non-wake span, as v1
+                from physioex.data.cache_v2 import cache_only as _v2co
+
+                labels = _v2co.trim_excess_wake(self, spec, labels)
+            else:
+                labels = self._trim_excess_wake(labels)
         self._labels_cache[spec.subject_id] = labels
         return labels
 
@@ -649,6 +793,10 @@ class BasePhysioDataset(Dataset):
 
     def _load_or_compute_events(self, spec: SubjectSpec) -> List[SleepEvent]:
         """Load events from cache or parse from source."""
+        if self.cache_only:
+            from physioex.data.cache_v2 import cache_only as _v2co
+
+            return _v2co.events(self, spec)
         if spec.subject_id in self._events_cache:
             return self._events_cache[spec.subject_id]
         if self.cache_enabled:
@@ -665,7 +813,8 @@ class BasePhysioDataset(Dataset):
                 except Exception:
                     pass
         events = self._read_subject_events(spec)
-        if self.cache_enabled and events:
+        # An empty list is cached too: "no events" is an answer, not a miss to re-read from raw.
+        if self.cache_enabled:
             try:
                 self.cache.save_json(
                     self.cache.events_path(self.labels_cache_name, spec.subject_id),
@@ -697,6 +846,10 @@ class BasePhysioDataset(Dataset):
         if header is not None:
             meta.update({k: v for k, v in header.patient_meta.items() if v is not None})
         meta.update(spec.external_meta)
+        if spec.subject_id in self._clean:
+            meta["clean_level"] = self._clean[spec.subject_id].level
+        elif self.cache_only:
+            meta["clean_level"] = self._v2.clean_level(spec.subject_id)
         return meta
 
     def get_all_subject_metadata(self) -> Dict[str, Dict[str, Any]]:
@@ -766,12 +919,230 @@ class BasePhysioDataset(Dataset):
             and resolved.physical in self._pipelines_spec
         ):
             return self._pipelines_spec[resolved.physical]
+        if (
+            resolved.request in CLEAN_CHANNELS
+            and resolved.request in self._pipelines_spec
+        ):
+            return self._pipelines_spec[resolved.request]
         if resolved.modality and resolved.modality in self._pipelines_spec:
             return self._pipelines_spec[resolved.modality]
         if "__default__" in self._pipelines_spec:
             return self._pipelines_spec["__default__"]
         # Fall back to identity if no explicit default was provided
         return PreprocessingPipeline([Identity()])
+
+    # ------------------------------------------------------------------
+    # Clean channels (physioex.data.cleaning)
+    # ------------------------------------------------------------------
+
+    @property
+    def night_cleaner(self) -> Optional[NightCleaner]:
+        """The NightCleaner built from ``CLEAN_MONTAGE`` (None if the dataset has no recipe)."""
+        if self._night_cleaner is None and self.CLEAN_MONTAGE is not None:
+            self._night_cleaner = NightCleaner(self.CLEAN_MONTAGE)
+        return self._night_cleaner
+
+    def _resolve_clean(
+        self, spec: SubjectSpec, header: EDFHeader, name: str
+    ) -> Optional[ResolvedChannel]:
+        """Resolve a clean channel request; None (zero-filled) when the recipe cannot produce it."""
+        cleaner = self.night_cleaner
+        if cleaner is None:
+            return None
+        rm = self._clean.get(spec.subject_id)
+        if rm is None:
+            rm = resolve_montage(
+                self.CLEAN_MONTAGE,
+                header.available_channels,
+                header.channel_fs,
+                signal_index=header_signal_index(header),
+            )
+            self._clean[spec.subject_id] = rm
+        if rm.level == "missing":
+            return None
+        d = rm.derivations
+        chin_fs = d["chin"].fs if d["chin"] is not None else None
+        fs = {
+            "EEG_clean": cleaner.fs,
+            "EOG_clean": cleaner.fs,
+            "EMG_clean": chin_fs if chin_fs and chin_fs >= 25 else None,
+            "EMG_ENV_clean": (
+                None
+                if chin_fs is None
+                else cleaner.env_fs
+                if chin_fs >= 25
+                else chin_fs
+            ),
+            "LEG_L_clean": d["leg_l"].fs if d["leg_l"] is not None else None,
+            "LEG_R_clean": d["leg_r"].fs if d["leg_r"] is not None else None,
+        }[name]
+        if fs is None or (name.startswith("LEG") and 0.45 * fs <= 11.0):
+            return None
+        # The envelope is not a signal: no modality, so an EMG pipeline never band-passes it.
+        modality = {"EEG": "EEG", "EOG": "EOG", "EMG_ENV": None}.get(
+            name.rsplit("_", 1)[0], "EMG"
+        )
+        tag = cleaner.spec().split(":")[1]
+        return ResolvedChannel(
+            request=name,
+            physical=f"{name}_{tag}",
+            modality=modality,
+            fs_in=float(fs),
+            is_differential=False,
+        )
+
+    def _read_clean_inputs(self, spec: SubjectSpec, rm: ResolvedMontage):
+        """Read every derivation of the recipe through the dataset reader (µV, native rate)."""
+        self._raise_if_cache_only(spec, "raw access (clean inputs)")
+
+        def read(d):
+            xs = []
+            for lab, w, j in d.terms:
+                rc = ResolvedChannel(
+                    request=lab,
+                    physical=lab,
+                    modality=None,
+                    fs_in=d.fs,
+                    is_differential=False,
+                    _indices=(j,),
+                )
+                x, _ = self._read_subject_channel(spec, rc)
+                xs.append(w * np.asarray(x, dtype=np.float64))
+            n = min(len(x) for x in xs)
+            return np.sum([x[:n] for x in xs], axis=0), d.fs
+
+        sig = {o: read(d) for o, d in rm.derivations.items() if d is not None}
+        extra = {k: read(d) for k, d in rm.extra.items()}
+        return sig, extra
+
+    def _clean_night(self, spec: SubjectSpec) -> CleanNight:
+        """Clean a night once: all outputs together, in memory and (if enabled) in the disk cache."""
+        self._raise_if_cache_only(spec, "raw access (clean night)")
+        sid = spec.subject_id
+        if sid in self._clean_memo:
+            self._clean_memo.move_to_end(sid)
+            return self._clean_memo[sid]
+        cleaner = self.night_cleaner
+        tag = cleaner.spec().split(":")[1]
+        night = None
+        if self.cache_enabled:
+            mpath = self.cache.signal_meta_path(
+                self.clean_night_cache_name, sid, f"NIGHT_{tag}", "night"
+            )
+            meta = self.cache.load_json(mpath) if mpath.exists() else None
+            if meta is not None and meta.get("outputs"):
+                try:
+                    outs = {}
+                    for name, fs in meta["outputs"].items():
+                        arr, _ = self.cache.load_memmap(
+                            self.cache.signal_path(
+                                self.clean_night_cache_name,
+                                sid,
+                                f"{name}_{tag}",
+                                "night",
+                            )
+                        )
+                        outs[name] = (np.asarray(arr, dtype=np.float64), float(fs))
+                    night = CleanNight(outs, meta["level"], meta["diagnostics"])
+                except Exception as exc:
+                    logger.warning(f"Corrupt clean-night cache for {sid}: {exc}")
+        if night is None:
+            rm = self._clean[sid]
+            sig, extra = self._read_clean_inputs(spec, rm)
+            # label-free: only the night window (lights-off/on, else scoring bounds) is used
+            night = cleaner.clean(
+                sig, extra, level=rm.level, window=self._night_window(spec)
+            )
+            night.diagnostics["resolved"] = {
+                o: (d.label if d else None) for o, d in rm.derivations.items()
+            }
+            night.diagnostics["level_reasons"] = rm.reasons
+            if self.cache_enabled:
+                try:
+                    for name, (x, fs) in (
+                        night.outputs.items() if self.CACHE_CLEAN_NIGHT else ()
+                    ):
+                        self.cache.atomic_save_array(
+                            self.cache.signal_path(
+                                self.clean_night_cache_name,
+                                sid,
+                                f"{name}_{tag}",
+                                "night",
+                            ),
+                            np.asarray(x, dtype=np.float32),
+                            {"fs": fs, "cleaner": cleaner.spec()},
+                        )
+                    self.cache.save_json(
+                        mpath,
+                        {
+                            "outputs": {k: v[1] for k, v in night.outputs.items()}
+                            if self.CACHE_CLEAN_NIGHT
+                            else {},
+                            "level": night.level,
+                            "diagnostics": night.diagnostics,
+                            "cleaner": cleaner.spec(),
+                        },
+                    )
+                except Exception as exc:
+                    logger.warning(f"Could not cache the clean night of {sid}: {exc}")
+        self._clean_memo[sid] = night
+        if len(self._clean_memo) > 2:
+            self._clean_memo.popitem(last=False)
+        return night
+
+    def _lights_off_on(
+        self, spec: SubjectSpec
+    ) -> Tuple[Optional[float], Optional[float]]:
+        """Lights-off and lights-on in seconds from the recording start (None if not recorded).
+
+        Override in datasets whose annotations carry the markers.
+        """
+        return None, None
+
+    def _night_window(self, spec: SubjectSpec) -> Optional[Tuple[float, float]]:
+        """Seconds of the recording that make up the night, for the clean channels.
+
+        Lights-off/on where recorded, otherwise the scoring window (first to last
+        scored epoch, whatever the stage); then cut to ``NIGHT_MARGIN_SEC`` before
+        the first and after the last sleep epoch, because many recordings score
+        hours of wake before lights-off and after waking (MrOS, DCSM, Sleep-EDF).
+        Only the bounds come from the stages: the cleaning inside the window is
+        the same for every night. None if no bound is available.
+        """
+        if self.cache_only:
+            from physioex.data.cache_v2 import cache_only as _v2co
+
+            return _v2co.night_window(self, spec)
+        off, on = self._lights_off_on(spec)
+        try:
+            labels = np.asarray(self._load_or_compute_labels(spec))
+        except Exception:  # noqa: BLE001
+            labels = np.array([], dtype=int)
+        scored, sleep = np.where(labels >= 0)[0], np.where(labels > 0)[0]
+        ep = float(self.epoch_length_sec)
+        if len(scored):
+            off = scored[0] * ep if off is None else off
+            on = (scored[-1] + 1) * ep if on is None else on
+        if off is None or on is None or on <= off:
+            return None
+        if len(sleep):
+            lo = sleep[0] * ep - self.NIGHT_MARGIN_SEC
+            hi = (sleep[-1] + 1) * ep + self.NIGHT_MARGIN_SEC
+            if min(on, hi) > max(off, lo):
+                off, on = max(off, lo), min(on, hi)
+        return float(off), float(on)
+
+    def get_clean_diagnostics(self, subject_id: str) -> Dict[str, Any]:
+        """Level and diagnostics of the clean channels of a subject (cleans the night if needed)."""
+        if self.cache_only:
+            from physioex.data.cache_v2 import cache_only as _v2co
+
+            return _v2co.clean_diagnostics(self, subject_id)
+        spec = next(s for s in self._subjects if s.subject_id == subject_id)
+        if subject_id not in self._clean:
+            raise KeyError(f"{subject_id!r}: no clean channel was requested")
+        night = self._clean_night(spec)
+        return {"level": night.level, **night.diagnostics}
 
     # ------------------------------------------------------------------
     # Internal: headers, resolution, cache compilation
@@ -781,6 +1152,10 @@ class BasePhysioDataset(Dataset):
         """Return the EDF header for a subject, using on-disk cache when
         valid.  When ``self.cache_enabled`` is False, the header is always
         probed from the source file and no disk I/O is performed."""
+        if self.cache_only:
+            from physioex.data.readers.edf import EDFHeader as _H
+
+            return _H.from_dict(self._v2.header(spec.subject_id))
         stale_header = None
         if self.cache_enabled:
             hpath = self.cache.header_path(self.cache_name, spec.subject_id)
@@ -799,10 +1174,20 @@ class BasePhysioDataset(Dataset):
                             or abs(float(cached.get("source_mtime", 0)) - src_mtime)
                             < 1e-3
                         ):
-                            if "start_sec" in cached:
+                            if (
+                                "start_sec" in cached
+                                and "dead_channels" in cached
+                                and (
+                                    not cached["dead_channels"]
+                                    or "signal_index" in cached
+                                )
+                            ):
                                 return EDFHeader.from_dict(cached)
                             # Written before ``start_sec`` existed (label readers such as STAGES need it
-                            # to align the hypnogram to the EDF start): probe the header again.
+                            # to align the hypnogram to the EDF start) or before dead channels were left
+                            # out of ``available_channels``, or a header with dead channels written
+                            # before ``signal_index`` existed (its positions are not EDF signal
+                            # indices): probe the header again.
                             stale_header = cached
                     except Exception:
                         pass
@@ -813,7 +1198,7 @@ class BasePhysioDataset(Dataset):
             if stale_header is None:
                 raise
             logger.warning(
-                f"[{self.DATASET_NAME}] {spec.subject_id}: cached header predates the 'start_sec' field and "
+                f"[{self.DATASET_NAME}] {spec.subject_id}: cached header predates the 'start_sec'/'dead_channels' fields and "
                 f"cannot be refreshed ({type(exc).__name__}: {exc}); using the cached header"
             )
             return EDFHeader.from_dict(stale_header)
@@ -841,6 +1226,10 @@ class BasePhysioDataset(Dataset):
         zeros). Only genuinely corrupt EDFs (header unreadable) are skipped
         when ``skip_corrupt=True``.
         """
+        if self.cache_only:
+            from physioex.data.cache_v2 import cache_only as _v2co
+
+            return _v2co.init_headers_and_resolution(self)
         # Phase 1: probe all headers
         kept = []
         for spec in self._subjects:
@@ -879,13 +1268,27 @@ class BasePhysioDataset(Dataset):
         for spec in self._subjects:
             header = self._headers[spec.subject_id]
 
-            resolved = resolve_channels(
-                self.channels,
-                header.available_channels,
-                header.channel_fs,
-                preferences=self._channel_preferences_for(spec),
-                allow_missing=True,
+            # Clean channels are resolved through CLEAN_MONTAGE, all the others exactly as before.
+            is_clean = [
+                isinstance(ch, str) and ch in CLEAN_CHANNELS for ch in self.channels
+            ]
+            others = [ch for ch, c in zip(self.channels, is_clean) if not c]
+            resolved_others = iter(
+                resolve_channels(
+                    others,
+                    header.available_channels,
+                    header.channel_fs,
+                    preferences=self._channel_preferences_for(spec),
+                    allow_missing=True,
+                    signal_index=header_signal_index(header),
+                )
+                if others or not any(is_clean)
+                else []
             )
+            resolved = [
+                self._resolve_clean(spec, header, ch) if c else next(resolved_others)
+                for ch, c in zip(self.channels, is_clean)
+            ]
 
             # Log missing channels (informational, not fatal)
             missing = [self.channels[i] for i, rc in enumerate(resolved) if rc is None]
@@ -914,6 +1317,10 @@ class BasePhysioDataset(Dataset):
         When ``self.cache_enabled`` is False, always computes labels from the
         source and returns them in-memory without any disk read or write.
         """
+        if self.cache_only:
+            from physioex.data.cache_v2 import cache_only as _v2co
+
+            return _v2co.labels(self, spec)
         if self.cache_enabled:
             lp = self.cache.labels_path(self.labels_cache_name, spec.subject_id)
             lmeta = self.cache.labels_meta_path(self.labels_cache_name, spec.subject_id)
@@ -1016,6 +1423,10 @@ class BasePhysioDataset(Dataset):
         When ``self.cache_enabled`` is False, always computes the signal from
         the source and returns it in-memory (float32) without any disk I/O.
         """
+        if self.cache_only:
+            from physioex.data.cache_v2 import cache_only as _v2co
+
+            return _v2co.channel(self, spec, resolved)
         pipeline = self._pipeline_for_channel(resolved)
         pipeline_hash = pipeline.hash()
 
@@ -1065,8 +1476,11 @@ class BasePhysioDataset(Dataset):
             compiled = pipeline.compile(fs_in, header=header)
             self._compiled_pipelines[compile_key] = compiled
 
-        # Read raw signal
-        raw, fs = self._read_subject_channel(spec, resolved)
+        # Read raw signal (clean channels: the cleaned night)
+        if resolved.request in CLEAN_CHANNELS:
+            raw, fs = self._clean_night(spec).outputs[resolved.request]
+        else:
+            raw, fs = self._read_subject_channel(spec, resolved)
 
         # Epoch the signal and run through the pipeline
         processed = self._epoch_and_run_pipeline(raw, fs, compiled, resolved)
@@ -1101,6 +1515,17 @@ class BasePhysioDataset(Dataset):
         else:
             # Return in-memory array directly (float32, not cast to cache dtype)
             return processed.astype(np.float32)
+
+    def _raise_if_cache_only(self, spec: Optional[SubjectSpec], item: str) -> None:
+        if self.cache_only:
+            from physioex.data.cache_v2.reader import CacheOnlyError
+
+            raise CacheOnlyError(
+                self.DATASET_NAME,
+                getattr(spec, "subject_id", None),
+                item,
+                "the dataset is in cache-only mode",
+            )
 
     def close(self) -> None:
         """Explicitly close all open memmap file handles.
@@ -1224,6 +1649,8 @@ class BasePhysioDataset(Dataset):
             try:
                 labels = self._get_labels(spec)
             except Exception as exc:
+                if self.cache_only:
+                    raise  # never drop a subject silently in cache-only mode
                 if self.skip_corrupt:
                     warnings.warn(
                         f"[{self.DATASET_NAME}] Cannot read labels for "
@@ -1236,6 +1663,7 @@ class BasePhysioDataset(Dataset):
             n_from_header = (
                 int(header.duration_sec // self.epoch_length_sec)
                 if header is not None
+                and not self.cache_only  # cache-only: window = labels
                 else 0
             )
             n_from_labels = int(labels.shape[0])
@@ -1277,7 +1705,15 @@ class BasePhysioDataset(Dataset):
         running = 0
         for spec in self._subjects:
             n = self._n_epochs[spec.subject_id]
-            if self.sequence_length > 0:
+            if self.sequence_length > 0 and spec.subject_id in self._main_period:
+                # Windows whose centre lies in the main sleep period only.
+                lo, hi = self._main_period[spec.subject_id]
+                half = self.sequence_length // 2
+                first = min(max(0, lo - half), n - self.sequence_length)
+                last = max(first, min(n - self.sequence_length, hi - 1 - half))
+                self._window_offset[spec.subject_id] = first
+                count = last - first + 1
+            elif self.sequence_length > 0:
                 count = n - self.sequence_length + 1
             else:
                 count = 1  # one recording per subject
@@ -1290,7 +1726,7 @@ class BasePhysioDataset(Dataset):
         for sid, start, end in self._subject_ranges:
             if start <= idx < end:
                 spec = next(s for s in self._subjects if s.subject_id == sid)
-                return spec, idx - start
+                return spec, idx - start + self._window_offset.get(sid, 0)
         raise IndexError(f"Flat index {idx} not in any subject range")
 
     def _subject_ids_to_flat_indices(self, ids: List[str]) -> List[int]:
@@ -1434,6 +1870,8 @@ class BasePhysioDataset(Dataset):
                     if meta:
                         fs_out = meta.get("fs_out")
 
+            if fs_out is None and self.cache_only:
+                fs_out = rc.fs_in  # the stored (post-pipeline) rate of the v2 shard
             # Only compile if not found in cache metadata
             if fs_out is None:
                 compile_key = (pipeline.hash(), rc.fs_in, spec.subject_id)
@@ -1461,9 +1899,7 @@ class BasePhysioDataset(Dataset):
                 "is_differential": rc.is_differential,
                 "unit": _reported_unit(
                     header.channel_units.get(
-                        header.available_channels[rc._indices[0]]
-                        if rc._indices
-                        else "",
+                        header.label_of(rc._indices[0]) if rc._indices else "",
                         "",
                     )
                 ),
@@ -1566,3 +2002,12 @@ class BasePhysioDataset(Dataset):
             "recording_length": max_len,
             "events": events_slice,
         }
+
+
+def _install_base_guards() -> None:
+    from physioex.data.cache_v2.cache_only import install_guards
+
+    install_guards(BasePhysioDataset)
+
+
+_install_base_guards()

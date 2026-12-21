@@ -23,14 +23,14 @@ def default_canonizers(model=None) -> List:
     """Return the default canonizer list for a PhysioEx model.
 
     Currently merges sequential ``BatchNorm`` layers into their neighbouring
-    linear / convolution modules — needed by e.g. ``tinysleepnet``,
-    ``sleepfm`` and ``tfc``.  Models without BatchNorm are unaffected (the
+    linear / convolution modules — needed by e.g. ``tinysleepnet``.
+    Models without BatchNorm are unaffected (the
     canonizer simply finds nothing to merge).
 
     Args:
         model: unused for now; accepted so callers can pass the model and we
-            can later dispatch model-specific canonizers (e.g. GroupNorm in
-            ``neurolm`` or the ``protosleepnet`` prototype head).
+            can later dispatch model-specific canonizers (e.g. GroupNorm layers
+            or the ``protosleepnet`` prototype head).
     """
     from zennit.canonizers import SequentialMergeBatchNorm
 
