@@ -32,6 +32,14 @@ its own. physioex never imports a model package. (The entries under "Unreleased"
   loop, unchanged. `multidevicetrainer.Trainer` runs recipes on one device.
 - Documentation: Models page, "Bring your own model" tutorial.
 
+- Cache v2 profile `eeg_multi` (`v2/<key>/eeg_multi/`, `docs/CACHE_V2_SPEC.md` §4.2): every EEG
+  derivation of the recording under its 10-20 name (`C4-M1`), raw µV at native rate capped at 256 Hz
+  (`resample_night` above it), with the subjects, windows, labels and splits of the `clean` profile of
+  the same key. Built per dataset with `python -m physioex.data.cache_v2.build --profile eeg_multi`;
+  `--dry-run` prints the size estimate. Provenance has a profile spec hash and a `channel_spec` hash
+  per derivation. The derivation table moved from `physioex.models.foundation_datasets` (which
+  re-exports it) to `physioex.data.cache_v2.profiles.eeg_multi_channels`.
+
 ### Changed
 - `physioex.data.cache_v2.resample_night` is the canonical model-input resampler and now matches the
   v1 resampler the model zoo was trained with bit for bit: `resample_poly` in float32 with ratio
@@ -60,6 +68,26 @@ its own. physioex never imports a model package. (The entries under "Unreleased"
 ## Unreleased
 
 ### Added
+- `RASPDataset(site=...)` (`rasp`): NSRR Retrospective Analysis of Sleep in Pediatric populations, the three
+  sites with a hypnogram as separate units (`site="nih" | "bch" | "nyu"` -> `rasp_nih`, `rasp_bch`,
+  `rasp_nyu`). Metadata from the dataset CSV (rows joined on the EDF stem with the known spelling
+  differences removed); NIH splits keep all nights of a child together. Stage rows from the Luna `.annot`
+  files in elapsed seconds (`NR`, `?`, `N_A` unscored, off-grid rows dropped); the stage grid phase is
+  measured per night so the signal is not shifted. The 90 NIH EEG-only recordings are listed only with
+  `eeg_only=True` (C4 or C3 as recorded, F7-F8 as horizontal EOG stand-in, clean level `poor`). Two
+  recordings excluded by default (a 0.9 h recording, a night scored Wake / N3 only). Channels that are flat
+  or pinned at the digital rails all night are dead, so the first live candidate wins (BCH PPG: `PWAVE`).
+  Foundation-model configs `rasp_<site>`.
+- `physioex.data.readers.edf.GapAwareEdfReader` / `open_edf` / `edf_is_discontinuous`: EDF+D files read with
+  every data record at its own onset (gaps as zeros, `gaps_sec`), a pyedflib-compatible reader; equal to
+  pyedflib on contiguous files. `flat_channel_labels`: signals flat (or at the digital rails) in most of 12
+  one-minute windows. `probe_edf_header(opener=...)` and `NightCleaner.read/clean_edf(opener=...)` take the
+  dataset's reader.
+- `BasePhysioDataset._open_edf(spec)`: one hook for every EDF read of a dataset (header, raw channels,
+  clean inputs, cardiorespiratory channels); default unchanged (`pyedflib` on `edf_open_path`).
+- `physioex.data.readers.annotations.parse_luna_annot_seconds` / `luna_annot_stage_phase` /
+  `LUNA_ANNOT_SECONDS_STAGE_MAP`: Luna `.annot` stage rows with onsets in seconds from the recording start,
+  placed on a 30 s grid with a measured phase.
 - `CHATDataset(visit=...)`: NSRR Childhood Adenotonsillectomy Trial, one unit per session group
   (`visit="baseline" | "followup" | "nonrandomized"` -> `chat_baseline`, `chat_followup`,
   `chat_nonrandomized`; `visit=None` reads all three). Reads the per-group `edfs/<group>/` layout of the

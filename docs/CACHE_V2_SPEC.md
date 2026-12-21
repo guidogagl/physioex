@@ -164,6 +164,45 @@ profile stale through `cleaner_spec`.
 - `check_cache_compat` with an index that has no `channel_spec` raises `CacheNotIndexedError`,
   whose message gives the reindex command.
 
+### 4.2 Profile `eeg_multi` (every EEG derivation, physioex >= 2.2)
+
+The input of the foundation models: all EEG derivations of the recording, under 10-20 names, at
+native rate. Built on demand, one dataset at a time, never for the whole corpus:
+
+```bash
+python -m physioex.data.cache_v2.build --dataset dcsm --profile eeg_multi --dry-run
+python -m physioex.data.cache_v2.build --dataset dcsm --profile eeg_multi --workers 8 --max-gb 45
+```
+
+- **Folder**: `v2/<key>/eeg_multi/`, a stable profile name next to `clean/`. The `clean` profile
+  of the same key must exist.
+- **Channels**: the derivations listed for the dataset in
+  `physioex/data/cache_v2/profiles/eeg_multi_channels.py` (the table that was
+  `physioex.models.foundation_datasets`), resolved per recording through the dataset class. Each
+  is stored as `<electrode>-<reference>` (`C4-M1`, `Fpz-Cz`, `C3-CLE`; the electrode alone when the
+  label declares no reference). The names match `^[A-Z][A-Za-z0-9]*(-[A-Z][A-Za-z0-9]*)?$` and are
+  valid only in this profile; the `clean` channels of §3 are refused here, and derivation names are
+  refused in every other profile. Two requests resolving to the same derivation keep one copy.
+- **Signal**: the raw derivation in µV as `BasePhysioDataset._read_subject_channel` returns it: no
+  filter, no scaling, no source separation, no cleaner. A derivation above 256 Hz is resampled to
+  256 Hz with `resample_night` (`resample_poly`, ratio `limit_denominator(4096)`, float32); at or
+  below 256 Hz the native rate is kept. Non-finite samples become 0 and magnitudes above 65504 are
+  clipped to the float16 range; both counts are in the entry.
+- **Rows**: subjects, exclusions, `window` (`rec_first_epoch`, `n_epochs`, `window_s`), labels,
+  `nonwake_span` and splits are copied from the `clean` index, so a night joins across the two
+  profiles by subject id and row. A subject with no resolved derivation is excluded `no_signal:...`.
+  Events stay in `clean` (`events.jsonl` holds empty lists).
+- **Entry**: `eeg_multi: {<name>: {label, electrode, reference, fs_native, n_nonfinite,
+  n_clipped}}` per kept subject.
+- **Provenance**: `profile_spec` (`em1:<16 hex>` of the recipe), `eeg_multi` (the recipe: units,
+  `fs_cap`, resampler, dtype, `epoch_sec`, `night_margin_sec`), `clean_ref` (the `cleaner_spec`,
+  `created_utc` and labels hash of the `clean` index the rows came from), `cleaner_spec: null`, and
+  `channel_spec` with one `cs1:` hash per derivation (dataset key, name, electrode, reference,
+  recipe) plus `labels`, equal to the `clean` labels hash. `check_cache_compat` works per channel
+  as in §4.1.
+- **Size**: nights x derivations x fs x 30 s x 2 bytes; `--dry-run` prints it. About 100 MB per
+  night for 6 derivations at 256 Hz (DCSM: 255 nights, 6 x 256 Hz, about 38 GB).
+
 ## 5. Contents
 
 ### 5.1 The night window (physical trim)
@@ -212,6 +251,7 @@ length) kept on purpose for compatibility; changing it is deferred to the model-
 - `p-<hash12>`: any `{channel: PreprocessingPipeline}` mapping the user passes; hash over the sorted
   `(channel, source channel request, pipeline.spec())` list plus `epoch_sec` and `night_margin_sec`.
   The same writer/reader is used.
+- `eeg_multi`: every EEG derivation at native rate for the foundation models (§4.2).
 
 ### 5.4 Channel contract (profile `clean`)
 
