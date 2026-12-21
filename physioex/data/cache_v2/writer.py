@@ -76,6 +76,13 @@ logger = logging.getLogger(__name__)
 #: §5.5 flat rule thresholds.
 FLAT_STD = 1e-3
 FLAT_EPOCH_FRAC = 0.20
+#: Flat threshold in quantisation steps of the source signal (see :func:`flat_check`). Half a
+#: step: a signal confined to two neighbouring levels has std sqrt(p(1-p)) steps, below 0.5
+#: unless it splits its time exactly evenly; noise over three or more levels can exceed it.
+#: One step drops coarsely quantised belts that still carry breathing (8-bit SHHS belts).
+FLAT_LSB = 0.5
+#: Name of the flat rule, recorded in the index provenance.
+FLAT_RULE = "lsb-0.5-header+content-resp0.2-pulse2"
 #: ``excluded`` prefixes of entries that ``write_dataset(append=True)`` fills in place.
 FILLABLE_PREFIXES = ("rebuild:", "failed:")
 #: ``excluded`` prefix of a night whose every planned channel came out absent (flat or not produced).
@@ -111,6 +118,8 @@ class ChannelSignal:
     fs: float
     unscaled: Optional[np.ndarray] = None
     absent: Optional[str] = None
+    #: quantisation step of the source signal in the units of ``unscaled`` (None: unknown)
+    quantum: Optional[float] = None
 
 
 SignalLike = Union[ChannelSignal, Tuple[np.ndarray, float]]
@@ -608,6 +617,7 @@ def plan_dataset(
         "epoch_sec": ep,
         "night_margin_sec": float(ds.NIGHT_MARGIN_SEC),
         "cardioresp_spec": _cardioresp_spec(requests),
+        "flat_rule": FLAT_RULE,
         "source": "built",
     }
     if dataset_row_sec(ds) != ep:
@@ -666,10 +676,18 @@ def flat_check(
     rec_first: int,
     n_epochs: int,
     epoch_sec: float = EPOCH_SEC,
+    quantum: Optional[float] = None,
 ) -> Optional[str]:
-    """§5.5: reason string when the channel is flat (absent), else None."""
+    """§5.5: reason string when the channel is flat (absent), else None.
+
+    With ``quantum`` (the quantisation step of the source signal, in the units of ``unscaled``) a
+    std below ``FLAT_LSB`` steps is flat: the rule then no longer depends on the header range or
+    unit, only on how many recorder steps the signal moves. Without it the absolute ``FLAT_STD``
+    applies.
+    """
+    thr = FLAT_LSB * quantum if quantum is not None and quantum > 0 else FLAT_STD
     x = np.asarray(unscaled, dtype=np.float64).reshape(-1)
-    if x.size == 0 or float(np.std(x)) < FLAT_STD:
+    if x.size == 0 or float(np.std(x)) < thr:
         return "flat_night"
     sps = samples_per_epoch(fs, epoch_sec)
     lo, hi = rec_first * sps, (rec_first + n_epochs) * sps
@@ -677,7 +695,7 @@ def flat_check(
     n = w.size // sps
     if n == 0:
         return "flat_frac=1.00"
-    frac = float(np.mean(w[: n * sps].reshape(n, sps).std(axis=1) < FLAT_STD))
+    frac = float(np.mean(w[: n * sps].reshape(n, sps).std(axis=1) < thr))
     return f"flat_frac={frac:.2f}" if frac > FLAT_EPOCH_FRAC else None
 
 
@@ -759,7 +777,14 @@ def _write_subject(task) -> Dict[str, Any]:
                     f"{ch}: {x.shape[0]} signal epochs < window end {sp.rec_end_epoch} (header said more)"
                 )
             if s.unscaled is not None:
-                reason = flat_check(s.unscaled, fs, sp.rec_first_epoch, sp.n_epochs, ep)
+                reason = flat_check(
+                    s.unscaled,
+                    fs,
+                    sp.rec_first_epoch,
+                    sp.n_epochs,
+                    ep,
+                    quantum=s.quantum,
+                )
                 if reason:
                     res["absent"][ch] = reason
                     continue
