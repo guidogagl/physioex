@@ -192,7 +192,9 @@ def _merge_batchnorm(model: nn.Module):
     canonizer).  Returns the handles (keep them alive to keep the merge)."""
     has_bn = any(isinstance(m, _BATCHNORMS) for m in model.modules())
     try:
-        from zennit.canonizers import SequentialMergeBatchNorm
+        import zennit.canonizers  # noqa: F401
+
+        from physioex.explain.lrp.canonizers import merge_batchnorm_canonizer
     except ImportError:
         if has_bn:
             warnings.warn(
@@ -203,7 +205,7 @@ def _merge_batchnorm(model: nn.Module):
             )
         return []
     try:
-        return SequentialMergeBatchNorm().apply(model)
+        return merge_batchnorm_canonizer().apply(model)
     except Exception as exc:  # e.g. BatchNorm(affine=False) → zennit shape check
         warnings.warn(
             f"BatchNorm merging failed ({exc!r}); BatchNorm layers get the ε-rule",
