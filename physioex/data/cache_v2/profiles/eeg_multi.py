@@ -251,6 +251,10 @@ def plan_eeg_multi(
 
     ds = dataset
     key = v2_dataset_key(ds)
+    if not ds._subjects:
+        raise EegMultiError(
+            f"{key}: the dataset lists no subjects (raw root {ds.root!r}?)"
+        )
     if clean_root is None:
         clean_root = profile_dir(v2_root, key, DEFAULT_PROFILE)
     clean = _clean_index(Path(clean_root))
@@ -395,17 +399,16 @@ def size_report(plan: DatasetPlan) -> Dict[str, Any]:
 def build_dataset_for(name: str, **kwargs):
     """Dataset of the table entry ``name``, built with its derivation requests (raw path).
 
-    The same construction as ``FoundationEncoder.get_dataset`` without a model pipeline.
+    The construction of ``FoundationEncoder.get_dataset`` without a model pipeline, with one
+    difference: the raw root is the dataset class's own (as for the ``clean`` profile, so both
+    profiles read the same recordings), not the table's ``default_root``, which follows the
+    EEGBenchmarks layout. Pass ``root=`` to override.
     """
     from physioex.data.cache_v2.profiles.eeg_multi_channels import get_dataset_config
 
     config = get_dataset_config(name)
     mod = __import__(config.module_path, fromlist=[config.class_name])
     cls = getattr(mod, config.class_name)
-    if "root" not in kwargs and config.default_root is not None:
-        from physioex.data.base import get_data_root
-
-        kwargs["root"] = str(get_data_root() / config.default_root)
     ds_kwargs = dict(config.extra_kwargs)
     ds_kwargs.update(kwargs)
     ds_kwargs.setdefault("channels", list(config.channels))

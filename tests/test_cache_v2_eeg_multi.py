@@ -189,3 +189,12 @@ def test_clean_index_still_rejects_derivation_names(built):
     )
     assert set(SYN) == {"a", "b", "c"}
     assert clean_pipelines()  # the clean recipe is untouched by the profile
+
+
+def test_refuses_empty_dataset(tmp_path, monkeypatch):
+    (tmp_path / "raw").mkdir()
+    monkeypatch.setattr(SynMulti, "_list_subjects", lambda self: [])
+    with readonly_v1_cache():
+        ds = _multi(tmp_path)
+        with pytest.raises(EegMultiError, match="no subjects"):
+            plan_eeg_multi(ds, v2_root=tmp_path / "v2")
