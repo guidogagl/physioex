@@ -109,8 +109,9 @@ at NIH (CHAT: 0.19-0.22) and near chance at BCH and NYU (0.07, 0.06).  Age
 alone does not explain the gap (children aged 2-5: median night kappa 0.24 at
 NIH, 0.05 at BCH, 0.02 at NYU).  Per-night kappa falls with EEG amplitude
 (Spearman -0.50 at NIH, -0.44 at BCH, -0.16 at NYU) and is unrelated to the
-N3 delta AUC, as expected from a model without per-night normalisation (see
-PATS); the cause is not established for NYU.
+N3 delta AUC.  The cause is amplitude, not the labels: with each night's EEG
+rescaled to a robust standard deviation (IQR / 1.349) of 16 uV, kappa is 0.50
+/ 0.43 / 0.48 and the lag scan peaks at 0 at all three sites.
 """
 from __future__ import annotations
 

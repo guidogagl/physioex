@@ -113,7 +113,8 @@ Available from the [National Sleep Research Resource](https://sleepdata.org) aft
   recordings are excluded by default (a 0.9 h recording, a night scored Wake / N3 only; `exclude_subjects=[]`
   keeps them). Stage alignment is checked by the N3-vs-N2 delta-power AUC, which peaks at lag 0 at every site
   (0.96 / 0.90 / 0.91). Adult-trained models transfer poorly here: zero-shot SeqSleepNet kappa 0.27 / 0.07 /
-  0.06, falling with EEG amplitude (no per-night normalisation, as on PATS); the cause is not established for NYU.
+  0.06, falling with EEG amplitude; with each night rescaled to a robust standard deviation of 16 uV it scores 0.50 /
+  0.43 / 0.48, so the cause is amplitude, not the labels.
 - **HomePAP** (`hpap`). A positive-airway-pressure study with three subsets, `lab-full`, `lab-split` and
   `home`, selected with the `subset` argument.
 
