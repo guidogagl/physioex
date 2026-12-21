@@ -34,6 +34,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 import numpy as np
 
+from physioex.data.cache_v2.channel_spec import merge_on_append, plan_channel_spec
 from physioex.data.cache_v2.index import (
     SCHEMA,
     SCHEMA_VERSION,
@@ -613,6 +614,15 @@ def plan_dataset(
         provenance["row_sec"] = dataset_row_sec(ds)
     if row_origin:
         provenance["row_origin_sec"] = row_origin
+    provenance["channel_spec"] = plan_channel_spec(
+        v2_dataset_key(ds),
+        [REQUEST_TO_CHANNEL[r] for r in requests],
+        provenance,
+        cleaner=cleaner,
+        pipe_specs={
+            REQUEST_TO_CHANNEL[r]: list(pipes[r].spec()) for r in requests if r in pipes
+        },
+    )
     return DatasetPlan(
         dataset=v2_dataset_key(ds),
         profile=profile,
@@ -1066,6 +1076,20 @@ def _work(st, tasks, n_workers: int, start_method: str) -> Dict[int, Dict[str, A
     return results
 
 
+def _merged_provenance(
+    prov: Dict[str, Any], old_idx: Optional[Dict[str, Any]]
+) -> Dict[str, Any]:
+    """Plan provenance; on append the old ``source`` and the union of the ``channel_spec``s."""
+    out = dict(prov)
+    if old_idx:
+        out["source"] = old_idx["provenance"].get("source")
+        cs = merge_on_append(old_idx, prov.get("channel_spec"))
+        out.pop("channel_spec", None)
+        if cs is not None:
+            out["channel_spec"] = cs
+    return out
+
+
 def _finalize(st, results: Dict[int, Dict[str, Any]]) -> Path:
     """Rename the shards and write labels, events, index and MANIFEST from the subject results."""
     plan = st["plan"]
@@ -1175,10 +1199,7 @@ def _finalize(st, results: Dict[int, Dict[str, Any]]) -> Path:
         "created_utc": old_idx["created_utc"]
         if old_idx
         else datetime.now(timezone.utc).isoformat(),
-        "provenance": {
-            **plan.provenance,
-            **({"source": old_idx["provenance"].get("source")} if old_idx else {}),
-        },
+        "provenance": _merged_provenance(plan.provenance, old_idx),
         "raw_fingerprint": fp,
         "subjects": entries,
         "splits": plan.splits if is_default or not old_idx else old_idx["splits"],

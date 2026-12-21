@@ -661,7 +661,98 @@ class Trainer:
         log_graph: bool = False,
         log_hist_every: int = 0,
         log_confusion_matrix: bool = True,
+        recipe=None,
+        max_steps: int = None,
+        val_every=None,
+        patience: int = None,
+        min_vals: int = 0,
+        select="loss",
+        validate_at_start: bool = False,
+        scheduler_interval: str = None,
+        lr_schedule=None,
+        nonfinite: str = None,
+        max_minutes: float = None,
+        suspend_minutes: float = None,
+        suspend_at_step: int = None,
+        checkpoint_every_minutes: float = None,
+        resume: bool = False,
+        restore_best: bool = False,
     ) -> torch.nn.Module:
+        """Train ``model``; returns the trained model.
+
+        With ``recipe=None`` and none of the step-engine arguments (``max_steps`` and the ones
+        after ``recipe``), this is the epoch loop of physioex <= 2.1, unchanged. With a recipe or
+        any of those arguments the run goes through :meth:`fit` (step engine, see
+        :mod:`physioex.train.engine`) with :class:`~physioex.train.recipe.DefaultRecipe` when no
+        recipe is given; call :meth:`fit` directly to get the
+        :class:`~physioex.train.engine.TrainResult` (status ``"suspended"`` and so on).
+        """
+        engine_args = dict(
+            max_steps=max_steps,
+            val_every=val_every,
+            patience=patience,
+            min_vals=min_vals or None,
+            select=None if select == "loss" else select,
+            validate_at_start=validate_at_start or None,
+            scheduler_interval=scheduler_interval,
+            lr_schedule=lr_schedule,
+            nonfinite=nonfinite,
+            max_minutes=max_minutes,
+            suspend_minutes=suspend_minutes,
+            suspend_at_step=suspend_at_step,
+            checkpoint_every_minutes=checkpoint_every_minutes,
+            resume=resume or None,
+            restore_best=restore_best or None,
+        )
+        if recipe is not None or any(v is not None for v in engine_args.values()):
+            if early_stopping_patience is not None:
+                raise ValueError(
+                    "early_stopping_patience counts epochs of the legacy loop; with a recipe use "
+                    "patience (validations without improvement) and min_vals"
+                )
+            return cls.fit(
+                model=model,
+                dataset=dataset,
+                recipe=recipe,
+                loss=loss,
+                checkpoint_path=checkpoint_path,
+                max_epochs=max_epochs,
+                optimizer=optimizer,
+                lr=lr,
+                weight_decay=weight_decay,
+                scheduler=scheduler,
+                valid_interval_ratio=valid_interval_ratio,
+                train_batch_size=train_batch_size,
+                eval_batch_size=eval_batch_size,
+                num_workers=num_workers,
+                pin_memory=pin_memory,
+                prefetch_factor=prefetch_factor,
+                persistent_workers=persistent_workers,
+                fold=fold,
+                gpu_id=gpu_id,
+                seed=seed,
+                accumulate_grad_batches=accumulate_grad_batches,
+                grad_clip=grad_clip,
+                logger=logger,
+                log_dir=log_dir,
+                run_name=run_name,
+                tags=tags,
+                max_steps=max_steps,
+                val_every=val_every,
+                patience=patience,
+                min_vals=min_vals,
+                select=select,
+                validate_at_start=validate_at_start,
+                scheduler_interval=scheduler_interval or "validation",
+                lr_schedule=lr_schedule,
+                nonfinite=nonfinite or "skip",
+                max_minutes=max_minutes,
+                suspend_minutes=suspend_minutes,
+                suspend_at_step=suspend_at_step,
+                checkpoint_every_minutes=checkpoint_every_minutes,
+                resume=resume,
+                restore_best=restore_best,
+            ).model
 
         if seed is not None:
             seed_everything(seed)
@@ -911,6 +1002,113 @@ class Trainer:
         logger.close()
 
         return model
+
+    @classmethod
+    def fit(
+        cls,
+        model: torch.nn.Module,
+        dataset,
+        recipe=None,
+        loss: torch.nn.Module = None,
+        checkpoint_path: str = None,
+        max_epochs: int = 10,
+        valid_interval_ratio: float = 0.1,
+        train_batch_size: int = 32,
+        eval_batch_size: int = 1,
+        num_workers: int = 0,
+        pin_memory: bool = False,
+        prefetch_factor: int = 2,
+        persistent_workers: bool = False,
+        fold: int = 0,
+        gpu_id: int = None,
+        voting_L="auto",
+        logger=None,
+        log_dir: str = None,
+        run_name: str = None,
+        tags=None,
+        val_every=None,
+        **engine_kwargs,
+    ):
+        """Step-engine training (C5); returns a :class:`~physioex.train.engine.TrainResult`.
+
+        Args:
+            dataset: a ``(train, valid)`` pair of iterables (DataLoaders, samplers yielding
+                batches; ``valid`` may be None), or a dataset accepted by :meth:`train`.
+            recipe: a :class:`~physioex.train.recipe.Recipe`; default
+                ``DefaultRecipe(loss)`` (today's ``_step``).
+            voting_L: validation by voting over windows of this length (whole-night valid
+                batches); ``"auto"`` = the dataset's ``sequence_length`` for a dataset input
+                (as :meth:`train`), None for a pair of iterables.
+            val_every: validation period in budget units, or increasing thresholds; default 10 %
+                of a pass (``valid_interval_ratio``).
+            logger: ``None`` (no logger), a name or a :class:`Logger`, as in :meth:`train`.
+            **engine_kwargs: the arguments of :func:`physioex.train.engine.fit` (``optimizer``,
+                ``lr``, ``weight_decay``, ``adam_eps``, ``scheduler``, ``scheduler_interval``,
+                ``lr_schedule``, ``max_steps``, ``budget``, ``patience``, ``min_vals``,
+                ``select``, ``validate_at_start``, ``start_competes``, ``accumulate_grad_batches``,
+                ``grad_clip``, ``nonfinite``, ``max_minutes``, ``suspend_minutes``,
+                ``suspend_at_step``, ``checkpoint_every_minutes``, ``resume``, ``restore_best``,
+                ``seed``, ``clock``).
+        """
+        from physioex.train.engine import fit as _fit
+        from physioex.train.recipe import DefaultRecipe
+
+        if recipe is None:
+            recipe = DefaultRecipe(loss)
+        if checkpoint_path is None:
+            checkpoint_path = os.path.join(os.getcwd(), "checkpoints", "fit")
+        device = (
+            torch.device(f"cuda:{gpu_id}")
+            if gpu_id is not None and torch.cuda.is_available()
+            else torch.device("cpu")
+        )
+        if isinstance(dataset, tuple):
+            train_loader, valid_loader = dataset
+            if voting_L == "auto":
+                voting_L = None
+        else:
+            train_loader, valid_loader, _ = cls.build_dataloaders(
+                dataset=dataset,
+                train_batch_size=train_batch_size,
+                eval_batch_size=eval_batch_size,
+                num_workers=num_workers,
+                pin_memory=pin_memory,
+                prefetch_factor=prefetch_factor,
+                persistent_workers=persistent_workers,
+                fold=fold,
+            )
+            if voting_L == "auto":
+                voting_L = getattr(dataset, "sequence_length", None)
+        if val_every is None:
+            try:
+                val_every = max(1, int(len(train_loader) * valid_interval_ratio))
+            except TypeError:
+                val_every = None
+        if logger is not None:
+            logger = build_logger(
+                logger,
+                log_dir=log_dir or os.path.join(checkpoint_path, "tb"),
+                run_name=run_name or os.path.basename(os.path.normpath(checkpoint_path)),
+                hparams={"model": type(model).__name__, "recipe": type(recipe).__name__},
+                tags=tags,
+            )
+        try:
+            return _fit(
+                model,
+                train_loader,
+                valid_loader,
+                recipe,
+                checkpoint_path,
+                device,
+                max_epochs=max_epochs,
+                val_every=val_every,
+                voting_L=voting_L,
+                logger=logger,
+                **engine_kwargs,
+            )
+        finally:
+            if logger is not None:
+                logger.close()
 
     @classmethod
     def _run_epoch(

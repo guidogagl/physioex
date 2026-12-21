@@ -296,3 +296,9 @@ if __name__ == "__main__":
     print("Gradient flow: OK")
 
     summary(model, input_size=(2, 21, 1, 29, 129))
+
+
+# Deprecated in physioex 2.2: warns on instantiation, the class itself is unchanged.
+from physioex.models._deprecation import deprecate_init as _deprecate_init  # noqa: E402
+
+_deprecate_init(SleepTransformer)

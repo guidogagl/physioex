@@ -570,3 +570,31 @@ def test_cli_stored_pipeline_flag(built, monkeypatch):
     # "stored" = the profile's pipelines, reported as such
     key = ds[0]["channel_order"][0]
     assert ds[0]["channel_info"][key]["pipeline_hash"] == clean_pipelines()["EEG_clean"].hash()
+
+
+def _v1_to_100hz(x, fs):
+    """Verbatim copy of the v1 model-input resampler (physioex-channelnet clean_cache.to_100hz)."""
+    from fractions import Fraction
+
+    from scipy.signal import resample_poly
+
+    EPOCH = 3000
+    if fs == 100.0:
+        return x.astype(np.float32)
+    fr = Fraction(100.0 / fs).limit_denominator(4096)
+    y = resample_poly(x.astype(np.float32).reshape(-1), fr.numerator, fr.denominator)
+    n = len(x)
+    y = np.pad(y, (0, max(0, n * EPOCH - len(y))))[: n * EPOCH]
+    return y.reshape(n, EPOCH).astype(np.float32)
+
+
+@pytest.mark.parametrize("fs", [1023.5, 256.016, 200.0, 512.0, 100.0])
+def test_resample_night_matches_v1_to_100hz(fs):
+    rng = np.random.default_rng(0)
+    n_ep = 7
+    sps = int(round(30 * fs))
+    x = (rng.standard_normal((n_ep, sps)) * 40).astype(np.float16)
+    y = resample_night(x, fs, 100.0)
+    ref = _v1_to_100hz(x, fs)
+    assert y.dtype == np.float32 and y.shape == ref.shape == (n_ep, 3000)
+    np.testing.assert_array_equal(y, ref)

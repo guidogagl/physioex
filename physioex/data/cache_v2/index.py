@@ -64,6 +64,8 @@ class Provenance(TypedDict, total=False):
     epoch_sec: float
     night_margin_sec: float
     source: str
+    cardioresp_spec: Optional[Dict[str, Any]]
+    channel_spec: Dict[str, str]
 
 
 class CacheIndex(TypedDict):
@@ -112,6 +114,15 @@ def validate_index(idx: Dict[str, Any], root: Optional[Path] = None) -> None:
         _fail(f"unsupported schema_version {idx['schema_version']!r}")
     if not isinstance(idx["subjects"], list):
         _fail("subjects must be a list")
+    cs = (idx.get("provenance") or {}).get("channel_spec")
+    if cs is not None:
+        if not isinstance(cs, dict) or not all(
+            isinstance(v, str) and (k in CHANNELS or k == "labels")
+            for k, v in cs.items()
+        ):
+            _fail(
+                f"provenance.channel_spec must map channel names to strings: {cs!r:.200}"
+            )
     seen = set()
     lines = set()
     label_spans = []

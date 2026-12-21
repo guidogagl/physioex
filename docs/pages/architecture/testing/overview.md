@@ -130,7 +130,8 @@ legitimately un-exercised in CI; the Fase D gate accounts for this).
   subclass), `test_foundation_preproc.py` (all pure-torch ops),
   `test_foundation_encoders.py` (9 encoders: cheap contract + `@hf` build),
   `test_architectures.py` (Chambon/Tsinalis/SleepTransformer/LSeqSleepNet
-  forward shapes), `test_sleep_tokenizer.py`, `test_pretrained_embed_helpers.py`.
+  forward shapes), `test_pretrained_embed_helpers.py`, `test_plugin_registry.py`
+  (C2/C3 with a fake installed plugin), `test_deprecations.py`.
 - `tests/explain/`: `foundational/test_specificity.py`,
   `foundational/test_sleep_bands.py`, `prototypes/posthoc/test_nmf_vq.py`.
 - `tests/test_api_surface.py`: every `__all__` export importable + console

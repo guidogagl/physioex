@@ -95,24 +95,38 @@ def load_night(
 
 
 def resample_night(x: np.ndarray, fs_in: float, fs_out: float) -> np.ndarray:
-    """Resample a night channel from ``fs_in`` to ``fs_out`` (``cleaning.night.resample``, polyphase).
+    """Resample a night channel from ``fs_in`` to ``fs_out``: the canonical model-input resampler.
+
+    Bit-identical to the resampler the physioex model zoo was trained with: polyphase
+    ``scipy.signal.resample_poly`` in float32 with the ratio ``Fraction(fs_out / fs_in)
+    .limit_denominator(4096)``; equal rates return the input as float32. (The cleaner's own
+    ``cleaning.night.resample``, which produced the cache, is a different, recipe-bound function.)
 
     ``x``: 1-D whole-night signal or 2-D epoched ``(n_epochs, fs_in*epoch)``; a 2-D input is
-    resampled as one continuous signal (no edge effects at epoch borders) and returned epoched at
-    ``fs_out``. Returns float32.
+    resampled as one continuous signal (no edge effects at epoch borders), zero-padded or cut to
+    ``n_epochs * round(epoch * fs_out)`` samples and returned epoched at ``fs_out``. Returns float32.
     """
-    from physioex.data.cleaning.night import resample
+    from fractions import Fraction
 
-    a = np.asarray(x, dtype=np.float64)
-    if a.ndim == 1:
-        return resample(a, float(fs_in), float(fs_out)).astype(np.float32)
-    if a.ndim != 2:
+    from scipy.signal import resample_poly
+
+    a = np.asarray(x)
+    if a.ndim not in (1, 2):
         raise ValueError(f"expected 1-D or 2-D input, got shape {a.shape}")
+    same = float(fs_in) == float(fs_out)
+    if a.ndim == 1:
+        if same:
+            return a.astype(np.float32)
+        r = Fraction(float(fs_out) / float(fs_in)).limit_denominator(4096)
+        return resample_poly(a.astype(np.float32), r.numerator, r.denominator).astype(
+            np.float32
+        )
     n_ep, sps_in = a.shape
-    epoch_sec = sps_in / float(fs_in)
-    sps_out = int(round(epoch_sec * float(fs_out)))
-    y = resample(a.reshape(-1), float(fs_in), float(fs_out))
+    if same:
+        return a.astype(np.float32)
+    sps_out = int(round(sps_in / float(fs_in) * float(fs_out)))
+    r = Fraction(float(fs_out) / float(fs_in)).limit_denominator(4096)
+    y = resample_poly(a.astype(np.float32).reshape(-1), r.numerator, r.denominator)
     n = n_ep * sps_out
-    if y.shape[0] < n:
-        y = np.concatenate([y, np.zeros(n - y.shape[0])])
-    return y[:n].reshape(n_ep, sps_out).astype(np.float32)
+    y = np.pad(y, (0, max(0, n - len(y))))[:n]
+    return y.reshape(n_ep, sps_out).astype(np.float32)

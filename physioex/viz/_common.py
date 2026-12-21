@@ -34,7 +34,6 @@ _AMPLITUDE_STEPS = (
     "ZScoreNormalize",
     "Clip",
     "XSleepNetSpectrogram",
-    "JonesECGPreprocess",
 )
 #: Pipeline step classes that already filter the signal.
 _FILTER_STEPS = ("BandpassFilter", "HighPassFilter", "NotchFilter", "ChebyshevLowpass")
