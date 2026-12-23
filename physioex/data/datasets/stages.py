@@ -21,6 +21,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 from physioex.data.base import BasePhysioDataset, SubjectSpec, get_data_root
+from physioex.data.cleaning.montage import CleanMontage
 from physioex.data.readers.annotations import parse_stages_csv, STAGES_STAGE_MAP
 
 logger = logging.getLogger("physioex.data")
@@ -131,7 +132,39 @@ CHANNEL_PREFERENCES: Dict[str, List] = {
         "R-LEG_1",
         "L-LEG_1",  # MSTH
     ],
+    # Cardiorespiratory channels of the cache v2 clean profile (physioex.data.cleaning.cardioresp).
+    "PPG": ["Pleth", "PPG"],
+    "THX": ["Effort_THO", "Chest", "Thorax", "Thoracic"],
+    "ABD": ["Effort_ABD", "Abd", "Abdomen", "Abdominal"],
 }
+
+# Label spellings of one derivation across the STAGES sites (see CHANNEL_PREFERENCES).
+_C4 = ["EEG_C4-A1", "C4-M1", "C4M1", ("C4", "M1"), ("C4", "A1"), "EEG_C4-A2"]
+_C3 = ["EEG_C3-A2", "C3-M2", "C3M2", ("C3", "M2"), ("C3", "A2"), "EEG_C3-A1"]
+
+#: Clean-channel recipe (physioex.data.cleaning), one list per derivation covering every site's labels.
+#: US sites: 60 Hz mains.
+CLEAN_MONTAGE = CleanMontage(
+    eeg=_C4 + _C3,
+    eog=[
+        ("EOG_LOC-A2", "EOG_ROC-A2"),  # Grael
+        ("EOG_LOC-A2", "EOG_ROC-A1"),  # MSMI variant
+        ("E1M2", "E2M2"),  # BOGN
+        ("E1", "E2"),  # MSTR, STLK, STNF
+        ("EOG1", "EOG2"),  # STNF variant
+        ("LOC", "ROC"),  # MSQW
+        ("L-EOG", "R-EOG"),  # MSNF
+        ("E1_(LEOG)", "E2_(REOG)"),  # MSTH
+    ],
+    chin=["EMG_Chin", "Chin", "EMG1", "CHIN1", "EMG_#1", "Chin2", "EMG_Aux1"],
+    leg_l=["L-Leg1", "L-LEG_1", "LLEG", "LAT"],
+    leg_r=["R-Leg1", "R-LEG_1", "RLEG", "RAT"],
+    ecg=["ECG_II", "ECG_I", "ECG_IIHF", "EKG", "ECG1", "EKG1", "ECG", "ECG_2", "EKG_#1"],
+    extra={"C3": _C3},
+    extra_eeg=["C3"],
+    level="poor",
+    mains=60.0,
+)
 
 
 class STAGESDataset(BasePhysioDataset):
@@ -152,6 +185,7 @@ class STAGESDataset(BasePhysioDataset):
     LABELS_REVISION = 2
     DEFAULT_EPOCH_LENGTH_SEC = 30.0
     CHANNEL_PREFERENCES = CHANNEL_PREFERENCES
+    CLEAN_MONTAGE = CLEAN_MONTAGE
 
     def __init__(
         self,

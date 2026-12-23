@@ -49,6 +49,7 @@ from typing import Any, Dict, Iterable, List, Optional
 import numpy as np
 
 from physioex.data.base import BasePhysioDataset, SubjectSpec, get_data_root
+from physioex.data.cleaning.montage import CleanMontage
 
 logger = logging.getLogger("physioex.data")
 
@@ -168,6 +169,22 @@ class LeuvenSleepEpilepsyChildrenDataset(BasePhysioDataset):
         "EMG": ["EMG Chin"],
         "ECG": ["ECG"],
     }
+
+    #: Clean-channel recipe (physioex.data.cleaning). Raw 10-20 electrodes with A1/A2, LOC/ROC,
+    #: ``EMG Chin`` (``EMG Li``/``EMG Re`` and ``TIB. L``/``TIB. R`` are legs, never chin), ``ECG``.
+    #: Recorded at UZ Leuven: 50 Hz mains.
+    CLEAN_MONTAGE = CleanMontage(
+        eeg=[("C4", "A1"), ("C3", "A2")],
+        eog=[("LOC", "ROC")],
+        chin=["EMG Chin"],
+        leg_l=["TIB. L", "EMG Li"],
+        leg_r=["TIB. R", "EMG Re"],
+        ecg=["ECG"],
+        extra={"C3": [("C3", "A2")]},
+        extra_eeg=["C3"],
+        level="poor",
+        mains=50.0,
+    )
 
     def __init__(
         self,
