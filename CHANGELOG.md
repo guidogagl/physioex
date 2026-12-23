@@ -4,6 +4,23 @@ All notable changes to PhysioEx are documented here. Versions follow the
 `physioex.__version__` string (read dynamically by the build) and the `v*` git tags
 that publish to PyPI.
 
+## [2.2.3] - 2026-12-23
+
+### Added
+
+- `LeuvenSleepEpilepsyChildrenDataset.CLEAN_MONTAGE` (C4-A1, LOC-ROC, EMG Chin, legs EMG Li/Re or
+  TIB. L/R, 50 Hz) and `STAGESDataset.CLEAN_MONTAGE` (every site's label family, 60 Hz). Without a
+  recipe both datasets built ECG-only cache v2 keys. Coverage on the real headers: LSEC 175/175 nights,
+  STAGES 1738/1743 (the rest have no central EEG or a bipolar-only montage).
+- STAGES `CHANNEL_PREFERENCES` for PPG (`Pleth`), THX (`Effort_THO`, `Chest`) and ABD (`Effort_ABD`,
+  `Abd`, `Abdomen`), read by the cardiorespiratory clean channels.
+
+### Fixed
+
+- `cache_v2` plan: a night with no resolved channel is excluded `no_signal` instead of being kept with
+  no channels; a kept night with no EEG/EOG/EMG although they were requested records
+  `brain_absent: "no_montage_match"` (spec §5.5).
+
 ## [2.2.2] - 2026-12-21
 
 ### Fixed

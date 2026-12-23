@@ -89,6 +89,29 @@ FILLABLE_PREFIXES = ("rebuild:", "failed:")
 NO_SIGNAL = "no_signal"
 
 
+#: ``brain_absent`` value of a kept night whose recording has no EEG/EOG/EMG label the montage lists.
+NO_MONTAGE_MATCH = "no_montage_match"
+BRAIN_CHANNELS = ("EEG", "EOG", "EMG")
+
+
+def mark_unresolved(sp: "SubjectPlan", wanted: Sequence[str]) -> "SubjectPlan":
+    """Make a kept night with nothing to store explicit (2.2.3).
+
+    No planned channel at all: excluded as ``no_signal`` (it used to be kept with no channels).
+    Brain channels requested but none planned while other channels are: kept, with
+    ``brain_absent = "no_montage_match"`` in its index entry (cardio-only night).
+    """
+    if sp.excluded is not None:
+        return sp
+    if not sp.channels:
+        sp.excluded = f"{NO_SIGNAL}: no channel resolved from the recording"
+        return sp
+    want_brain = [c for c in BRAIN_CHANNELS if c in wanted]
+    if want_brain and not any(c in sp.channels for c in want_brain):
+        sp.extra["brain_absent"] = NO_MONTAGE_MATCH
+    return sp
+
+
 def no_signal_reason(absent: Mapping[str, str]) -> str:
     """``excluded`` value of a night with no written channel, from its absent reasons."""
     why = ", ".join(f"{ch} {r}" for ch, r in sorted(absent.items()))
@@ -580,7 +603,7 @@ def plan_dataset(
             or abs(stored[1] - window_now[1]) > ep
         ):
             sp.extra["window_stale"] = True
-        subjects.append(sp)
+        subjects.append(mark_unresolved(sp, [REQUEST_TO_CHANNEL[r] for r in requests]))
 
     if n_folds is None:
         n_folds = int(getattr(ds, "N_FOLDS", 5))

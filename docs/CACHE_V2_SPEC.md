@@ -298,6 +298,14 @@ A channel is absent for a subject (no entry, no data) when the whole-night signa
 (clinical `flat_epoch_frac`). The decision and the fraction are written in the subject entry as
 `"absent": {"ECG": "flat_frac=0.63"}`.
 
+Since 2.2.3 the plan makes two more cases explicit. A night with no channel resolved from the recording
+is excluded `no_signal: no channel resolved from the recording` (before, it was kept with an empty
+`channels`). A night where EEG/EOG/EMG were requested but none resolved, while other channels were, stays
+kept with `"brain_absent": "no_montage_match"`: the recording has brain electrodes under labels the
+dataset's `CLEAN_MONTAGE` does not list. Caches built before 2.2.3 carry neither marker; known cases:
+21 nights in hpap (6) and wsc_visit1-4 (15) are cardio-only for this reason (old hpap labels
+`A1 A2 C3 C4 LOC ROC Chin`; wsc EEG re-referenced to the average `*_AVG` or to `M1`).
+
 
 ### 5.6 Mapping from `BaseDataset` and from v1
 
