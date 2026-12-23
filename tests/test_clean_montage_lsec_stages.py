@@ -17,8 +17,8 @@ from physioex.data.datasets.lsec import LeuvenSleepEpilepsyChildrenDataset
 from physioex.data.datasets.stages import CLEAN_MONTAGE, STAGESDataset
 
 LSEC_LABELS = (
-    "Fp1 Fp2 F3 F4 F7 F8 Fz C3 C4 Cz T3 T4 T5 T6 P3 P4 Pz O1 O2 A1 A2 ECG ROC LOC "
-    "EMG Chin|EMG Li|EMG Re|Sig Buf|CPU|Mem"
+    "Fp1 Fp2 F3 F4 F7 F8 Fz C3 C4 Cz T3 T4 T5 T6 P3 P4 Pz O1 O2 A1 A2 ECG ROC LOC"
+    "|EMG Chin|EMG Li|EMG Re|Sig Buf|CPU|Mem"
 )
 
 STAGES_SITES = {
