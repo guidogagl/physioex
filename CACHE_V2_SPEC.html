@@ -827,6 +827,13 @@ filtered <code class="docutils literal notranslate"><span class="pre">unscaled</
 <code class="docutils literal notranslate"><span class="pre">std</span> <span class="pre">&lt;</span> <span class="pre">1e-3</span></code> (PPGSleep rule) or more than 20 % of its epochs inside the window have <code class="docutils literal notranslate"><span class="pre">std</span> <span class="pre">&lt;</span> <span class="pre">1e-3</span></code>
 (clinical <code class="docutils literal notranslate"><span class="pre">flat_epoch_frac</span></code>). The decision and the fraction are written in the subject entry as
 <code class="docutils literal notranslate"><span class="pre">&quot;absent&quot;:</span> <span class="pre">{&quot;ECG&quot;:</span> <span class="pre">&quot;flat_frac=0.63&quot;}</span></code>.</p>
+<p>Since 2.2.3 the plan makes two more cases explicit. A night with no channel resolved from the recording
+is excluded <code class="docutils literal notranslate"><span class="pre">no_signal:</span> <span class="pre">no</span> <span class="pre">channel</span> <span class="pre">resolved</span> <span class="pre">from</span> <span class="pre">the</span> <span class="pre">recording</span></code> (before, it was kept with an empty
+<code class="docutils literal notranslate"><span class="pre">channels</span></code>). A night where EEG/EOG/EMG were requested but none resolved, while other channels were, stays
+kept with <code class="docutils literal notranslate"><span class="pre">&quot;brain_absent&quot;:</span> <span class="pre">&quot;no_montage_match&quot;</span></code>: the recording has brain electrodes under labels the
+dataset’s <code class="docutils literal notranslate"><span class="pre">CLEAN_MONTAGE</span></code> does not list. Caches built before 2.2.3 carry neither marker; known cases:
+21 nights in hpap (6) and wsc_visit1-4 (15) are cardio-only for this reason (old hpap labels
+<code class="docutils literal notranslate"><span class="pre">A1</span> <span class="pre">A2</span> <span class="pre">C3</span> <span class="pre">C4</span> <span class="pre">LOC</span> <span class="pre">ROC</span> <span class="pre">Chin</span></code>; wsc EEG re-referenced to the average <code class="docutils literal notranslate"><span class="pre">*_AVG</span></code> or to <code class="docutils literal notranslate"><span class="pre">M1</span></code>).</p>
 </section>
 <section id="mapping-from-basedataset-and-from-v1">
 <span id="56-mapping-from-basedataset-and-from-v1"></span><h3>5.6 Mapping from <code class="docutils literal notranslate"><span class="pre">BaseDataset</span></code> and from v1<a class="headerlink" href="#mapping-from-basedataset-and-from-v1" title="Link to this heading">#</a></h3>
